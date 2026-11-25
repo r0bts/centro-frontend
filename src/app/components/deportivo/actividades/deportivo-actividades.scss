@@ -627,3 +627,194 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
 }
 
+/* ── Slot de imagen vertical (9:16) en tarjetas/lista y Modal <dialog> ── */
+.activity-banner-slot {
+  width: 44px;
+  height: 68px;
+  border-radius: 10px;
+  border: 1.5px dashed #cbd5e1;
+  background-color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+
+  &.activity-banner-slot-sm {
+    width: 32px;
+    height: 50px;
+    border-radius: 7px;
+  }
+
+  &.is-clickable {
+    cursor: pointer;
+
+    &:hover {
+      border-color: #406eba;
+      background-color: #eff6ff;
+    }
+  }
+
+  &.has-banner {
+    border: 1px solid rgba(15, 23, 42, 0.12);
+    background-color: #fff;
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1);
+  }
+
+  &.is-dragover {
+    border: 2px dashed #406eba !important;
+    background-color: #eff6ff !important;
+    transform: scale(1.06);
+  }
+}
+
+.activity-banner-slot-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.activity-banner-slot-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+
+  .activity-banner-slot:hover & {
+    opacity: 1;
+  }
+}
+
+dialog.act-banner-dialog {
+  border: none;
+  border-radius: 1rem;
+  padding: 0;
+  width: min(94vw, 680px);
+  max-width: 680px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  background: #fff;
+}
+
+dialog.act-banner-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.act-banner-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.act-banner-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.act-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.act-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.act-dialog-body {
+  padding: 1.25rem 1.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.act-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding: 1rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.act-drop-zone-vertical {
+  border: 2px dashed #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 1.4rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  background: #fff;
+  width: 230px;
+  min-height: 350px;
+  max-width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  &.is-readonly {
+    cursor: default;
+    border-style: solid;
+  }
+
+  &:not(.is-readonly):hover,
+  &.is-dragover {
+    border-color: #406eba;
+    background: #eff6ff;
+  }
+}
+
+.act-drop-preview-vertical {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+
+.act-drop-label-over {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #406eba;
+  margin-top: 0.55rem;
+}
+
+.act-cropper-frame {
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid #dee2e6;
+  background: #fff;
+  overflow: hidden;
+
+  ::ng-deep image-cropper {
+    max-height: 50vh;
+    width: 100%;
+    padding: 4px;
+  }
+}
+

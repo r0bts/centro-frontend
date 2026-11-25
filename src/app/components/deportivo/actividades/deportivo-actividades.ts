@@ -1,16 +1,20 @@
 import { firstValueFrom } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { computed, 
+import {
+  computed,
   Component,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   OnInit,
   signal,
+  viewChild,
   effect,
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { Directive, ElementRef, Output, EventEmitter, OnDestroy, HostListener } from '@angular/core';
+import { ImageCropperComponent, ImageCroppedEvent } from 'ngx-image-cropper';
 import Swal from 'sweetalert2';
 
 @Directive({
@@ -54,13 +58,16 @@ import { ActividadWizardComponent } from './actividad-wizard/actividad-wizard';
   selector: 'app-deportivo-actividades',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, NgSelectModule, ActividadWizardComponent, FormsModule, BsDropdownStateDirective],
+  imports: [CommonModule, NgSelectModule, ActividadWizardComponent, FormsModule, BsDropdownStateDirective, ImageCropperComponent],
   templateUrl: './deportivo-actividades.html',
   styleUrl: './deportivo-actividades.scss',
 })
-export class DeportivoActividadesComponent implements OnInit {
+export class DeportivoActividadesComponent implements OnInit, OnDestroy {
+  readonly quickBannerDialog = viewChild<ElementRef<HTMLDialogElement>>('quickBannerDialog');
+
   private svc    = inject(ActividadService);
   private auth   = inject(AuthService);
+  private cdr    = inject(ChangeDetectorRef);
 
   // ── Permisos del usuario para Actividades y Profesores (actividades.lista) ──
   get canCreate(): boolean {
@@ -773,6 +780,7 @@ export class DeportivoActividadesComponent implements OnInit {
     this.svc.getAll().subscribe({
       next: res => {
         this.actividades.set(res.data?.actividades ?? []);
+        this.cdr.markForCheck();
       },
     });
   }
@@ -853,9 +861,15 @@ export class DeportivoActividadesComponent implements OnInit {
     this.refreshActividades();
   }
 
+  onWizardSilentlySaved(): void {
+    this.showToast('Cambios guardados');
+    this.refreshActividades();
+  }
+
   onWizardCancelled(): void {
     this.wizardOpen.set(false);
     this.wizardEditTarget.set(null);
+    this.refreshActividades();
   }
 
   // ── Toggle activo ──────────────────────────────────────────────────────────
@@ -2474,6 +2488,7 @@ export class DeportivoActividadesComponent implements OnInit {
       sede_nombre: string;
       actividad_nombre: string;
       actividad_icono: string;
+      actividad_banner_url: string | null;
       actividad_color: string;
       actividad_activa: boolean;
       grupo_nombre: string;
@@ -2581,7 +2596,8 @@ export class DeportivoActividadesComponent implements OnInit {
               club_id: act.club_id,
               sede_nombre: sedeNombre,
               actividad_nombre: curActNombre,
-              actividad_icono: act.icono || '🏆',
+              actividad_icono: act.icono || '',
+              actividad_banner_url: this.getBannerUrl(act),
               actividad_color: eq.color || act.color || '#6366f1',
               actividad_activa: curActActiva,
               grupo_nombre: gc.nombre,
@@ -3155,5 +3171,261 @@ export class DeportivoActividadesComponent implements OnInit {
     } finally {
       this.importingExcel.set(false);
     }
+  }
+
+  // ── Gestión rápida de Banner Vertical (9:16) desde Tarjetas / Lista ──────────
+  quickBannerTarget    = signal<Actividad | null>(null);
+  quickBannerStep      = signal<'dropzone' | 'crop'>('dropzone');
+  quickBannerDragOver  = signal(false);
+  quickBannerDragCardId = signal<number | null>(null);
+  quickBannerCropUrl   = signal<string | null>(null);
+  quickBannerUploading = signal(false);
+  quickBannerError     = signal<string | null>(null);
+
+  private quickCroppedBlob: Blob | null = null;
+
+  ngOnDestroy(): void {
+    this.revokeQuickBannerCropUrl();
+  }
+
+  getBannerUrl(act: Actividad | null | undefined): string | null {
+    return this.svc.resolveImageUrl(act?.banner_url ?? null);
+  }
+
+  openQuickBannerModal(act: Actividad): void {
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerError.set(null);
+    this.quickBannerDragOver.set(false);
+    this.quickBannerStep.set('dropzone');
+    this.quickBannerTarget.set(act);
+    this.openQuickDialogElement();
+  }
+
+  closeQuickBannerModal(): void {
+    const dlg = this.quickBannerDialog()?.nativeElement;
+    if (dlg?.open) {
+      dlg.close();
+    } else {
+      this.cleanupQuickBannerState();
+    }
+  }
+
+  onQuickBannerDialogClosed(): void {
+    const dlg = this.quickBannerDialog()?.nativeElement;
+    if (dlg) {
+      dlg.returnValue = '';
+    }
+    this.cleanupQuickBannerState();
+  }
+
+  onQuickBannerFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.startQuickBannerCrop(file);
+  }
+
+  onQuickModalDragOver(event: DragEvent): void {
+    if (!this.canUpdate) return;
+    event.preventDefault();
+    this.quickBannerDragOver.set(true);
+  }
+
+  onQuickModalDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.quickBannerDragOver.set(false);
+  }
+
+  onQuickModalDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.quickBannerDragOver.set(false);
+    if (!this.canUpdate) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    this.startQuickBannerCrop(file);
+  }
+
+  onCardBannerDragOver(event: DragEvent, actId: number): void {
+    if (!this.canUpdate) return;
+    event.preventDefault();
+    if (this.quickBannerDragCardId() !== actId) {
+      this.quickBannerDragCardId.set(actId);
+    }
+  }
+
+  onCardBannerDragLeave(event: DragEvent, actId: number): void {
+    event.preventDefault();
+    if (this.quickBannerDragCardId() === actId) {
+      this.quickBannerDragCardId.set(null);
+    }
+  }
+
+  onCardBannerDrop(event: DragEvent, act: Actividad): void {
+    event.preventDefault();
+    this.quickBannerDragCardId.set(null);
+    if (!this.canUpdate) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+
+    this.quickBannerTarget.set(act);
+    this.quickBannerError.set(null);
+    this.openQuickDialogElement();
+    this.startQuickBannerCrop(file);
+  }
+
+  private startQuickBannerCrop(file: File): void {
+    this.quickBannerError.set(null);
+    if (!file.type.startsWith('image/')) {
+      this.quickBannerError.set('Selecciona un archivo de imagen válido (JPG, PNG o WEBP).');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      this.quickBannerError.set('La imagen original supera los 15 MB. Elige un archivo más ligero.');
+      return;
+    }
+
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerCropUrl.set(URL.createObjectURL(file));
+    this.quickBannerStep.set('crop');
+    this.cdr.markForCheck();
+  }
+
+  onQuickBannerCropped(event: ImageCroppedEvent): void {
+    this.quickCroppedBlob = event.blob ?? null;
+  }
+
+  onQuickBannerLoadFailed(): void {
+    this.quickBannerError.set('No se pudo cargar la imagen seleccionada. Usa JPG, PNG o WEBP.');
+    this.cancelQuickBannerCropStep();
+  }
+
+  cancelQuickBannerCropStep(): void {
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerStep.set('dropzone');
+    this.cdr.markForCheck();
+  }
+
+  applyQuickBannerCrop(): void {
+    const target = this.quickBannerTarget();
+    if (!target || !this.quickCroppedBlob || this.quickBannerUploading()) return;
+
+    if (this.quickCroppedBlob.size > 5 * 1024 * 1024) {
+      this.quickBannerError.set('El banner recortado supera el límite de 5 MB.');
+      return;
+    }
+
+    const file = new File(
+      [this.quickCroppedBlob],
+      `actividad-${target.id}-banner.jpg`,
+      { type: this.quickCroppedBlob.type || 'image/jpeg' }
+    );
+
+    this.quickBannerUploading.set(true);
+    this.quickBannerError.set(null);
+
+    this.svc.uploadBanner(target.id, file).subscribe({
+      next: res => {
+        this.quickBannerUploading.set(false);
+        if (res.success) {
+          const newUrl = res.data?.banner_url ?? null;
+          this.updateActividadBannerInState(target.id, newUrl);
+          this.refreshActividades();
+          this.closeQuickBannerModal();
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'Banner vertical guardado',
+            timer: 2000,
+            showConfirmButton: false,
+          });
+        } else {
+          this.quickBannerError.set(res.message || 'No se pudo subir el banner.');
+        }
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.quickBannerUploading.set(false);
+        this.quickBannerError.set(err?.error?.message || 'Error al subir el banner de la actividad.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  deleteQuickBanner(): void {
+    const target = this.quickBannerTarget();
+    if (!target || !target.banner_url || this.quickBannerUploading()) return;
+
+    this.quickBannerUploading.set(true);
+    this.quickBannerError.set(null);
+
+    this.svc.deleteBanner(target.id).subscribe({
+      next: res => {
+        this.quickBannerUploading.set(false);
+        if (res.success) {
+          this.updateActividadBannerInState(target.id, null);
+          this.refreshActividades();
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'Banner eliminado',
+            timer: 1800,
+            showConfirmButton: false,
+          });
+        } else {
+          this.quickBannerError.set(res.message || 'No se pudo eliminar el banner.');
+        }
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.quickBannerUploading.set(false);
+        this.quickBannerError.set(err?.error?.message || 'Error al eliminar el banner de la actividad.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private updateActividadBannerInState(actId: number, bannerUrl: string | null): void {
+    const updated = this.actividades().map(a =>
+      a.id === actId ? { ...a, banner_url: bannerUrl } : a
+    );
+    this.actividades.set(updated);
+
+    const curr = this.quickBannerTarget();
+    if (curr && curr.id === actId) {
+      this.quickBannerTarget.set({ ...curr, banner_url: bannerUrl });
+    }
+  }
+
+  private openQuickDialogElement(): void {
+    this.cdr.detectChanges();
+    const dlg = this.quickBannerDialog()?.nativeElement;
+    if (dlg && !dlg.open) {
+      dlg.showModal();
+    }
+  }
+
+  private cleanupQuickBannerState(): void {
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerUploading.set(false);
+    this.quickBannerError.set(null);
+    this.quickBannerDragOver.set(false);
+    this.quickBannerStep.set('dropzone');
+    this.quickBannerTarget.set(null);
+    this.cdr.markForCheck();
+  }
+
+  private revokeQuickBannerCropUrl(): void {
+    const url = this.quickBannerCropUrl();
+    if (url?.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+    this.quickBannerCropUrl.set(null);
   }
 }

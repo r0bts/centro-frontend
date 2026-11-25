@@ -27,3 +27,157 @@
   display: inline-block;
   animation: spin 0.8s linear infinite;
 }
+
+/* ── Botón y miniatura 9:16 en la tabla de Áreas y Clubes ── */
+.btn-area-photo {
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+
+  &.has-photo {
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    color: #166534;
+
+    &:hover {
+      background: #dcfce7;
+      border-color: #4ade80;
+    }
+  }
+
+  &.is-dragover {
+    border-color: #406eba !important;
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    transform: scale(1.04);
+  }
+}
+
+.area-thumb-9x16 {
+  width: 15px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+/* ── Native <dialog> modal con contención de scroll y espaciado propio ── */
+dialog.area-photo-dialog {
+  border: none;
+  border-radius: 1rem;
+  padding: 0;
+  width: min(94vw, 680px);
+  max-width: 680px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  background: #fff;
+}
+
+dialog.area-photo-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.area-photo-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.area-photo-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.area-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.area-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.area-dialog-body {
+  padding: 1.25rem 1.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.area-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding: 1rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+/* ── Drop zone vertical (9:16) ── */
+.area-drop-zone-vertical {
+  border: 2px dashed #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 1.4rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  background: #fff;
+  position: relative;
+  width: 230px;
+  min-height: 350px;
+  max-width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  &:hover,
+  &.is-dragover {
+    border-color: #406eba;
+    background: #eff6ff;
+  }
+}
+
+.area-drop-preview-vertical {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+
+.area-drop-label-over {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #406eba;
+  margin-top: 0.55rem;
+}
+
+.area-cropper-frame {
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid #dee2e6;
+  background: #fff;
+  overflow: hidden;
+
+  ::ng-deep image-cropper {
+    max-height: 50vh;
+    width: 100%;
+    padding: 4px;
+  }
+}

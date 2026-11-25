@@ -17,6 +17,7 @@ export interface Actividad {
   descripcion?: string | null;
   icono?: string | null;           // emoji o código, varchar(100)
   color?: string | null;           // hex #RRGGBB, varchar(7)
+  banner_url?: string | null;      // ruta de banner vertical 9:16
   tipo?: string | null;            // deporte_equipo | deporte_individual | arte | otro
   modo_mensajeria: 'bidireccional' | 'solo_respuesta' | 'solo_lectura';
   tiene_costo: boolean;
@@ -157,9 +158,11 @@ export interface Instructor {
 }
 
 export interface AreaMapeada {
+  area_club_id?: number;
   area_id: number;
   area_name: string;
   acceso_club_id: number;
+  image_url?: string | null;
   filas: number;
   columnas: number;
   layout_id: number;
@@ -257,6 +260,15 @@ export interface ActividadResponse {
   success: boolean;
   message: string;
   data: Actividad;
+}
+
+export interface ActividadBannerResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    id: number;
+    banner_url: string | null;
+  };
 }
 
 export interface ActividadListResponse {
