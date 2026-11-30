@@ -152,6 +152,13 @@ dialog.area-photo-dialog::backdrop {
   }
 }
 
+.area-preview-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
 .area-drop-preview-vertical {
   width: 100%;
   aspect-ratio: 9 / 16;
@@ -161,11 +168,143 @@ dialog.area-photo-dialog::backdrop {
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
 }
 
+.area-zoom-fab {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    background: #406eba;
+    transform: scale(1.08);
+  }
+}
+
+.visually-hidden-input {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.area-dialog-shell:has(#area-camera-input:focus-visible) label[for='area-camera-input'],
+.area-dialog-shell:has(#area-gallery-input:focus-visible) label[for='area-gallery-input'] {
+  outline: 3px solid #406eba;
+  outline-offset: 2px;
+}
+
 .area-drop-label-over {
   font-size: 0.75rem;
   font-weight: 600;
   color: #406eba;
   margin-top: 0.55rem;
+}
+
+/* ── Lightbox nativo <dialog> para ver imagen completa / zoom ── */
+dialog.area-zoom-dialog {
+  border: none;
+  border-radius: 1rem;
+  padding: 0;
+  width: min(96vw, 880px);
+  max-width: 880px;
+  max-height: 94vh;
+  overflow: hidden;
+  background: #0f172a;
+  color: #fff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+dialog.area-zoom-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.area-zoom-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.area-zoom-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(4px);
+}
+
+.area-zoom-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 94vh;
+  overflow: hidden;
+}
+
+.area-zoom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.area-zoom-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.area-zoom-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: #020617;
+
+  &.is-zoomed {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}
+
+.area-zoom-img {
+  max-width: 100%;
+  max-height: calc(94vh - 86px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  cursor: zoom-in;
+  transition: width 0.2s ease;
+  margin: 0 auto;
+
+  &.is-zoomed {
+    max-width: none;
+    max-height: none;
+    width: min(900px, 165vw);
+    cursor: zoom-out;
+  }
 }
 
 .area-cropper-frame {

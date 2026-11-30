@@ -627,7 +627,418 @@
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12) !important;
 }
 
-/* ── Slot de imagen vertical (9:16) en tarjetas/lista y Modal <dialog> ── */
+/* ── Tarjeta Homologada en Estructura con Hood + Paleta Original Backoffice ── */
+.hood-add-card {
+  border-radius: 20px;
+  border: 2px dashed var(--bs-border-color);
+  background: transparent;
+  min-height: 340px;
+
+  .add-icon {
+    background: var(--bs-light);
+    color: var(--bs-secondary);
+  }
+
+  .add-label {
+    color: var(--bs-secondary);
+    font-weight: 600;
+  }
+
+  &:hover {
+    border-color: var(--bs-primary);
+    background: rgba(var(--bs-primary-rgb), 0.04);
+
+    .add-icon {
+      background: var(--bs-primary);
+      color: #ffffff;
+    }
+
+    .add-label {
+      color: var(--bs-primary);
+    }
+  }
+}
+
+.hood-activity-card {
+  padding: 0 !important;
+  border-radius: 20px !important;
+  border: 1px solid var(--bs-border-color) !important;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: visible;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+
+  &:hover,
+  &:has(.dropdown-menu.show) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    z-index: 50;
+  }
+
+  &.inactive {
+    opacity: 0.68;
+
+    .hood-photo-img {
+      filter: grayscale(35%);
+    }
+  }
+}
+
+.hood-photo-tile {
+  position: relative;
+  height: 204px;
+  border-radius: 19px 19px 0 0;
+  overflow: hidden;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-shrink: 0;
+  background: #1e293b;
+
+  &:not(.has-banner) {
+    background: #f8fafc;
+    border-bottom: 1px solid #e9ecef;
+
+    .hood-category-pill {
+      background: #ffffff;
+      color: #334155;
+      border: 1px solid #dee2e6;
+      backdrop-filter: none;
+    }
+
+    .hood-camera-btn {
+      background: #ffffff;
+      color: #64748b;
+      border: 1px solid #dee2e6;
+      backdrop-filter: none;
+
+      &:hover {
+        background: #3b71ca;
+        border-color: #3b71ca;
+        color: #ffffff;
+      }
+    }
+
+    .hood-tile-title {
+      color: #1e293b;
+    }
+
+    .hood-tile-subtitle {
+      color: #64748b;
+    }
+
+    .hood-status-badge.hood-badge-glass {
+      background: #e9ecef;
+      color: #495057;
+      backdrop-filter: none;
+    }
+  }
+
+  &.is-clickable {
+    cursor: pointer;
+  }
+
+  &.is-dragover {
+    outline: 3px dashed #3b82f6;
+    outline-offset: -5px;
+  }
+
+  &:hover .hood-photo-img {
+    transform: scale(1.04);
+  }
+}
+
+.hood-photo-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 52%;
+  transition: transform 0.35s cubic-bezier(0.2, 0, 0, 1);
+  z-index: 0;
+}
+
+.hood-photo-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.14) 0%,
+    rgba(15, 23, 42, 0.42) 48%,
+    rgba(15, 23, 42, 0.86) 100%
+  );
+  z-index: 1;
+}
+
+.hood-photo-top,
+.hood-photo-bottom {
+  position: relative;
+  z-index: 2;
+}
+
+.hood-photo-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.hood-category-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.55);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.hood-conflict-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f8d7da;
+  color: #842029;
+  border: 1px solid #f1aeb5;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hood-camera-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    background: #3b71ca;
+    border-color: rgba(255, 255, 255, 0.75);
+    transform: scale(1.06);
+  }
+}
+
+.hood-tile-title {
+  margin: 0;
+  color: #ffffff;
+  font-size: 1rem;
+  line-height: 1.32;
+  font-weight: 700;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.hood-tile-subtitle {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.76rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hood-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+
+  &.hood-badge-success {
+    background: #d1e7dd;
+    color: #0f5132;
+  }
+
+  &.hood-badge-neutral {
+    background: #e2e3e5;
+    color: #41464b;
+  }
+
+  &.hood-badge-brand {
+    background: #cfe2ff;
+    color: #084298;
+  }
+
+  &.hood-badge-glass {
+    background: rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    backdrop-filter: blur(4px);
+  }
+}
+
+/* ── Cuerpo inferior de controles de Backoffice ── */
+.hood-card-admin {
+  padding: 12px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1 1 auto;
+}
+
+.hood-profs-row {
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+}
+
+.hood-prof-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #f8f9fa;
+  border: 1px solid #dee2e6;
+  color: #6c757d;
+  font-size: 0.71rem;
+  font-weight: 500;
+  text-transform: capitalize;
+
+  &.hood-prof-more {
+    background: #e9ecef;
+    border-color: #dee2e6;
+    color: #495057;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.is-open,
+    &:hover {
+      background: #ffffff;
+      border-color: #b6d4fe;
+      color: #3b71ca;
+    }
+  }
+}
+
+.hood-empty-prof {
+  font-size: 0.74rem;
+  color: #94a3b8;
+}
+
+.hood-toggles-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+}
+
+.hood-switch {
+  cursor: pointer;
+  width: 2.05rem !important;
+  height: 1.05rem !important;
+}
+
+.hood-toggle-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #495057;
+  margin-bottom: 0;
+
+  &.is-socios {
+    color: #0d6efd;
+  }
+}
+
+.hood-actions-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 2px;
+}
+
+.hood-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #dee2e6;
+  background: #f8f9fa;
+  color: #6c757d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: #e9ecef;
+    border-color: #ced4da;
+    color: #343a40;
+  }
+
+  &.hood-icon-btn-primary {
+    color: #0d6efd;
+
+    &:hover {
+      background: #eff6ff;
+      border-color: #b6d4fe;
+      color: #0a58ca;
+    }
+  }
+
+  &.hood-icon-btn-danger {
+    color: #dc3545;
+
+    &:hover {
+      background: #f8d7da;
+      border-color: #f1aeb5;
+      color: #b02a37;
+    }
+  }
+}
+
+.hood-primary-btn {
+  height: 32px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid #3b71ca;
+  background: #3b71ca;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+
+  &:hover {
+    background: #2f5aa2;
+    border-color: #2f5aa2;
+  }
+
+  &:active {
+    transform: scale(0.98);
+  }
+}
+
+/* ── Slot de imagen vertical (9:16) en lista y Modal <dialog> ── */
 .activity-banner-slot {
   width: 44px;
   height: 68px;

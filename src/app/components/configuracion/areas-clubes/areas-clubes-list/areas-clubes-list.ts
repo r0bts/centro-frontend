@@ -39,6 +39,7 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
   openEditor = output<{ area: AreaConClubes; clubId: number; clubes: Club[] }>();
 
   readonly photoDialog = viewChild<ElementRef<HTMLDialogElement>>('photoDialog');
+  readonly zoomDialog  = viewChild<ElementRef<HTMLDialogElement>>('zoomDialog');
 
   areas   = signal<AreaConClubes[]>([]);
   clubes  = signal<Club[]>([]);
@@ -47,7 +48,7 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
   search  = signal('');
   saving  = signal<number | null>(null);
 
-  // ── Estado para Foto Vertical (9:16) + Cropper ──
+  // ── Estado para Foto Vertical (9:16) + Cropper + Zoom ──
   photoTarget     = signal<PhotoModalTarget | null>(null);
   photoStep       = signal<'dropzone' | 'crop'>('dropzone');
   isDragOver      = signal(false);
@@ -55,9 +56,15 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
   cropSourceUrl   = signal<string | null>(null);
   photoUploading  = signal(false);
   photoError      = signal<string | null>(null);
+  zoomOpen        = signal(false);
+  zoomScale       = signal<1 | 2>(1);
 
   private croppedBlob: Blob | null = null;
-  private readonly MAX_RAW_INPUT_BYTES = 15 * 1024 * 1024; // 15 MB antes de recortar
+  private photoPressedOutside = false;
+  private zoomPressedOutside = false;
+  private readonly supportsNativeClosedBy =
+    typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype;
+  private readonly MAX_RAW_INPUT_BYTES = 25 * 1024 * 1024; // 25 MB antes de recortar (cámaras móviles de alta resolución)
   private readonly MAX_UPLOAD_BYTES = 5 * 1024 * 1024;     // 5 MB ya recortado
 
   constructor(private areaClubSvc: AreaClubService, private cdr: ChangeDetectorRef) {}
@@ -184,6 +191,7 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
   }
 
   closePhotoModal(): void {
+    this.closeZoomModal();
     const dlg = this.photoDialog()?.nativeElement;
     if (dlg?.open) {
       dlg.close();
@@ -198,6 +206,89 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
       dlg.returnValue = '';
     }
     this.cleanupPhotoState();
+  }
+
+  openZoomModal(event?: Event): void {
+    event?.stopPropagation();
+    if (!this.getCurrentTargetPhotoUrl()) return;
+    this.zoomScale.set(1);
+    this.zoomOpen.set(true);
+    this.cdr.detectChanges();
+    const zDlg = this.zoomDialog()?.nativeElement;
+    if (zDlg && !zDlg.open) {
+      zDlg.showModal();
+    }
+  }
+
+  closeZoomModal(): void {
+    const zDlg = this.zoomDialog()?.nativeElement;
+    if (zDlg?.open) {
+      zDlg.close();
+    } else {
+      this.zoomOpen.set(false);
+      this.zoomScale.set(1);
+    }
+  }
+
+  onZoomDialogClosed(): void {
+    const zDlg = this.zoomDialog()?.nativeElement;
+    if (zDlg) {
+      zDlg.returnValue = '';
+    }
+    this.zoomOpen.set(false);
+    this.zoomScale.set(1);
+    this.cdr.markForCheck();
+  }
+
+  toggleZoomScale(): void {
+    this.zoomScale.set(this.zoomScale() === 1 ? 2 : 1);
+  }
+
+  private isPointerOutsideDialog(event: PointerEvent, dialog: HTMLDialogElement): boolean {
+    const r = dialog.getBoundingClientRect();
+    return event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom;
+  }
+
+  onPhotoDialogPointerDown(event: PointerEvent): void {
+    if (this.supportsNativeClosedBy || this.photoUploading() || this.photoStep() === 'crop') {
+      this.photoPressedOutside = false;
+      return;
+    }
+    const dlg = this.photoDialog()?.nativeElement;
+    this.photoPressedOutside = !!dlg && event.target === dlg && this.isPointerOutsideDialog(event, dlg);
+  }
+
+  onPhotoDialogPointerUp(event: PointerEvent): void {
+    if (this.supportsNativeClosedBy || !this.photoPressedOutside || this.photoUploading() || this.photoStep() === 'crop') {
+      this.photoPressedOutside = false;
+      return;
+    }
+    const dlg = this.photoDialog()?.nativeElement;
+    if (dlg && event.target === dlg && this.isPointerOutsideDialog(event, dlg)) {
+      dlg.close();
+    }
+    this.photoPressedOutside = false;
+  }
+
+  onZoomDialogPointerDown(event: PointerEvent): void {
+    if (this.supportsNativeClosedBy) {
+      this.zoomPressedOutside = false;
+      return;
+    }
+    const dlg = this.zoomDialog()?.nativeElement;
+    this.zoomPressedOutside = !!dlg && event.target === dlg && this.isPointerOutsideDialog(event, dlg);
+  }
+
+  onZoomDialogPointerUp(event: PointerEvent): void {
+    if (this.supportsNativeClosedBy || !this.zoomPressedOutside) {
+      this.zoomPressedOutside = false;
+      return;
+    }
+    const dlg = this.zoomDialog()?.nativeElement;
+    if (dlg && event.target === dlg && this.isPointerOutsideDialog(event, dlg)) {
+      dlg.close();
+    }
+    this.zoomPressedOutside = false;
   }
 
   onFileSelected(event: Event): void {
@@ -269,7 +360,7 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
     }
 
     if (file.size > this.MAX_RAW_INPUT_BYTES) {
-      this.photoError.set('La imagen original supera los 15 MB. Elige un archivo más ligero.');
+      this.photoError.set('La imagen original supera los 25 MB. Elige un archivo más ligero.');
       return;
     }
 
@@ -414,6 +505,8 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
     this.photoUploading.set(false);
     this.photoError.set(null);
     this.isDragOver.set(false);
+    this.zoomOpen.set(false);
+    this.zoomScale.set(1);
     this.photoStep.set('dropzone');
     this.photoTarget.set(null);
     this.cdr.markForCheck();
