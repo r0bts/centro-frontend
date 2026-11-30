@@ -3,8 +3,20 @@
     <h5 class="card-title mb-0">
       <i class="bi bi-geo-alt me-2"></i>Áreas y Clubes
     </h5>
-    <div class="d-flex gap-2">
-      <div class="input-group input-group-sm" style="min-width:220px">
+    <div class="d-flex align-items-center flex-wrap gap-2">
+      @if (canManageCatalog()) {
+        <button
+          type="button"
+          class="btn btn-sm"
+          [class.btn-dark]="manageCatalog()"
+          [class.btn-outline-secondary]="!manageCatalog()"
+          (click)="toggleManageCatalog()"
+          title="Elegir qué áreas sincronizadas de NetSuite se muestran en Actividades">
+          <i class="bi me-1" [class.bi-funnel-fill]="!manageCatalog()" [class.bi-check2-square]="manageCatalog()"></i>
+          {{ manageCatalog() ? 'Viendo todas las de NetSuite' : 'Configurar áreas visibles' }}
+        </button>
+      }
+      <div class="input-group input-group-sm" style="min-width:220px; width:auto;">
         <span class="input-group-text"><i class="bi bi-search"></i></span>
         <input type="text" class="form-control" placeholder="Buscar área..."
           [value]="search()" (input)="search.set($any($event.target).value)">
@@ -31,6 +43,9 @@
         <thead class="table-light sticky-top">
           <tr>
             <th class="ps-3" style="min-width:180px">Área</th>
+            @if (manageCatalog()) {
+              <th class="text-center" style="min-width:150px">En Actividades</th>
+            }
             <th *ngFor="let club of clubes()" class="text-center" style="min-width:190px">
               {{ club.name }}
             </th>
@@ -38,9 +53,25 @@
         </thead>
         <tbody>
           <tr *ngFor="let area of filteredAreas; trackBy: trackByArea"
-              [class.table-active]="isSaving(area.id)">
+              [class.table-active]="isSaving(area.id)"
+              [class.opacity-50]="manageCatalog() && !area.es_deportiva">
 
             <td class="ps-3 fw-semibold">{{ area.name }}</td>
+
+            @if (manageCatalog()) {
+              <td class="text-center py-2">
+                <button
+                  type="button"
+                  class="btn btn-sm px-2 py-0"
+                  [class.btn-primary]="area.es_deportiva"
+                  [class.btn-outline-secondary]="!area.es_deportiva"
+                  [disabled]="isSaving(area.id)"
+                  (click)="toggleAreaDeportiva(area)">
+                  <i class="bi me-1" [class.bi-eye-fill]="area.es_deportiva" [class.bi-eye-slash]="!area.es_deportiva"></i>
+                  <span class="small">{{ area.es_deportiva ? 'Visible' : 'Oculta' }}</span>
+                </button>
+              </td>
+            }
 
             <td *ngFor="let club of clubes()" class="text-center py-2">
 
@@ -50,6 +81,9 @@
               </div>
 
               <ng-container *ngIf="!isSaving(area.id)">
+                @if (manageCatalog() && !area.es_deportiva) {
+                  <span class="text-muted small">—</span>
+                } @else {
                 <!-- Fila superior: toggle asignación -->
                 <div class="mb-1">
                   <button
@@ -126,13 +160,14 @@
                     </button>
                   }
                 </div>
+                }
               </ng-container>
 
             </td>
           </tr>
 
           <tr *ngIf="filteredAreas.length === 0">
-            <td [attr.colspan]="clubes().length + 1" class="text-center text-muted py-4">
+            <td [attr.colspan]="clubes().length + (manageCatalog() ? 2 : 1)" class="text-center text-muted py-4">
               <i class="bi bi-inbox fs-4 d-block mb-2"></i>No se encontraron áreas
             </td>
           </tr>

@@ -42,6 +42,7 @@ export interface LayoutPorClub {
 export interface AreaConClubes {
   id: number;
   name: string;
+  es_deportiva?: boolean;
   clubes: ClubAsignado[];
   layouts_por_club: LayoutPorClub[];
 }
@@ -58,6 +59,16 @@ export interface AreaClubesResponse {
     areas: AreaConClubes[];
     clubes: Club[];
     total: number;
+    can_manage_catalog?: boolean;
+  };
+}
+
+export interface ToggleDeportivaResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    area_id: number;
+    es_deportiva: boolean;
   };
 }
 
@@ -134,10 +145,22 @@ export class AreaClubService {
 
   /**
    * GET /api/area-clubes
-   * Obtiene todas las áreas activas con sus clubs asignados y si tienen plano
+   * Obtiene las áreas de actividades (o todas las de NetSuite si includeAll=true) con sus clubs asignados
    */
-  getAreas(): Observable<AreaClubesResponse> {
-    return this.http.get<AreaClubesResponse>(`${this.apiUrl}/`);
+  getAreas(includeAll: boolean = false): Observable<AreaClubesResponse> {
+    const query = includeAll ? '?include_all=1' : '';
+    return this.http.get<AreaClubesResponse>(`${this.apiUrl}/${query}`);
+  }
+
+  /**
+   * POST /api/area-clubes/toggle-deportiva
+   * Habilita o deshabilita un área de NetSuite dentro del catálogo de Actividades/Deportivo
+   */
+  toggleDeportiva(areaId: number, esDeportiva: boolean): Observable<ToggleDeportivaResponse> {
+    return this.http.post<ToggleDeportivaResponse>(`${this.apiUrl}/toggle-deportiva`, {
+      area_id: areaId,
+      es_deportiva: esDeportiva
+    });
   }
 
   /**
