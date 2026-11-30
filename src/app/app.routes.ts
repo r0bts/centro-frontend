@@ -39,7 +39,16 @@ export const routes: Routes = [
     path: 'pase-salida/:token',
     loadComponent: () => import('./components/pickup-pass-view/pickup-pass-view').then(m => m.PickupPassViewComponent)
   },
+  // ── Ruta PÚBLICA: Escáner Móvil de Clínicas Deportivas (Sin sesión requerida) ─
+  {
+    path: 'clinica-scan/:token',
+    loadComponent: () =>
+      import('./components/deportivo/clinicas/clinica-scanner-public/clinica-scanner-public.component').then(
+        m => m.ClinicaScannerPublicComponent
+      )
+  },
   // ── Ruta PÚBLICA: Cuestionario Médico por token (Sin sesión requerida) ────
+
   {
     path: 'cuestionario/:token',
     loadComponent: () =>
@@ -448,13 +457,15 @@ export const routes: Routes = [
       import('./components/summer-course/sc-scan/sc-scan.component').then(m => m.ScScanComponent)
   },
   {
-    // Redirect de QR de credencial de instructor → página de escaneo de su grupo
     path: 'sc-instructor-scan/:token',
     loadComponent: () =>
       import('./components/summer-course/sc-instructor-scan/sc-instructor-scan.component').then(m => m.ScInstructorScanComponent)
   },
   {
     path: 'docmgmt',
+
+
+
     loadChildren: () => import('./features/docmgmt/docmgmt.routes').then(m => m.DOCMGMT_ROUTES),
     canActivate: [authGuard]
   },

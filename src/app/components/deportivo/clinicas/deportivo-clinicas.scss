@@ -528,3 +528,15 @@
     box-shadow: 0 2px 6px rgba(37, 99, 235, 0.3);
   }
 }
+
+// ── Control y Aislamiento de Scroll en Modales (Evita scroll en fondo) ─────────
+.modal {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain; // Previene scroll chaining hacia el body
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-dialog {
+  overscroll-behavior: contain;
+}

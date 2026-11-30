@@ -11,6 +11,11 @@ export const serverRoutes: ServerRoute[] = [
     path: 'unauthorized',
     renderMode: RenderMode.Client,
   },
+  {
+    path: 'clinica-scan/:token',
+    renderMode: RenderMode.Client,
+  },
+
 
   // ── Rutas protegidas con authGuard → siempre Client ─────────────────────
   // authGuard lee localStorage (token JWT) que no existe en el servidor.

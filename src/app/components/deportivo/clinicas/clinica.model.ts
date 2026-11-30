@@ -35,7 +35,13 @@ export interface ClinicSubstitutionItem {
   substitute_area_id?: number;
   start_date: string;
   end_date: string;
+  reason_id?: number | null;
   reason: string;
+  reason_category?: {
+    id: number;
+    nombre: string;
+    categoria?: string;
+  };
   status: 'active' | 'cancelled' | 'completed';
   created_at: string;
   original_instructor?: {
@@ -156,5 +162,35 @@ export interface ClinicCouponItem {
   valid_until?: string | null;
   qr_url?: string;
   target_clinic?: ClinicItem;
+}
+
+export interface ClinicCausaCambio {
+  id: number;
+  nombre: string;
+  categoria?: string;
+  is_active?: boolean;
+}
+
+export interface ClinicChangeLogItem {
+  id: number;
+  clinic_id: number;
+  user_id?: number;
+  change_type: 'date_change' | 'instructor_change' | 'area_change' | 'renewal' | 'status_change';
+  reason_id?: number | null;
+  reason_text?: string | null;
+  old_value?: any;
+  new_value?: any;
+  created_at: string;
+  user?: {
+    id: number;
+    username: string;
+    first_name: string;
+    last_name: string;
+  };
+  reason_category?: {
+    id: number;
+    nombre: string;
+    categoria?: string;
+  };
 }
 

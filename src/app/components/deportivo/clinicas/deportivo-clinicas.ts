@@ -1,5 +1,5 @@
 import {
-  Component, OnInit, signal, computed, ChangeDetectionStrategy, inject
+  Component, OnInit, OnDestroy, signal, computed, effect, ChangeDetectionStrategy, inject
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
@@ -14,7 +14,9 @@ import {
   ClinicArea,
   ClinicSubstitutionItem,
   ClinicEnrollmentItem,
-  ClinicCouponItem
+  ClinicCouponItem,
+  ClinicCausaCambio,
+  ClinicChangeLogItem
 } from './clinica.model';
 
 import { ClinicInscribirWizardComponent } from './inscribir-wizard/clinic-inscribir-wizard';
@@ -27,11 +29,21 @@ import { ClinicInscribirWizardComponent } from './inscribir-wizard/clinic-inscri
   templateUrl: './deportivo-clinicas.html',
   styleUrls: ['./deportivo-clinicas.scss']
 })
-export class DeportivoClinicasComponent implements OnInit {
+export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private fb = inject(FormBuilder);
 
   private apiUrl = `${environment.apiUrl}/deportivo/clinicas`;
+
+  constructor() {
+    // Sincronizar clase 'modal-open' en document.body para bloquear el scroll de fondo cuando hay un modal abierto
+    effect(() => {
+      const isOpen = this.hasAnyModalOpen();
+      if (typeof document !== 'undefined') {
+        document.body.classList.toggle('modal-open', isOpen);
+      }
+    });
+  }
 
   // ── Signals de Estado ──────────────────────────────────────────────────────
   clinics = signal<ClinicItem[]>([]);
@@ -45,6 +57,11 @@ export class DeportivoClinicasComponent implements OnInit {
   profesores = signal<ClinicInstructor[]>([]);
   locations = signal<ClinicLocation[]>([]);
   areas = signal<ClinicArea[]>([]);
+  causasCambio = signal<ClinicCausaCambio[]>([]);
+
+  // ── Historial y Logs de Auditoría ──────────────────────────────────────────
+  changeLogsList = signal<ClinicChangeLogItem[]>([]);
+  isLoadingChangeLogs = signal<boolean>(false);
 
   // ── Filtros ───────────────────────────────────────────────────────────────
   searchTerm = signal<string>('');
@@ -104,6 +121,17 @@ export class DeportivoClinicasComponent implements OnInit {
   cyclesList = signal<any[]>([]);
   selectedEnrollmentCycle = signal<string>('current');
 
+  // Computed que determina si hay algún modal abierto en la vista
+  hasAnyModalOpen = computed(() => {
+    return this.showFormModal() ||
+      this.showSubstitutionModal() ||
+      this.showEnrollmentsModal() ||
+      this.showAddStudentModal() ||
+      this.showCouponModal() ||
+      this.showQrModal() ||
+      this.showRenewModal();
+  });
+
   renewForm: FormGroup = this.fb.group({
     start_date: ['', Validators.required],
     end_date: ['', Validators.required],
@@ -143,7 +171,9 @@ export class DeportivoClinicasComponent implements OnInit {
     end_date: ['', Validators.required],
     max_capacity: [16, [Validators.required, Validators.min(1)]],
     price: [1500, [Validators.required, Validators.min(0)]],
-    status: ['upcoming', Validators.required]
+    status: ['upcoming', Validators.required],
+    reason_id: [null],
+    reason_text: ['']
   });
 
   // Formulario de Sustitución Temporal (Modal dedicado / Historial)
@@ -152,6 +182,7 @@ export class DeportivoClinicasComponent implements OnInit {
     substitute_area_id: [''],
     start_date: ['', Validators.required],
     end_date: ['', Validators.required],
+    reason_id: [null],
     reason: ['', [Validators.required, Validators.maxLength(255)]]
   });
 
@@ -209,6 +240,12 @@ export class DeportivoClinicasComponent implements OnInit {
     this.setupDateListeners();
     this.loadCatalogs();
     this.loadClinics();
+  }
+
+  ngOnDestroy(): void {
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('modal-open');
+    }
   }
 
   // Sincroniza automáticamente la fecha fin cuando se selecciona o cambia la fecha inicio
@@ -329,6 +366,16 @@ export class DeportivoClinicasComponent implements OnInit {
             id: Number(a.id),
             name: a.name
           })));
+        }
+      },
+      error: () => {}
+    });
+
+    // Catálogo Oficial de Causas de Cambio / Contingencias
+    this.http.get<{ success: boolean; data: ClinicCausaCambio[] }>(`${this.apiUrl}/causas-cambio`).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.causasCambio.set(res.data);
         }
       },
       error: () => {}
@@ -578,11 +625,11 @@ export class DeportivoClinicasComponent implements OnInit {
     });
   }
 
-  // Pestaña activa en Modal Operativo (bi-person-fill-gear): 'sustitucion' | 'renovacion'
-  activeOperationalTab = signal<'sustitucion' | 'renovacion'>('sustitucion');
+  // Pestaña activa en Modal Operativo (bi-person-fill-gear): 'sustitucion' | 'renovacion' | 'logs'
+  activeOperationalTab = signal<'sustitucion' | 'renovacion' | 'logs'>('sustitucion');
 
   // ── SUSTITUCIONES Y GESTIÓN OPERATIVA: Abrir Modal y Listar ────────────────
-  openSubstitutionModal(clinic: ClinicItem, defaultTab: 'sustitucion' | 'renovacion' = 'sustitucion'): void {
+  openSubstitutionModal(clinic: ClinicItem, defaultTab: 'sustitucion' | 'renovacion' | 'logs' = 'sustitucion'): void {
     this.selectedClinic.set(clinic);
     this.activeOperationalTab.set(defaultTab);
     this.substitutionForm.reset({
@@ -590,6 +637,7 @@ export class DeportivoClinicasComponent implements OnInit {
       substitute_area_id: '',
       start_date: clinic.start_date,
       end_date: clinic.end_date,
+      reason_id: null,
       reason: ''
     });
 
@@ -597,6 +645,22 @@ export class DeportivoClinicasComponent implements OnInit {
     this.showSubstitutionModal.set(true);
     this.loadSubstitutions(clinic.id);
     this.loadCycles(clinic.id);
+    this.loadChangeLogs(clinic.id);
+  }
+
+  loadChangeLogs(clinicId: number): void {
+    this.isLoadingChangeLogs.set(true);
+    this.http.get<{ success: boolean; data: ClinicChangeLogItem[] }>(`${this.apiUrl}/${clinicId}/change-logs`).subscribe({
+      next: (res) => {
+        if (res.success && res.data) {
+          this.changeLogsList.set(res.data);
+        }
+        this.isLoadingChangeLogs.set(false);
+      },
+      error: () => {
+        this.isLoadingChangeLogs.set(false);
+      }
+    });
   }
 
   initRenewForm(clinic: ClinicItem): void {
@@ -672,9 +736,11 @@ export class DeportivoClinicasComponent implements OnInit {
           substitute_area_id: '',
           start_date: this.selectedClinic()!.start_date,
           end_date: this.selectedClinic()!.end_date,
+          reason_id: null,
           reason: ''
         });
         this.loadSubstitutions(clinicId);
+        this.loadChangeLogs(clinicId);
         this.loadClinics();
       },
       error: (err) => {
@@ -733,6 +799,41 @@ export class DeportivoClinicasComponent implements OnInit {
       case 'cancelled': return 'Cancelada';
       default:          return 'Borrador';
     }
+  }
+
+  getChangeTypeBadgeClass(type: string): string {
+    switch (type) {
+      case 'date_change':       return 'bg-info-subtle text-info-emphasis border border-info-subtle';
+      case 'instructor_change': return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+      case 'area_change':       return 'bg-primary-subtle text-primary border border-primary-subtle';
+      case 'renewal':           return 'bg-success-subtle text-success border border-success-subtle';
+      case 'status_change':     return 'bg-secondary-subtle text-secondary border border-secondary-subtle';
+      default:                  return 'bg-light text-dark border';
+    }
+  }
+
+  getChangeTypeLabel(type: string): string {
+    switch (type) {
+      case 'date_change':       return 'Cambio de Fechas';
+      case 'instructor_change': return 'Cambio de Profesor';
+      case 'area_change':       return 'Cambio de Área / Cancha';
+      case 'renewal':           return 'Renovación de Ciclo';
+      case 'status_change':     return 'Cambio de Estado';
+      default:                  return type;
+    }
+  }
+
+  formatJsonLog(val: any): string {
+    if (!val) return '—';
+    if (typeof val === 'string') {
+      try {
+        const parsed = JSON.parse(val);
+        return JSON.stringify(parsed);
+      } catch {
+        return val;
+      }
+    }
+    return JSON.stringify(val);
   }
 
   getActivityIcon(name?: string): string {
@@ -903,6 +1004,7 @@ export class DeportivoClinicasComponent implements OnInit {
             }
             this.closeRenewModal();
             this.loadCycles(clinic.id);
+            this.loadChangeLogs(clinic.id);
             this.loadClinics();
           } else {
             this.triggerError(res.message || 'No fue posible renovar la clínica');

@@ -1,0 +1,216 @@
+<div class="clinica-public-scanner-wrapper">
+  <!-- Header de marca móvil -->
+  <header class="scanner-header">
+    <div class="header-content">
+      <div class="brand">
+        <i class="bi bi-shield-check text-warning"></i>
+        <span>Centro Libanés &bull; Escáner de Clínica</span>
+      </div>
+      @if (clinic()) {
+        <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
+          <i class="bi bi-broadcast me-1"></i>En Vivo
+        </span>
+      }
+
+    </div>
+  </header>
+
+  <main class="scanner-container">
+    @if (loading()) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-primary" role="status"></div>
+        <p class="text-muted mt-3">Cargando datos de la clínica...</p>
+      </div>
+    } @else if (errorMessage()) {
+      <div class="alert alert-danger shadow-sm border-0 rounded-4 p-4 text-center my-4">
+        <i class="bi bi-exclamation-triangle-fill text-danger fs-1 mb-2 d-block"></i>
+        <h5 class="fw-bold">Acceso no disponible</h5>
+        <p class="mb-0 text-muted">{{ errorMessage() }}</p>
+      </div>
+    } @else if (clinic()) {
+      <!-- Tarjeta Resumen de la Clínica -->
+      <section class="clinic-summary-card shadow-sm">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <div>
+            <span class="badge-tag">{{ clinic()!.disciplina }}</span>
+            <h1 class="clinic-title">{{ clinic()!.name }}</h1>
+          </div>
+          <div class="stat-bubble text-center">
+            <span class="stat-number">{{ clinic()!.today_attendances }}</span>
+            <span class="stat-label">Hoy</span>
+          </div>
+        </div>
+
+        <div class="clinic-meta-grid">
+          <div class="meta-item">
+            <i class="bi bi-person-badge"></i>
+            <span>{{ clinic()!.instructor }}</span>
+          </div>
+          <div class="meta-item">
+            <i class="bi bi-geo-alt"></i>
+            <span>{{ clinic()!.location }} &bull; {{ clinic()!.area }}</span>
+          </div>
+          <div class="meta-item">
+            <i class="bi bi-calendar-week"></i>
+            <span>{{ clinic()!.days_of_week || 'Días programados' }}</span>
+          </div>
+          @if (clinic()!.start_time && clinic()!.end_time) {
+            <div class="meta-item">
+              <i class="bi bi-clock"></i>
+              <span>{{ clinic()!.start_time }} a {{ clinic()!.end_time }} hrs</span>
+            </div>
+          }
+        </div>
+      </section>
+
+
+      <!-- Viewfinder / Cámara QR -->
+      <section class="camera-section shadow-sm">
+        <div class="camera-card">
+          <div class="camera-toolbar">
+            <div class="d-flex align-items-center gap-2">
+              <span class="pulse-indicator" [class.active]="scanning()"></span>
+              <span class="fw-semibold text-secondary small">
+                {{ scanning() ? 'Cámara activa (Apunte al QR)' : 'Cámara detenida' }}
+              </span>
+            </div>
+            <button class="btn btn-sm" [class.btn-outline-danger]="scanning()" [class.btn-primary]="!scanning()" (click)="toggleCamera()">
+              <i class="bi" [class.bi-camera-video-off]="scanning()" [class.bi-camera-video]="!scanning()"></i>
+              {{ scanning() ? 'Apagar Cámara' : 'Prender Cámara' }}
+            </button>
+          </div>
+
+          <!-- Contenedor del video HTML5 QR Code -->
+          <div class="reader-box">
+            @if (cameraError()) {
+              <div class="camera-alert alert alert-warning p-3 m-3">
+                <i class="bi bi-exclamation-circle me-1"></i>
+                {{ cameraError() }}
+              </div>
+            }
+            <div id="clinica-reader" [class.d-none]="!scanning()"></div>
+
+            @if (!scanning() && !cameraError()) {
+              <div class="camera-placeholder text-center p-4" (click)="startCamera()">
+                <div class="camera-icon-wrapper mb-3">
+                  <i class="bi bi-qr-code-scan"></i>
+                </div>
+                <h6 class="fw-bold mb-1">Toque para Activar la Cámara</h6>
+                <p class="text-muted small mb-0">Use la cámara del celular para leer los códigos QR de los alumnos al llegar a la clase</p>
+              </div>
+            }
+
+            @if (processing()) {
+              <div class="processing-overlay">
+                <div class="spinner-grow text-light mb-2" role="status"></div>
+                <div class="text-white fw-bold">Validando código...</div>
+              </div>
+            }
+          </div>
+
+          <!-- Entrada manual alternativa -->
+          <div class="manual-input-bar">
+            <input 
+              type="text" 
+              class="form-control form-control-sm" 
+              placeholder="O ingrese código manual / cupón..." 
+              [ngModel]="manualCode()" 
+              (ngModelChange)="manualCode.set($event)"
+              (keyup.enter)="submitManualCode()"
+            />
+            <button class="btn btn-dark btn-sm px-3" [disabled]="!manualCode().trim() || processing()" (click)="submitManualCode()">
+              Validar
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Feedback de Escaneo (Resultado en Tiempo Real) -->
+      @if (lastScanResult(); as r) {
+        <section class="result-feedback-card animate__animated animate__fadeIn" [class.result-ok]="r.access_granted" [class.result-danger]="!r.access_granted">
+          <div class="d-flex justify-content-between align-items-start">
+            <div class="d-flex align-items-center gap-3">
+              <div class="status-icon">
+                @if (r.access_granted) {
+                  <i class="bi bi-check-circle-fill"></i>
+                } @else {
+                  <i class="bi bi-x-circle-fill"></i>
+                }
+              </div>
+              <div>
+                <h3 class="result-title">{{ r.message }}</h3>
+                @if (r.student_name) {
+                  <div class="result-student">
+                    <i class="bi bi-person-fill"></i>
+                    <strong>{{ r.student_name }}</strong>
+                    @if (r.member_number) {
+                      <span class="text-muted small ms-1">(Socio #{{ r.member_number }})</span>
+                    }
+                  </div>
+                }
+                @if (r.reason) {
+                  <div class="result-notes text-muted small mt-1">
+                    <i class="bi bi-info-circle me-1"></i>{{ r.reason }}
+                  </div>
+                }
+                @if (r.checkin_time) {
+                  <div class="result-time small mt-1">
+                    <i class="bi bi-clock-history me-1"></i>Registrado: {{ r.checkin_time }}
+                  </div>
+                }
+              </div>
+            </div>
+            <button class="btn-close btn-close-sm" (click)="clearResult()"></button>
+          </div>
+        </section>
+      }
+
+      <!-- Historial de Asistencias del Día -->
+      <section class="history-section mt-4 mb-5">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="section-title mb-0">
+            <i class="bi bi-card-checklist me-1 text-primary"></i>
+            Asistencias Registradas Hoy ({{ history().length }})
+          </h2>
+          <button class="btn btn-outline-secondary btn-sm" (click)="loadTodayHistory(token())">
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+
+        </div>
+
+        @if (history().length === 0) {
+          <div class="empty-history text-center p-4">
+            <i class="bi bi-inbox text-muted fs-3 mb-2 d-block"></i>
+            <span class="text-muted small">Aún no se han registrado asistencias en esta jornada.</span>
+          </div>
+        } @else {
+          <div class="attendance-list shadow-sm">
+            @for (item of history(); track item.attendee_name + item.checkin_time) {
+              <div class="attendance-item">
+                <div class="d-flex align-items-center gap-2">
+                  <div class="avatar-circle">
+                    {{ item.attendee_name.charAt(0) }}
+                  </div>
+                  <div>
+                    <div class="fw-bold text-dark text-truncate attendee-name">{{ item.attendee_name }}</div>
+                    <div class="small text-muted">
+                      @if (item.type === 'coupon') {
+                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle me-1">Cupón</span>
+                      } @else {
+                        <span class="badge bg-info-subtle text-info border border-info-subtle me-1">Inscrito</span>
+                      }
+                      {{ item.checkin_time | date:'shortTime' }}
+                    </div>
+                  </div>
+                </div>
+                <div class="check-mark text-success">
+                  <i class="bi bi-check2-circle fs-5"></i>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </section>
+    }
+  </main>
+</div>

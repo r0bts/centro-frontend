@@ -947,6 +947,45 @@
               />
             </div>
 
+            <!-- Justificación y Causa Oficial para Auditoría / Log de Cambios (solo en modo edición) -->
+            <div *ngIf="isEditing()" class="p-3 mb-3 bg-warning-subtle border border-warning-subtle rounded-3">
+              <div class="d-flex align-items-center gap-1.5 text-warning-emphasis fw-semibold small mb-2">
+                <i class="bi bi-shield-lock-fill"></i> Auditoría de Modificación (RN-13, RN-14)
+              </div>
+              <p class="text-muted mb-2" style="font-size: 0.74rem;">
+                Si modificas las fechas de impartición, profesor titular o cancha, el sistema registrará automáticamente el cambio en el log de auditoría.
+              </p>
+              <div class="row g-2">
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold text-secondary mb-1" style="font-size: 0.74rem;">
+                    Causa Oficial del Cambio
+                  </label>
+                  <ng-select
+                    class="custom-sm-select w-100"
+                    formControlName="reason_id"
+                    [items]="causasCambio()"
+                    bindLabel="nombre"
+                    bindValue="id"
+                    groupBy="categoria"
+                    [searchable]="true"
+                    [clearable]="true"
+                    placeholder="(Opcional) Selecciona causa oficial...">
+                  </ng-select>
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label fw-semibold text-secondary mb-1" style="font-size: 0.74rem;">
+                    Motivo / Observaciones del Cambio
+                  </label>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    formControlName="reason_text"
+                    placeholder="Ej. Ajuste de calendario por torneo o mantenimiento"
+                  />
+                </div>
+              </div>
+            </div>
+
           </div>
 
           <div class="modal-footer border-top p-3 bg-light d-flex justify-content-end gap-2">
@@ -1023,6 +1062,20 @@
                 Renovación de Periodo y Ciclos
                 <span *ngIf="cyclesList().length > 0" class="badge bg-info-subtle text-info rounded-pill small">
                   {{ cyclesList().length }}
+                </span>
+              </button>
+            </li>
+            <li class="nav-item">
+              <button
+                class="nav-link fw-semibold px-3 py-2 d-flex align-items-center gap-2"
+                [class.active]="activeOperationalTab() === 'logs'"
+                (click)="activeOperationalTab.set('logs'); selectedClinic() && loadChangeLogs(selectedClinic()!.id)"
+                type="button"
+              >
+                <i class="bi bi-journal-text text-primary"></i>
+                Log de Cambios y Auditoría
+                <span *ngIf="changeLogsList().length > 0" class="badge bg-primary-subtle text-primary rounded-pill small">
+                  {{ changeLogsList().length }}
                 </span>
               </button>
             </li>
@@ -1112,14 +1165,31 @@
                   </div>
                 </div>
 
-                <div class="mb-3">
-                  <label class="form-label fw-semibold small">Motivo / Causa de la Sustitución <span class="text-danger">*</span></label>
-                  <input
-                    type="text"
-                    class="form-control"
-                    formControlName="reason"
-                    placeholder="Ej. Incapacidad médica del titular / Lluvia en cancha descubierta"
-                  />
+                <div class="row g-3 mb-3">
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Causa Oficial del Cambio / Contingencia</label>
+                    <ng-select
+                      class="custom-sm-select w-100"
+                      formControlName="reason_id"
+                      [items]="causasCambio()"
+                      bindLabel="nombre"
+                      bindValue="id"
+                      groupBy="categoria"
+                      [searchable]="true"
+                      [clearable]="true"
+                      placeholder="Selecciona causa oficial (ej. Lluvia, Mantenimiento...)">
+                    </ng-select>
+                  </div>
+
+                  <div class="col-md-6">
+                    <label class="form-label fw-semibold small">Motivo / Justificación Detallada <span class="text-danger">*</span></label>
+                    <input
+                      type="text"
+                      class="form-control"
+                      formControlName="reason"
+                      placeholder="Ej. Incapacidad médica del titular / Lluvia en cancha descubierta"
+                    />
+                  </div>
                 </div>
 
                 <div class="d-flex justify-content-end">
@@ -1321,6 +1391,132 @@
                       </span>
                     </td>
                     <td class="text-muted">{{ cy.created ? (cy.created | date:'shortDate') : '—' }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+
+          <!-- ═════════════════════════════════════════════════════════════════════ -->
+          <!-- PESTAÑA 3: LOG DE CAMBIOS Y AUDITORÍA (RN-13, RN-14)                -->
+          <!-- ═════════════════════════════════════════════════════════════════════ -->
+          <div *ngIf="activeOperationalTab() === 'logs'">
+
+            <div class="alert alert-primary py-2.5 small mb-3 d-flex align-items-start gap-2">
+              <i class="bi bi-shield-check fs-5 flex-shrink-0 text-primary"></i>
+              <div>
+                <strong>Bitácora y Trazabilidad Integral:</strong> Historial cronológico de cambios de fecha, sustitución de profesores, cambio de cancha/área, renovaciones y cancelaciones. Cada evento registra causa oficial, valor anterior y nuevo (RN-13, RN-14).
+              </div>
+            </div>
+
+            <div class="d-flex align-items-center justify-content-between mb-3">
+              <h6 class="fw-bold text-dark mb-0">
+                <i class="bi bi-clock-history me-1 text-primary"></i>Cronología de Eventos y Auditoría
+              </h6>
+              <button
+                class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1"
+                (click)="selectedClinic() && loadChangeLogs(selectedClinic()!.id)"
+                title="Recargar bitácora"
+              >
+                <i class="bi bi-arrow-clockwise"></i> Actualizar
+              </button>
+            </div>
+
+            <!-- Spinner de carga -->
+            <div *ngIf="isLoadingChangeLogs()" class="text-center py-4">
+              <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+              <span class="ms-2 small text-muted">Cargando bitácora de cambios...</span>
+            </div>
+
+            <!-- Sin registros -->
+            <div *ngIf="!isLoadingChangeLogs() && changeLogsList().length === 0" class="text-muted small py-4 bg-light rounded-3 p-3 text-center border">
+              <i class="bi bi-clipboard2-check fs-2 text-muted d-block mb-2"></i>
+              No hay eventos o modificaciones registradas en la bitácora de esta clínica.
+            </div>
+
+            <!-- Tabla de Log de Cambios -->
+            <div *ngIf="!isLoadingChangeLogs() && changeLogsList().length > 0" class="table-responsive">
+              <table class="table table-sm table-hover border align-middle mb-0" style="font-size: 0.8rem;">
+                <thead class="table-light">
+                  <tr>
+                    <th>Fecha / Hora</th>
+                    <th>Tipo de Evento</th>
+                    <th>Causa Oficial</th>
+                    <th>Detalle de Cambio (Antes ➔ Después)</th>
+                    <th>Responsable</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let log of changeLogsList()">
+                    <td class="text-nowrap fw-semibold text-secondary" style="font-size: 0.75rem;">
+                      {{ log.created_at ? (log.created_at | date:'dd/MM/yyyy HH:mm:ss') : '—' }}
+                    </td>
+                    <td>
+                      <span class="badge px-2 py-1" [ngClass]="getChangeTypeBadgeClass(log.change_type)">
+                        {{ getChangeTypeLabel(log.change_type) }}
+                      </span>
+                    </td>
+                    <td>
+                      <div *ngIf="log.reason_category" class="d-flex flex-column">
+                        <span class="badge bg-light text-dark border align-self-start fw-normal" style="font-size: 0.72rem;">
+                          {{ log.reason_category.nombre }}
+                        </span>
+                        <small *ngIf="log.reason_text" class="text-muted mt-0.5" style="font-size: 0.7rem;">
+                          {{ log.reason_text }}
+                        </small>
+                      </div>
+                      <div *ngIf="!log.reason_category">
+                        <span *ngIf="log.reason_text" class="text-muted" style="font-size: 0.74rem;">
+                          {{ log.reason_text }}
+                        </span>
+                        <span *ngIf="!log.reason_text" class="text-muted">—</span>
+                      </div>
+                    </td>
+                    <td style="max-width: 280px; word-break: break-word;">
+                      <!-- Si son fechas -->
+                      <div *ngIf="log.change_type === 'date_change' && log.old_value && log.new_value" class="d-flex align-items-center gap-1.5" style="font-size: 0.75rem;">
+                        <span class="text-muted text-decoration-line-through">{{ log.old_value.start_date }} a {{ log.old_value.end_date }}</span>
+                        <i class="bi bi-arrow-right text-primary"></i>
+                        <span class="fw-semibold text-dark">{{ log.new_value.start_date }} a {{ log.new_value.end_date }}</span>
+                      </div>
+                      <!-- Si es cambio de profesor -->
+                      <div *ngIf="log.change_type === 'instructor_change' && log.old_value && log.new_value" class="d-flex align-items-center gap-1.5" style="font-size: 0.75rem;">
+                        <span class="badge bg-secondary-subtle text-secondary border">Titular: #{{ log.old_value.instructor_id }}</span>
+                        <i class="bi bi-arrow-right text-warning"></i>
+                        <span class="badge bg-warning-subtle text-warning-emphasis border">Suplente: #{{ log.new_value.instructor_id }}</span>
+                      </div>
+                      <!-- Si es cambio de área -->
+                      <div *ngIf="log.change_type === 'area_change' && log.old_value && log.new_value" class="d-flex align-items-center gap-1.5" style="font-size: 0.75rem;">
+                        <span class="badge bg-secondary-subtle text-secondary border">Área: #{{ log.old_value.area_id }}</span>
+                        <i class="bi bi-arrow-right text-primary"></i>
+                        <span class="badge bg-primary-subtle text-primary border">Alterna: #{{ log.new_value.area_id }}</span>
+                      </div>
+                      <!-- Si es renovación -->
+                      <div *ngIf="log.change_type === 'renewal'" class="d-flex flex-column gap-0.5" style="font-size: 0.75rem;">
+                        <span class="fw-semibold text-success">
+                          Ciclo C{{ log.old_value?.cycle_number || 1 }} ➔ C{{ log.new_value?.cycle_number || 2 }}
+                        </span>
+                        <small class="text-muted" *ngIf="log.new_value?.start_date">
+                          Nuevo periodo: {{ log.new_value.start_date }} al {{ log.new_value.end_date }}
+                        </small>
+                      </div>
+                      <!-- Otros tipos / fallback -->
+                      <div *ngIf="log.change_type !== 'date_change' && log.change_type !== 'instructor_change' && log.change_type !== 'area_change' && log.change_type !== 'renewal'">
+                        <code style="font-size: 0.7rem;">{{ formatJsonLog(log.new_value) }}</code>
+                      </div>
+                    </td>
+                    <td>
+                      <div class="d-flex align-items-center gap-1.5" style="font-size: 0.78rem;">
+                        <i class="bi bi-person-circle text-secondary"></i>
+                        <span class="fw-medium text-dark">
+                          {{ log.user ? (log.user.first_name + ' ' + log.user.last_name) : 'Sistema' }}
+                        </span>
+                      </div>
+                      <small *ngIf="log.user?.username" class="text-muted d-block" style="font-size: 0.68rem;">
+                        @{{ log.user?.username }}
+                      </small>
+                    </td>
                   </tr>
                 </tbody>
               </table>
