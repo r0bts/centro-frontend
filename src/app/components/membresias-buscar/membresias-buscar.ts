@@ -169,7 +169,14 @@ export class MembresiasBuscarComponent {
         next: (res) => {
           if (res.success) {
             done++;
-            this.showToast(`✅ ${socio.nombreCompleto} actualizado`, '#16a34a');
+            const bio = res.data?.biobridge_result;
+            let bioMsg = '';
+            if (bio?.status === 'SINCRONIZADO') {
+              bioMsg = ` (Torniquete: ${bio.codigo})`;
+            } else if (bio?.status === 'ERROR') {
+              bioMsg = ` (BioBridge: ${bio.error || 'error'})`;
+            }
+            this.showToast(`✅ ${socio.nombreCompleto} actualizado${bioMsg}`, '#16a34a');
           } else {
             errores++;
             this.showToast(`⚠️ ${socio.nombreCompleto}: ${res.message || 'error'}`, '#d97706');
