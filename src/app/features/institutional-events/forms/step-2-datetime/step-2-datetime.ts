@@ -44,6 +44,45 @@ export class Step2DatetimeComponent {
     this.group.get('event_modality')!.setValue(val);
   }
 
+  get startDateOnly(): string {
+    const val = this.group.get('start_date')?.value;
+    if (!val) return '';
+    return val.split('T')[0]?.split(' ')[0] || '';
+  }
+
+  get endDateOnly(): string {
+    const val = this.group.get('end_date')?.value;
+    if (!val) return '';
+    return val.split('T')[0]?.split(' ')[0] || '';
+  }
+
+  onStartDateChange(event: Event): void {
+    const date = (event.target as HTMLInputElement).value;
+    if (!date) {
+      this.group.get('start_date')?.setValue('');
+      return;
+    }
+    this.group.get('start_date')?.setValue(`${date}T00:00`);
+    this.group.get('start_date')?.markAsDirty();
+
+    // Auto-rellenar Fecha de fin con el mismo día si está vacía o es anterior
+    const currentEndDate = this.endDateOnly;
+    if (!currentEndDate || currentEndDate < date) {
+      this.group.get('end_date')?.setValue(`${date}T23:59`);
+      this.group.get('end_date')?.markAsDirty();
+    }
+  }
+
+  onEndDateChange(event: Event): void {
+    const date = (event.target as HTMLInputElement).value;
+    if (!date) {
+      this.group.get('end_date')?.setValue('');
+      return;
+    }
+    this.group.get('end_date')?.setValue(`${date}T23:59`);
+    this.group.get('end_date')?.markAsDirty();
+  }
+
   submitted = false;
 
   irSiguiente(): void {

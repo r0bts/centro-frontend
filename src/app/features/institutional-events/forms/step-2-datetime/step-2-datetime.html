@@ -17,19 +17,24 @@
 
       <!-- Fecha inicio / fin -->
       <div class="row g-3 mb-3">
+        <!-- Inicio -->
         <div class="col-sm-6">
           <label class="form-label fw-semibold small text-uppercase text-muted">
             Fecha de inicio <span class="text-danger">*</span>
           </label>
-          <input type="datetime-local" class="form-control" formControlName="start_date"
+          <input type="date" class="form-control" [value]="startDateOnly"
+                 (input)="onStartDateChange($event)"
                  [class.is-invalid]="state.camposInvalidos().includes('Fecha de inicio') && !group.get('start_date')?.value">
           @if (state.camposInvalidos().includes('Fecha de inicio') && !group.get('start_date')?.value) {
             <div class="invalid-feedback d-block">La fecha de inicio es obligatoria.</div>
           }
         </div>
+
+        <!-- Fin -->
         <div class="col-sm-6">
           <label class="form-label fw-semibold small text-uppercase text-muted">Fecha de fin</label>
-          <input type="datetime-local" class="form-control" formControlName="end_date">
+          <input type="date" class="form-control" [value]="endDateOnly"
+                 (input)="onEndDateChange($event)">
         </div>
       </div>
 
@@ -39,7 +44,8 @@
           <label class="form-label fw-semibold small text-uppercase text-muted">
             Horario de apertura de puertas
           </label>
-          <input type="time" class="form-control" formControlName="doors_open_time">
+          <input type="time" class="form-control" formControlName="doors_open_time"
+                 [disabled]="group.get('all_day')?.value">
           <div class="form-text">Opcional. Se muestra en la Landing como "Puertas abren".</div>
         </div>
         <div class="col-sm-6">
@@ -121,26 +127,12 @@
         </div>
       }
 
-      <!-- Lugar / Espacio específico -->
-      @if (modalidad() !== 'virtual') {
-        <div class="mb-3">
-          <label class="form-label fw-semibold small text-uppercase text-muted">
-            Espacio exacto / Lugar específico
-          </label>
-          <input type="text" class="form-control" formControlName="venue"
-                 placeholder="Ej. Salón Baalbek, Jardín Principal, Auditorio...">
-          <div class="form-text">Especifica la sala, salón o área exacta del evento dentro de la sede.</div>
-        </div>
-      }
-
       <!-- Alerta de sede -->
       <div class="alert alert-info d-flex align-items-start gap-2 py-2 mb-0" style="font-size:.82rem;">
         <i class="bi bi-info-circle-fill mt-1 flex-shrink-0"></i>
         <span>
           El evento se realizará en la sede <strong>{{ sedeNombre() }}</strong>.
-          @if (modalidad() !== 'virtual') {
-            Especifica el espacio exacto dentro de la sede en el campo de arriba.
-          } @else {
+          @if (modalidad() === 'virtual') {
             Este es un evento virtual transmitido en línea.
           }
         </span>

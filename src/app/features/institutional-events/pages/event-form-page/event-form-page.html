@@ -184,7 +184,7 @@
                 } @else {
                   <i class="bi bi-check-lg"></i>
                 }
-                <span>{{ state.isAlreadyPublished() ? 'Guardar cambios' : 'Guardar evento' }}</span>
+                <span>{{ state.isAlreadyPublished() ? 'Guardar cambios' : (state.publicarAlGuardar() ? 'Guardar y publicar' : 'Guardar evento') }}</span>
               </button>
             </div>
           }

@@ -24,7 +24,12 @@ export class Step9ReviewComponent {
   readonly accessTypeMeta = ACCESS_TYPE_META;
   readonly eventTypeMeta = EVENT_TYPE_META;
 
-  publicarAlGuardar = false;
+  get publicarAlGuardar(): boolean {
+    return this.state.publicarAlGuardar();
+  }
+  set publicarAlGuardar(val: boolean) {
+    this.state.publicarAlGuardar.set(val);
+  }
 
   readonly previewData = computed(() => {
     const identity = this.state.identityGroup.value;

@@ -77,6 +77,8 @@ export class EventFormStateService {
   readonly mode = computed<'create' | 'edit'>(() => (this.eventId() === null ? 'create' : 'edit'));
   /** true cuando el evento ya no está en borrador y no necesita ser publicado de nuevo. */
   readonly isAlreadyPublished = computed(() => this.eventStatus() !== 'draft');
+  /** Opción elegida en el paso de revisión: true = publicar al guardar, false = guardar como borrador */
+  readonly publicarAlGuardar = signal<boolean>(false);
 
   readonly locations = signal<EventLocation[]>([]);
   readonly loadingLocations = signal(false);

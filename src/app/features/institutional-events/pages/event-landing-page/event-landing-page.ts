@@ -177,6 +177,21 @@ export class EventLandingPageComponent implements OnInit {
 
   async cargarEvento(id: number): Promise<void> {
     try {
+      const hasPermissionToView = this.auth.hasPermission('comunicados.eventos', 'view')
+        || this.auth.hasPermission('eventos', 'view');
+
+      if (hasPermissionToView) {
+        try {
+          const resAdmin = await firstValueFrom(this.svc.getById(id));
+          if (resAdmin?.data?.event) {
+            this.event.set(resAdmin.data.event);
+            return;
+          }
+        } catch {
+          // Si por alguna razón falla getById, intentar getPublic como fallback
+        }
+      }
+
       const res = await firstValueFrom(this.svc.getPublic(id));
       this.event.set(res.data.event);
     } catch {

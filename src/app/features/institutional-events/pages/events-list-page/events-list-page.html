@@ -172,13 +172,12 @@
                     </td>
                     <td class="text-center">
                       <div class="d-flex justify-content-center gap-1">
-                        <!-- Ver landing pública (solo eventos publicados/en curso) -->
-                        @if (ev.status === 'published' || ev.status === 'ongoing') {
-                          <button class="btn btn-sm btn-outline-secondary btn-table-action"
-                                  title="Ver landing" (click)="irALanding(ev)">
-                            <i class="bi bi-eye"></i>
-                          </button>
-                        }
+                        <!-- Ver landing (permite previsualizar incluso en borrador) -->
+                        <button class="btn btn-sm btn-outline-secondary btn-table-action"
+                                [title]="ev.status === 'draft' ? 'Previsualizar landing' : 'Ver landing'" 
+                                (click)="irALanding(ev)">
+                          <i class="bi bi-eye"></i>
+                        </button>
                         <button class="btn btn-sm btn-outline-secondary btn-table-action"
                                 title="Inscritos" (click)="irAInscritos(ev)">
                           <i class="bi bi-people"></i>

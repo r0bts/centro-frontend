@@ -153,16 +153,16 @@ export class EventFormPageComponent implements OnInit, OnDestroy {
    * modal de validación. En cualquier otra transición hace auto-save silencioso.
    */
   async autoGuardarYNavegar(step: number): Promise<void> {
-    const desdeBasico = this.state.currentStep() === 1 && step > 1;
-    if (desdeBasico) {
-      const faltantes = this.state.validarCampos();
-      if (faltantes.length) {
+    const faltantes = this.state.validarCampos();
+    if (faltantes.length) {
+      if (step > this.state.currentStep()) {
         this.state.marcarTocados();
         this.camposFaltantes.set(faltantes);
         this._pendingStep = step;
         this.showValidacionModal.set(true);
         return;
       }
+    } else {
       await this.state.save();
     }
     
@@ -181,19 +181,15 @@ export class EventFormPageComponent implements OnInit, OnDestroy {
 
   /** Al abrir preview desde Paso 1 valida; desde otros pasos guarda silencioso. */
   async autoGuardarYAbrir(): Promise<void> {
-    if (this.state.currentStep() === 1) {
-      const faltantes = this.state.validarCampos();
-      if (faltantes.length) {
-        this.state.marcarTocados();
-        this.camposFaltantes.set(faltantes);
-        this._pendingStep = null;
-        this.showValidacionModal.set(true);
-        return;
-      }
-      await this.state.save();
-    } else {
-      await this.state.saveDraft();
+    const faltantes = this.state.validarCampos();
+    if (faltantes.length) {
+      this.state.marcarTocados();
+      this.camposFaltantes.set(faltantes);
+      this._pendingStep = null;
+      this.showValidacionModal.set(true);
+      return;
     }
+    await this.state.save();
     
     const id = this.state.eventId();
     if (id) {
@@ -212,7 +208,12 @@ export class EventFormPageComponent implements OnInit, OnDestroy {
     }
     const evento = await this.state.save();
     if (evento && !this.state.loadError()) {
-      this.router.navigate(['/eventos']);
+      if (this.state.publicarAlGuardar() && !this.state.isAlreadyPublished()) {
+        await this.state.publish();
+      }
+      if (!this.state.loadError()) {
+        this.router.navigate(['/eventos']);
+      }
     }
   }
 

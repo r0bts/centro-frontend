@@ -109,14 +109,14 @@
         <!-- Evento en draft — permitir elegir -->
         <div class="row g-2">
           <div class="col-6">
-            <div class="opt-card" [class.sel-primary]="!publicarAlGuardar" (click)="publicarAlGuardar = false">
+            <div class="opt-card" [class.sel-primary]="!state.publicarAlGuardar()" (click)="state.publicarAlGuardar.set(false)">
               <div class="opt-check"><i class="bi bi-check-lg"></i></div>
               <div class="oc-top"><span class="oc-icon">👁️</span><span class="oc-label">Guardar como borrador</span></div>
               <div class="oc-sub">Invisible al público.</div>
             </div>
           </div>
           <div class="col-6">
-            <div class="opt-card" [class.sel-success]="publicarAlGuardar" (click)="publicarAlGuardar = true">
+            <div class="opt-card" [class.sel-success]="state.publicarAlGuardar()" (click)="state.publicarAlGuardar.set(true)">
               <div class="opt-check"><i class="bi bi-check-lg"></i></div>
               <div class="oc-top"><span class="oc-icon">✅</span><span class="oc-label">Publicar ahora</span></div>
               <div class="oc-sub">Landing disponible al público.</div>
