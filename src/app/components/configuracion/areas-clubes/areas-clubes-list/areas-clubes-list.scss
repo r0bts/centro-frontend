@@ -27,3 +27,296 @@
   display: inline-block;
   animation: spin 0.8s linear infinite;
 }
+
+/* ── Botón y miniatura 9:16 en la tabla de Áreas y Clubes ── */
+.btn-area-photo {
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+
+  &.has-photo {
+    background: #f0fdf4;
+    border: 1px solid #86efac;
+    color: #166534;
+
+    &:hover {
+      background: #dcfce7;
+      border-color: #4ade80;
+    }
+  }
+
+  &.is-dragover {
+    border-color: #406eba !important;
+    background: #eff6ff !important;
+    color: #1d4ed8 !important;
+    transform: scale(1.04);
+  }
+}
+
+.area-thumb-9x16 {
+  width: 15px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  margin: 2px 0;
+  flex-shrink: 0;
+}
+
+/* ── Native <dialog> modal con contención de scroll y espaciado propio ── */
+dialog.area-photo-dialog {
+  border: none;
+  border-radius: 1rem;
+  padding: 0;
+  width: min(94vw, 680px);
+  max-width: 680px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28);
+  background: #fff;
+}
+
+dialog.area-photo-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.area-photo-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.area-photo-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.area-dialog-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.area-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.area-dialog-body {
+  padding: 1.25rem 1.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.area-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding: 1rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+/* ── Drop zone vertical (9:16) ── */
+.area-drop-zone-vertical {
+  border: 2px dashed #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 1.4rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  background: #fff;
+  position: relative;
+  width: 230px;
+  min-height: 350px;
+  max-width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  &:hover,
+  &.is-dragover {
+    border-color: #406eba;
+    background: #eff6ff;
+  }
+}
+
+.area-preview-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.area-drop-preview-vertical {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 300px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.14);
+}
+
+.area-zoom-fab {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+
+  &:hover {
+    background: #406eba;
+    transform: scale(1.08);
+  }
+}
+
+.visually-hidden-input {
+  position: absolute;
+  clip-path: inset(50%);
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.area-dialog-shell:has(#area-camera-input:focus-visible) label[for='area-camera-input'],
+.area-dialog-shell:has(#area-gallery-input:focus-visible) label[for='area-gallery-input'] {
+  outline: 3px solid #406eba;
+  outline-offset: 2px;
+}
+
+.area-drop-label-over {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #406eba;
+  margin-top: 0.55rem;
+}
+
+/* ── Lightbox nativo <dialog> para ver imagen completa / zoom ── */
+dialog.area-zoom-dialog {
+  border: none;
+  border-radius: 1rem;
+  padding: 0;
+  width: min(96vw, 880px);
+  max-width: 880px;
+  max-height: 94vh;
+  overflow: hidden;
+  background: #0f172a;
+  color: #fff;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+
+dialog.area-zoom-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.area-zoom-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.area-zoom-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(2, 6, 23, 0.82);
+  backdrop-filter: blur(4px);
+}
+
+.area-zoom-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 94vh;
+  overflow: hidden;
+}
+
+.area-zoom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.85rem 1.25rem;
+  background: rgba(15, 23, 42, 0.95);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.area-zoom-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.area-zoom-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: #020617;
+
+  &.is-zoomed {
+    align-items: flex-start;
+    justify-content: flex-start;
+  }
+}
+
+.area-zoom-img {
+  max-width: 100%;
+  max-height: calc(94vh - 86px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 0.5rem;
+  cursor: zoom-in;
+  transition: width 0.2s ease;
+  margin: 0 auto;
+
+  &.is-zoomed {
+    max-width: none;
+    max-height: none;
+    width: min(900px, 165vw);
+    cursor: zoom-out;
+  }
+}
+
+.area-cropper-frame {
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid #dee2e6;
+  background: #fff;
+  overflow: hidden;
+
+  ::ng-deep image-cropper {
+    max-height: 50vh;
+    width: 100%;
+    padding: 4px;
+  }
+}

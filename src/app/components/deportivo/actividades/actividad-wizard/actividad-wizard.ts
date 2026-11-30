@@ -1,11 +1,16 @@
 import {
   Component,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  ElementRef,
   Input,
   Output,
   EventEmitter,
-  OnInit, DoCheck,
+  OnInit,
+  OnDestroy,
+  DoCheck,
   signal,
+  viewChild,
   inject,
   computed,
   HostListener
@@ -13,6 +18,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { FormsModule } from '@angular/forms';
+import { ImageCropperComponent, ImageCroppedEvent } from 'ngx-image-cropper';
 import { firstValueFrom, forkJoin, of } from 'rxjs';
 import Swal from 'sweetalert2';
 import { ActividadService } from '../../../../services/deportivo/actividad.service';
@@ -66,19 +72,22 @@ const STEPS: Step[] = [
   selector: 'app-actividad-wizard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgSelectModule, ImageCropperComponent],
   templateUrl: './actividad-wizard.html',
   styleUrl: './actividad-wizard.scss',
 })
-export class ActividadWizardComponent implements OnInit, DoCheck {
+export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
   @Input() editActividad: Actividad | null = null;
   @Input() allActividades: Actividad[] = [];
   @Output() saved     = new EventEmitter<string>();
   @Output() silentlySaved = new EventEmitter<void>();
   @Output() cancelled = new EventEmitter<void>();
 
+  readonly wizardCropDialog = viewChild<ElementRef<HTMLDialogElement>>('wizardCropDialog');
+
   private svc  = inject(ActividadService);
   private auth = inject(AuthService);
+  private cdr  = inject(ChangeDetectorRef);
 
   // ── Constantes expuestas a template ─────────────────────────────────────────
   readonly steps   = STEPS;
@@ -111,6 +120,24 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
   monto: number | null = null;
   costo_interno: number | null = null;
   profesor_id: number | null = null;
+
+  // ── Banner Vertical (9:16) en el Wizard ─────────────────────────────────────
+  existingBannerUrl       = signal<string | null>(null);
+  pendingBannerPreviewUrl = signal<string | null>(null);
+  pendingBannerDelete     = signal(false);
+  bannerDragOver          = signal(false);
+  bannerCropSourceUrl     = signal<string | null>(null);
+  bannerError             = signal<string | null>(null);
+
+  private pendingBannerFile: File | null = null;
+  private bannerCroppedBlob: Blob | null = null;
+
+  readonly effectiveBannerPreview = computed(() => {
+    const pending = this.pendingBannerPreviewUrl();
+    if (pending) return pending;
+    if (this.pendingBannerDelete()) return null;
+    return this.svc.resolveImageUrl(this.existingBannerUrl());
+  });
 
   get hoyISO(): string {
     const now = new Date();
@@ -188,6 +215,7 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
       descripcion: this.descripcion,
       icono: this.icono,
       color: this.color,
+      banner: this.pendingBannerPreviewUrl() || (this.pendingBannerDelete() ? '__deleted__' : (this.existingBannerUrl() ?? '')),
       tipo: this.tipo,
       modo_mensajeria: this.modo_mensajeria,
       tiene_costo: this.tiene_costo,
@@ -249,6 +277,11 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
     });
   }
 
+  ngOnDestroy(): void {
+    this.revokePendingBannerPreview();
+    this.revokeBannerCropUrl();
+  }
+
   private patchFromEdit(act: Actividad): void {
     this.club_id         = act.club_id;
     this.nombre          = act.nombre;
@@ -258,9 +291,16 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
     this.tipo            = act.tipo ?? 'deporte_equipo';
     this.modo_mensajeria = act.modo_mensajeria ?? 'bidireccional';
     this.tiene_costo     = act.tiene_costo ?? false;
-    this.fecha_inicio    = act.fecha_inicio ?? '';
-    this.fecha_fin       = act.fecha_fin    ?? '';
+    this.elegible_para_socios = act.elegible_para_socios !== false;
+    this.fecha_inicio    = (act.fecha_inicio ?? '').substring(0, 10);
+    this.fecha_fin       = (act.fecha_fin    ?? '').substring(0, 10);
     this.monto           = act.monto        ?? null;
+
+    this.revokePendingBannerPreview();
+    this.pendingBannerFile = null;
+    this.pendingBannerDelete.set(false);
+    this.bannerError.set(null);
+    this.existingBannerUrl.set(act.banner_url ?? null);
 
     const grupos: WizardGrupo[] = (act.grupos_categorias ?? []).map(g => ({
       nombre:        g.nombre,
@@ -1414,9 +1454,10 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
           color:           this.color,
           tipo:            this.tipo,
           modo_mensajeria: this.modo_mensajeria,
+          elegible_para_socios: this.elegible_para_socios,
           tiene_costo:     this.tiene_costo,
-          fecha_inicio:    this.fecha_inicio || null,
-          fecha_fin:       this.fecha_fin    || null,
+          fecha_inicio:    this.fecha_inicio ? this.fecha_inicio.substring(0, 10) : null,
+          fecha_fin:       this.fecha_fin    ? this.fecha_fin.substring(0, 10)    : null,
           monto:           this.tiene_costo ? (this.monto ?? null) : null,
         }));
         actividadId = res.data.id;
@@ -1465,6 +1506,18 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
           created_by:      userId,
         }));
         actividadId = res.data.id;
+      }
+
+      if (this.pendingBannerFile) {
+        const bRes = await firstValueFrom(this.svc.uploadBanner(actividadId, this.pendingBannerFile));
+        this.existingBannerUrl.set(bRes.data?.banner_url ?? null);
+        this.revokePendingBannerPreview();
+        this.pendingBannerFile = null;
+        this.pendingBannerDelete.set(false);
+      } else if (this.pendingBannerDelete() && this.isEditing()) {
+        await firstValueFrom(this.svc.deleteBanner(actividadId));
+        this.existingBannerUrl.set(null);
+        this.pendingBannerDelete.set(false);
       }
 
       if (gruposCriteriosChanged) {
@@ -1555,7 +1608,134 @@ export class ActividadWizardComponent implements OnInit, DoCheck {
 
   @HostListener('document:keydown.escape', ['$event'])
   onKeydownHandler(event: Event) {
+    if (this.wizardCropDialog()?.nativeElement.open) {
+      return;
+    }
     this.cancel();
+  }
+
+  // ── Gestión de Banner Vertical (9:16) en Wizard ──────────────────────────────
+  onBannerFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.openWizardBannerCropper(file);
+  }
+
+  onBannerDragOver(event: DragEvent): void {
+    event.preventDefault();
+    this.bannerDragOver.set(true);
+  }
+
+  onBannerDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.bannerDragOver.set(false);
+  }
+
+  onBannerDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.bannerDragOver.set(false);
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    this.openWizardBannerCropper(file);
+  }
+
+  private openWizardBannerCropper(file: File): void {
+    this.bannerError.set(null);
+    if (!file.type.startsWith('image/')) {
+      this.bannerError.set('Selecciona un archivo de imagen válido (JPG, PNG o WEBP).');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      this.bannerError.set('La imagen original supera los 15 MB. Elige un archivo más ligero.');
+      return;
+    }
+
+    this.revokeBannerCropUrl();
+    this.bannerCroppedBlob = null;
+    this.bannerCropSourceUrl.set(URL.createObjectURL(file));
+    this.cdr.detectChanges();
+
+    const dlg = this.wizardCropDialog()?.nativeElement;
+    if (dlg && !dlg.open) {
+      dlg.showModal();
+    }
+  }
+
+  onWizardBannerCropped(event: ImageCroppedEvent): void {
+    this.bannerCroppedBlob = event.blob ?? null;
+  }
+
+  onWizardBannerLoadFailed(): void {
+    this.bannerError.set('No se pudo cargar la imagen seleccionada. Usa JPG, PNG o WEBP.');
+    this.closeWizardCropDialog();
+  }
+
+  applyWizardBannerCrop(): void {
+    if (!this.bannerCroppedBlob) return;
+    if (this.bannerCroppedBlob.size > 5 * 1024 * 1024) {
+      this.bannerError.set('El banner recortado supera el límite de 5 MB.');
+      return;
+    }
+
+    const file = new File([this.bannerCroppedBlob], 'actividad-banner-vertical.jpg', {
+      type: this.bannerCroppedBlob.type || 'image/jpeg',
+    });
+
+    this.revokePendingBannerPreview();
+    this.pendingBannerFile = file;
+    this.pendingBannerPreviewUrl.set(URL.createObjectURL(file));
+    this.pendingBannerDelete.set(false);
+    this.bannerError.set(null);
+    this.closeWizardCropDialog();
+    this.cdr.markForCheck();
+  }
+
+  clearWizardBanner(event?: Event): void {
+    event?.stopPropagation();
+    this.revokePendingBannerPreview();
+    this.pendingBannerFile = null;
+    if (this.existingBannerUrl()) {
+      this.pendingBannerDelete.set(true);
+    }
+    this.bannerError.set(null);
+    this.cdr.markForCheck();
+  }
+
+  closeWizardCropDialog(): void {
+    const dlg = this.wizardCropDialog()?.nativeElement;
+    if (dlg?.open) {
+      dlg.close();
+    } else {
+      this.onWizardCropDialogClosed();
+    }
+  }
+
+  onWizardCropDialogClosed(): void {
+    const dlg = this.wizardCropDialog()?.nativeElement;
+    if (dlg) {
+      dlg.returnValue = '';
+    }
+    this.revokeBannerCropUrl();
+    this.bannerCroppedBlob = null;
+    this.cdr.markForCheck();
+  }
+
+  private revokePendingBannerPreview(): void {
+    const prev = this.pendingBannerPreviewUrl();
+    if (prev?.startsWith('blob:')) {
+      URL.revokeObjectURL(prev);
+    }
+    this.pendingBannerPreviewUrl.set(null);
+  }
+
+  private revokeBannerCropUrl(): void {
+    const url = this.bannerCropSourceUrl();
+    if (url?.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+    this.bannerCropSourceUrl.set(null);
   }
 
   onOverlayClick(event: MouseEvent) {

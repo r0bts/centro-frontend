@@ -317,177 +317,223 @@
 
       <!-- Tarjeta "Nueva actividad" -->
       @if (canCreate) {
-        <div class="activity-card add-card" (click)="openWizard()" role="button" tabindex="0"
+        <div class="activity-card add-card hood-add-card" (click)="openWizard()" role="button" tabindex="0"
              (keydown.enter)="openWizard()">
           <div class="add-icon">
             <i class="bi bi-plus-lg"></i>
           </div>
-          <span class="add-label">Nueva actividad</span>
+          <span class="add-label mt-2">Nueva actividad</span>
+          <small class="text-muted mt-1" style="font-size: 0.75rem;">Crear disciplina, clases y horarios</small>
         </div>
       }
 
-      <!-- Tarjetas de actividades -->
+      <!-- Tarjetas de actividades (Homologadas con Mosaico Hood ClPhotoTile + Panel Backoffice) -->
       @for (act of filteredActividades(); track act.id) {
-                <div class="activity-card" [class.inactive]="!act.is_active" style="display: flex; flex-direction: column; height: 100%; border-radius: 12px; padding: 0.75rem;">
-          
-          <!-- Top Row -->
-          <div class="d-flex justify-content-between align-items-start mb-1">
-            <div class="activity-icon-wrap" [style.background]="act.color || '#e83e8c'" style="width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: white; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
-              <span>{{ act.icono || '💃' }}</span>
+        @let cardBannerUrl = getBannerUrl(act);
+        @let cMsg = actividadesConflictsMap().get(act.id);
+        @let horCount = getTotalHorariosDeActividad(act);
+        @let profs = getInstructoresDeActividad(act);
+        @let isOpen = isDropdownOpen(act.id);
+
+        <div class="activity-card hood-activity-card" [class.inactive]="!act.is_active">
+
+          <!-- ── Mosaico Superior con Foto (Hood ClPhotoTile) ── -->
+          <div class="hood-photo-tile"
+               [class.has-banner]="!!cardBannerUrl"
+               [class.is-clickable]="canUpdate || !!cardBannerUrl"
+               [class.is-dragover]="quickBannerDragCardId() === act.id"
+               [title]="canUpdate ? (cardBannerUrl ? 'Clic o arrastra una imagen para cambiar el banner' : 'Clic o arrastra una imagen para subir el banner vertical (9:16)') : (cardBannerUrl ? 'Ver banner' : act.nombre)"
+               (click)="(canUpdate || cardBannerUrl) ? openQuickBannerModal(act) : null"
+               (dragover)="onCardBannerDragOver($event, act.id)"
+               (dragleave)="onCardBannerDragLeave($event, act.id)"
+               (drop)="onCardBannerDrop($event, act)">
+
+            @if (cardBannerUrl) {
+              <img [src]="cardBannerUrl" [alt]="act.nombre" class="hood-photo-img">
+              <div class="hood-photo-scrim"></div>
+            }
+
+            <!-- Fila superior sobre foto: Píldora de Categoría + Conflicto / Cámara -->
+            <div class="hood-photo-top">
+              <span class="hood-category-pill">{{ formatTipo(act.tipo) }}</span>
+
+              <div class="d-flex align-items-center gap-1">
+                @if (cMsg) {
+                  <span class="hood-conflict-pill conflict-trigger-badge"
+                        (click)="$event.stopPropagation()"
+                        (mouseenter)="showConflictTooltip($event, act.id)"
+                        (mouseleave)="hideConflictTooltip()">
+                    <i class="bi bi-exclamation-triangle-fill"></i>
+                    <span>Empalme</span>
+                  </span>
+                }
+                @if (canUpdate) {
+                  <button type="button"
+                          class="hood-camera-btn"
+                          [title]="cardBannerUrl ? 'Cambiar banner vertical (9:16)' : 'Subir banner vertical (9:16)'"
+                          (click)="openQuickBannerModal(act); $event.stopPropagation()">
+                    <i class="bi" [class.bi-camera-fill]="!!cardBannerUrl" [class.bi-cloud-arrow-up-fill]="!cardBannerUrl"></i>
+                  </button>
+                }
+              </div>
             </div>
-            <div class="d-flex flex-column align-items-end gap-1">
-              @if (act.is_active) {
-                <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill px-2 py-1" style="font-size: 0.75rem; font-weight: 700;">Activa</span>
-              } @else {
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-2 py-1" style="font-size: 0.75rem; font-weight: 700;">Inactiva</span>
-              }
-              
-              <div class="form-check form-switch mb-0 d-flex align-items-center justify-content-end" style="padding-left: 0;">
-                <label class="form-check-label small me-1 fw-bold" style="font-size: 0.7rem;"
-                       [style.cursor]="canUpdate ? 'pointer' : 'default'"
-                       (click)="toggleSocios(act); $event.preventDefault()"
-                       [class.text-primary]="act.elegible_para_socios !== false"
-                       [class.text-secondary]="act.elegible_para_socios === false">
-                  <i class="bi" [class.bi-person-check]="act.elegible_para_socios !== false" [class.bi-building]="act.elegible_para_socios === false"></i>
-                  {{ act.elegible_para_socios !== false ? 'Socios' : 'Staff' }}
-                </label>
-                <input class="form-check-input m-0" type="checkbox" role="switch"
-                       [checked]="act.elegible_para_socios !== false"
-                       [disabled]="!canUpdate"
-                       (change)="toggleSocios(act)"
-                       style="cursor: pointer; width: 2.2rem; height: 1.1rem;">
+
+            <!-- Bloque inferior sobre el velo oscuro: Título, Sede/Horarios e Indicadores Hood -->
+            <div class="hood-photo-bottom">
+              <h6 class="hood-tile-title" [title]="act.nombre">{{ formatHoodTitle(act.nombre) }}</h6>
+              <div class="hood-tile-subtitle">
+                <i class="bi bi-geo-alt me-1"></i>
+                <span>{{ getClubName(act.club_id) }}</span>
+                @if (horCount > 0) {
+                  <span> · {{ horCount }} {{ horCount === 1 ? 'horario' : 'horarios' }}</span>
+                }
+              </div>
+
+              <div class="d-flex align-items-center flex-wrap gap-1 mt-2">
+                @if (act.is_active) {
+                  <span class="hood-status-badge hood-badge-success">
+                    <i class="bi bi-check-circle-fill"></i>
+                    <span>Activa</span>
+                  </span>
+                } @else {
+                  <span class="hood-status-badge hood-badge-neutral">
+                    <i class="bi bi-pause-circle-fill"></i>
+                    <span>Inactiva</span>
+                  </span>
+                }
+
+                @if (act.tiene_costo) {
+                  <span class="hood-status-badge hood-badge-brand">
+                    {{ act.monto ? ('$' + (act.monto | number:'1.0-0')) : 'Con costo' }}
+                  </span>
+                } @else {
+                  <span class="hood-status-badge hood-badge-glass">Sin costo</span>
+                }
               </div>
             </div>
           </div>
 
-          <!-- Info -->
-          <div class="mb-1">
-            @let cMsg = actividadesConflictsMap().get(act.id);
-            <h6 class="mb-1 fw-medium text-uppercase d-flex align-items-center flex-wrap gap-1" style="font-size: 1rem; color: #333;">
-              <span>{{ act.nombre }}</span>
-              @if (cMsg) {
-                <span class="badge rounded-pill bg-danger-subtle text-danger border border-danger-subtle px-2 py-0 fw-bold conflict-trigger-badge"
-                      style="font-size: 0.75rem; cursor: pointer; text-transform: none; vertical-align: middle;"
-                      (mouseenter)="showConflictTooltip($event, act.id)"
-                      (mouseleave)="hideConflictTooltip()">
-                  <i class="bi bi-exclamation-triangle-fill me-1"></i>*
-                </span>
-              }
-            </h6>
-          </div>
-
-          <!-- Meta list -->
-          <div class="d-flex flex-column gap-2 mb-1" style="font-size: 0.85rem; color: #6c757d;">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-geo-alt"></i>
-              <span>{{ getClubName(act.club_id) }}</span>
-            </div>
-            
-          </div>
-
-          <!-- Badges below list -->
-          <div class="d-flex flex-wrap gap-2 pb-1">
-            <span class="badge border text-dark fw-normal rounded-pill px-2 py-1" style="font-size: 0.75rem; background: #fff;">{{ formatTipo(act.tipo) }}</span>
-          </div>
-
-          <!-- Instructores Chips -->
-          @let profs = getInstructoresDeActividad(act);
-          @let isOpen = isDropdownOpen(act.id);
-          @if (profs.length > 0) {
-            <div class="d-flex flex-wrap gap-1 mb-auto mt-1 pb-1">
-              @if (!isOpen) {
-                @for (profId of profs | slice:0:2; track profId) {
-                  <span class="badge text-secondary border rounded-pill px-2 py-1 d-inline-flex align-items-center gap-1" style="font-size: 0.7rem; font-weight: 500; background: #f8f9fa; text-transform: capitalize;" [title]="getInstructorName(profId)">
-                    <i class="bi bi-person-fill text-muted"></i>
-                    <span class="text-truncate" style="max-width: 85px;">{{ getInstructorName(profId).toLowerCase() }}</span>
-                  </span>
-                }
-              }
-              
-              @if (profs.length > 2) {
-                <div class="dropdown d-inline-block" bsDropdownState (bsDropdownState)="setDropdownState(act.id, $event)">
-                  <span class="badge text-secondary border rounded-pill px-2 py-1 d-inline-flex align-items-center" 
-                        style="font-size: 0.7rem; font-weight: 500; background: #e9ecef; cursor: pointer; transition: all 0.2s;" 
-                        [class.bg-white]="isOpen" [class.shadow-sm]="isOpen"
-                        tabindex="0" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="Ver todos">
-                    @if (isOpen) {
-                      <i class="bi bi-people-fill text-muted me-1"></i> Profesores ({{ profs.length }}) <i class="bi bi-chevron-up ms-1" style="font-size: 0.55rem;"></i>
-                    } @else {
-                      +{{ profs.length - 2 }} <i class="bi bi-chevron-down ms-1" style="font-size: 0.55rem;"></i>
+          <!-- ── Panel Operativo de Backoffice ── -->
+          <div class="hood-card-admin">
+            <!-- Chips de Profesores + Dropdown -->
+            <div class="hood-profs-row">
+              @if (profs.length > 0) {
+                <div class="d-flex flex-wrap gap-1 align-items-center">
+                  @if (!isOpen) {
+                    @for (profId of profs | slice:0:2; track profId) {
+                      <span class="hood-prof-chip" [title]="getInstructorName(profId, true)">
+                        <i class="bi bi-person"></i>
+                        <span class="text-truncate" style="max-width: 92px;">{{ getInstructorName(profId).toLowerCase() }}</span>
+                      </span>
                     }
-                  </span>
-                  <ul class="dropdown-menu shadow border" style="font-size: 0.75rem; border-radius: 0.75rem; border-color: rgba(0,0,0,0.08) !important; padding: 0.5rem; min-width: 220px; z-index: 1050;">
-                    <li class="dropdown-header d-flex justify-content-between align-items-center mb-1 px-2" style="font-size: 0.65rem; font-weight: 700; letter-spacing: 0.5px;">
-                      <span class="text-uppercase text-muted">Total de profesores</span>
-                      <span class="badge bg-light text-secondary border rounded-pill px-2">{{ profs.length }}</span>
-                    </li>
-                    @for (profId of profs; track profId) {
-                      <li>
-                        <span class="dropdown-item d-flex align-items-center gap-2 py-2 px-2 rounded" style="text-transform: capitalize;">
-                          <div class="bg-light rounded-circle d-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">
-                            <i class="bi bi-person-fill text-secondary" style="font-size: 0.85rem;"></i>
-                          </div>
-                          <span class="text-truncate fw-medium" style="max-width: 180px;">{{ getInstructorName(profId, true).toLowerCase() }}</span>
-                        </span>
-                      </li>
-                    }
-                  </ul>
+                  }
+
+                  @if (profs.length > 2) {
+                    <div class="dropdown d-inline-block" bsDropdownState (bsDropdownState)="setDropdownState(act.id, $event)">
+                      <span class="hood-prof-chip hood-prof-more"
+                            [class.is-open]="isOpen"
+                            tabindex="0" role="button" data-bs-toggle="dropdown" aria-expanded="false" title="Ver todos los profesores">
+                        @if (isOpen) {
+                          <i class="bi bi-people-fill me-1"></i>Profesores ({{ profs.length }}) <i class="bi bi-chevron-up ms-1" style="font-size: 0.55rem;"></i>
+                        } @else {
+                          +{{ profs.length - 2 }} <i class="bi bi-chevron-down ms-1" style="font-size: 0.55rem;"></i>
+                        }
+                      </span>
+                      <ul class="dropdown-menu shadow border" style="font-size: 0.75rem; border-radius: 0.85rem; border-color: rgba(0,0,0,0.08) !important; padding: 0.5rem; min-width: 220px; z-index: 1050;">
+                        <li class="dropdown-header d-flex justify-content-between align-items-center mb-1 px-2" style="font-size: 0.65rem; font-weight: 700; letter-spacing: 0.5px;">
+                          <span class="text-uppercase text-muted">Total de profesores</span>
+                          <span class="badge bg-light text-secondary border rounded-pill px-2">{{ profs.length }}</span>
+                        </li>
+                        @for (profId of profs; track profId) {
+                          <li>
+                            <span class="dropdown-item d-flex align-items-center gap-2 py-2 px-2 rounded" style="text-transform: capitalize;">
+                              <div class="bg-light text-secondary rounded-circle d-flex align-items-center justify-content-center" style="width: 24px; height: 24px;">
+                                <i class="bi bi-person-fill" style="font-size: 0.85rem;"></i>
+                              </div>
+                              <span class="text-truncate fw-medium" style="max-width: 180px;">{{ getInstructorName(profId, true).toLowerCase() }}</span>
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                    </div>
+                  }
                 </div>
+              } @else {
+                <span class="hood-empty-prof">Sin profesor asignado</span>
               }
             </div>
-          } @else {
-            <div class="mb-auto"></div>
-          }
 
-          <hr class="mt-1 mb-1" style="border-color: #e9ecef;">
+            <!-- Controles rápidos: Estado (Activa) y Elegibilidad (Socios / Staff) -->
+            <div class="hood-toggles-bar">
+              <div class="form-check form-switch mb-0 d-flex align-items-center gap-1" style="padding-left: 0;"
+                   [title]="act.is_active ? 'Desactivar actividad' : 'Activar actividad'">
+                <input class="form-check-input m-0 hood-switch" type="checkbox" role="switch"
+                       [checked]="act.is_active"
+                       [disabled]="!canUpdate"
+                       (change)="toggleActive(act)">
+                <label class="form-check-label hood-toggle-label"
+                       [style.cursor]="canUpdate ? 'pointer' : 'default'"
+                       (click)="toggleActive(act); $event.preventDefault()">
+                  Activa
+                </label>
+              </div>
 
-          <!-- Footer -->
-          <div class="d-flex justify-content-between align-items-center">
-            <!-- Switch -->
-            <div class="form-check form-switch mb-0 d-flex align-items-center gap-2" style="padding-left: 0;" [title]="act.is_active ? 'Desactivar actividad' : 'Activar actividad'">
-              <input class="form-check-input m-0" type="checkbox" role="switch"
-                     [checked]="act.is_active"
-                     [disabled]="!canUpdate"
-                     (change)="toggleActive(act)"
-                     style="cursor: pointer; width: 2.2rem; height: 1.1rem;">
-              <label class="form-check-label small text-dark mb-0" [style.cursor]="canUpdate ? 'pointer' : 'default'" style="font-size: 0.85rem;" (click)="toggleActive(act); $event.preventDefault()">
-                Activa
-              </label>
+              <div class="form-check form-switch mb-0 d-flex align-items-center gap-1" style="padding-left: 0;"
+                   [title]="act.elegible_para_socios !== false ? 'Visible para socios (clic para cambiar a Staff)' : 'Solo Staff (clic para abrir a Socios)'">
+                <label class="form-check-label hood-toggle-label"
+                       [class.is-socios]="act.elegible_para_socios !== false"
+                       [style.cursor]="canUpdate ? 'pointer' : 'default'"
+                       (click)="toggleSocios(act); $event.preventDefault()">
+                  <i class="bi me-1" [class.bi-person-check]="act.elegible_para_socios !== false" [class.bi-building]="act.elegible_para_socios === false"></i>{{ act.elegible_para_socios !== false ? 'Socios' : 'Staff' }}
+                </label>
+                <input class="form-check-input m-0 hood-switch" type="checkbox" role="switch"
+                       [checked]="act.elegible_para_socios !== false"
+                       [disabled]="!canUpdate"
+                       (change)="toggleSocios(act)">
+              </div>
             </div>
-            
-            <div class="d-flex align-items-center gap-1">
-              <button class="btn btn-sm btn-light border d-flex align-items-center justify-content-center text-primary"
-                      style="width: 30px; height: 30px; border-radius: 6px; background-color: #f8f9fa;"
-                      title="Horarios"
-                      (click)="openHorariosOffcanvas(act)">
-                <i class="bi bi-clock"></i>
-              </button>
-              @if (canDuplicate) {
-                <button class="btn btn-sm btn-light border d-flex align-items-center justify-content-center text-muted"
-                        style="width: 30px; height: 30px; border-radius: 6px; background-color: #f8f9fa;"
-                        title="Duplicar"
-                        (click)="duplicateActividad(act)">
-                  <i class="bi bi-files"></i>
+
+            <!-- Acciones operativas -->
+            <div class="hood-actions-bar">
+              <div class="d-flex align-items-center gap-1">
+                <button type="button"
+                        class="hood-icon-btn hood-icon-btn-primary"
+                        title="Horarios"
+                        aria-label="Horarios"
+                        (click)="openHorariosOffcanvas(act)">
+                  <i class="bi bi-clock"></i>
                 </button>
-              }
-              @if (canDelete) {
-                <button class="btn btn-sm btn-light border d-flex align-items-center justify-content-center text-danger"
-                        style="width: 30px; height: 30px; border-radius: 6px; background-color: #f8f9fa;"
-                        title="Eliminar"
-                        (click)="confirmDelete(act)">
-                  <i class="bi bi-trash"></i>
-                </button>
-              }
+                @if (canDuplicate) {
+                  <button type="button"
+                          class="hood-icon-btn"
+                          title="Duplicar actividad"
+                          aria-label="Duplicar actividad"
+                          (click)="duplicateActividad(act)">
+                    <i class="bi bi-files"></i>
+                  </button>
+                }
+                @if (canDelete) {
+                  <button type="button"
+                          class="hood-icon-btn hood-icon-btn-danger"
+                          title="Eliminar actividad"
+                          aria-label="Eliminar actividad"
+                          (click)="confirmDelete(act)">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                }
+              </div>
+
               @if (canUpdate) {
-                <button class="btn btn-sm btn-primary px-3"
-                        style="border-radius: 16px; font-weight: 600; font-size: 0.82rem; background-color: #3b71ca; border-color: #3b71ca;"
-                        title="Editar"
+                <button type="button"
+                        class="hood-primary-btn"
+                        title="Editar actividad"
                         (click)="editActividad(act)">
                   Editar
                 </button>
               }
             </div>
           </div>
+
         </div>
       }
 
@@ -529,8 +575,21 @@
                 <tr [class.text-muted]="!act.is_active">
                   <td class="ps-4">
                     <div class="d-flex align-items-center gap-3">
-                      <div class="activity-icon-wrap" [style.background]="act.color || '#6366f1'" style="width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: white;">
-                        <span>{{ act.icono || '🏆' }}</span>
+                      @let rowBannerUrl = getBannerUrl(act);
+                      <div class="activity-banner-slot activity-banner-slot-sm"
+                           [class.has-banner]="!!rowBannerUrl"
+                           [class.is-clickable]="canUpdate || !!rowBannerUrl"
+                           [class.is-dragover]="quickBannerDragCardId() === act.id"
+                           [title]="canUpdate ? (rowBannerUrl ? 'Ver o cambiar banner' : 'Subir banner vertical 9:16') : (rowBannerUrl ? 'Ver banner' : 'Sin banner')"
+                           (click)="(canUpdate || rowBannerUrl) ? openQuickBannerModal(act) : null"
+                           (dragover)="onCardBannerDragOver($event, act.id)"
+                           (dragleave)="onCardBannerDragLeave($event, act.id)"
+                           (drop)="onCardBannerDrop($event, act)">
+                        @if (rowBannerUrl) {
+                          <img [src]="rowBannerUrl" [alt]="act.nombre" class="activity-banner-slot-img">
+                        } @else {
+                          <i class="bi bi-image text-muted" style="font-size: 0.85rem;"></i>
+                        }
                       </div>
                       <div>
                         @let cMsg = actividadesConflictsMap().get(act.id);
@@ -770,6 +829,18 @@
                 </div>
               }
 
+              @if (canUpdate && inactiveSpreadsheetActividades().length > 0) {
+                <button type="button"
+                        class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold d-inline-flex align-items-center gap-1"
+                        style="font-size: 0.76rem;"
+                        [disabled]="savingBulk()"
+                        title="Cambiar a Activa todas las actividades inactivas del listado filtrado actual"
+                        (click)="activarTodasLasActividadesSpreadsheet()">
+                  <i class="bi bi-check2-circle"></i>
+                  <span>Activar actividades ({{ inactiveSpreadsheetActividades().length }})</span>
+                </button>
+              }
+
               <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill px-3" style="font-size: 0.76rem;"
                       [disabled]="spreadsheetDirtyCount() === 0 || savingBulk()"
                       (click)="discardSpreadsheetChanges()">
@@ -959,6 +1030,15 @@
                     </ng-select>
                   </div>
 
+                  <!-- Estado de Actividad en lote -->
+                  @if (canUpdate) {
+                    <select class="form-select form-select-sm rounded-pill bg-white" style="width: 160px; font-size: 0.75rem;" [(ngModel)]="batchEstadoActividad">
+                      <option [ngValue]="null">— Estado Actividad —</option>
+                      <option [ngValue]="true">Actividad: Activa</option>
+                      <option [ngValue]="false">Actividad: Inactiva</option>
+                    </select>
+                  }
+
                   <!-- Estado en lote -->
                   <select class="form-select form-select-sm rounded-pill bg-white" style="width: 145px; font-size: 0.75rem;" [(ngModel)]="batchEstadoHorario">
                     <option [ngValue]="null">— Estado Horario —</option>
@@ -1008,6 +1088,16 @@
                        [class.bi-arrow-down]="spreadsheetSortColumn() === 'actividad' && spreadsheetSortDirection() === 'desc'"
                        [class.bi-arrow-down-up]="spreadsheetSortColumn() !== 'actividad'"
                        [class.active]="spreadsheetSortColumn() === 'actividad'"></i>
+                  </div>
+                </th>
+                <th class="text-center sortable-th" style="width: 76px; min-width: 76px;" (click)="toggleSpreadsheetSort('actividad_activa')">
+                  <div class="d-inline-flex align-items-center justify-content-center gap-1">
+                    <span>Activa</span>
+                    <i class="bi sort-icon"
+                       [class.bi-arrow-up]="spreadsheetSortColumn() === 'actividad_activa' && spreadsheetSortDirection() === 'asc'"
+                       [class.bi-arrow-down]="spreadsheetSortColumn() === 'actividad_activa' && spreadsheetSortDirection() === 'desc'"
+                       [class.bi-arrow-down-up]="spreadsheetSortColumn() !== 'actividad_activa'"
+                       [class.active]="spreadsheetSortColumn() === 'actividad_activa'"></i>
                   </div>
                 </th>
                 <th class="sortable-th" style="min-width: 150px;" (click)="toggleSpreadsheetSort('clase')">
@@ -1122,11 +1212,14 @@
                   <td class="sticky-col-act pe-2">
                     <div class="d-flex align-items-center justify-content-between gap-2">
                       <div class="d-flex align-items-center gap-2 overflow-hidden">
-                        <span class="rounded-2 d-inline-flex align-items-center justify-content-center flex-shrink-0 text-white"
-                              style="width: 24px; height: 24px; font-size: 0.78rem;"
-                              [style.background]="row.actividad_color">
-                          {{ row.actividad_icono }}
-                        </span>
+                        @if (row.actividad_banner_url) {
+                          <img [src]="row.actividad_banner_url" alt="" class="flex-shrink-0" style="width: 18px; height: 28px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1;">
+                        } @else {
+                          <span class="rounded-1 d-inline-flex align-items-center justify-content-center flex-shrink-0 border bg-light text-muted"
+                                style="width: 18px; height: 28px; font-size: 0.65rem;">
+                            <i class="bi bi-image"></i>
+                          </span>
+                        }
                         <div class="d-flex flex-column overflow-hidden">
                           <span class="fw-semibold text-dark text-truncate" style="max-width: 195px; line-height: 1.15;" [title]="row.actividad_nombre">
                             {{ row.actividad_nombre }}
@@ -1141,6 +1234,18 @@
                           <i class="bi bi-exclamation-triangle-fill"></i>Empalme
                         </span>
                       }
+                    </div>
+                  </td>
+
+                  <!-- Estado de la Actividad -->
+                  <td class="text-center">
+                    <div class="form-check form-switch d-inline-flex align-items-center justify-content-center mb-0" style="padding-left: 0; min-height: auto;">
+                      <input class="form-check-input m-0" type="checkbox" role="switch"
+                             style="cursor: pointer; width: 2rem; height: 1rem;"
+                             [checked]="row.actividad_activa"
+                             [disabled]="!canUpdate"
+                             [title]="!canUpdate ? 'Sin permiso para actualizar actividades' : (row.actividad_activa ? 'Actividad activa (clic para desactivar)' : 'Actividad inactiva (clic para activar)')"
+                             (change)="updateSpreadsheetCell(row, 'actividad_activa', $any($event.target).checked)">
                     </div>
                   </td>
 
@@ -1275,7 +1380,7 @@
 
               @if (spreadsheetRows().length === 0) {
                 <tr>
-                  <td [attr.colspan]="canManageCostos ? 11 : 10" class="text-center py-5 text-muted">
+                  <td [attr.colspan]="canManageCostos ? 12 : 11" class="text-center py-5 text-muted">
                     <i class="bi bi-table display-5 d-block mb-2 opacity-50"></i>
                     <h6 class="fw-semibold">No se encontraron horarios con los filtros actuales</h6>
                     <p class="small mb-0">Ajusta los filtros superiores o cambia el estado seleccionado.</p>
@@ -1964,7 +2069,165 @@
       [editActividad]="wizardEditTarget()"
       [allActividades]="actividades()"
       (saved)="onWizardSaved($event)"
+      (silentlySaved)="onWizardSilentlySaved()"
       (cancelled)="onWizardCancelled()">
     </app-actividad-wizard>
   }
+
+  <!-- ── Modal rápido <dialog> para Subir / Recortar Banner Vertical (9:16) ── -->
+  <dialog
+    #quickBannerDialog
+    class="act-banner-dialog"
+    aria-labelledby="act-banner-dialog-title"
+    (close)="onQuickBannerDialogClosed()">
+    @if (quickBannerTarget(); as target) {
+      <div class="act-dialog-shell">
+        <div class="act-dialog-header border-bottom">
+          <div class="min-w-0">
+            <h1 id="act-banner-dialog-title" class="fs-5 fw-bold mb-1 text-dark">
+              @if (quickBannerStep() === 'crop') {
+                Recortar Banner Vertical — {{ target.nombre }}
+              } @else {
+                Banner de la Actividad — {{ target.nombre }}
+              }
+            </h1>
+            <div class="text-muted small d-flex align-items-center flex-wrap gap-2">
+              <span class="badge bg-primary-subtle text-primary-emphasis">{{ getClubName(target.club_id) }}</span>
+              <span>Formato vertical móvil 9:16 (900×1600 px)</span>
+            </div>
+          </div>
+          <button
+            type="button"
+            class="btn-close flex-shrink-0 mt-1"
+            aria-label="Cerrar ventana"
+            [disabled]="quickBannerUploading()"
+            (click)="closeQuickBannerModal()">
+          </button>
+        </div>
+
+        <div class="act-dialog-body bg-light">
+          @if (quickBannerError()) {
+            <div class="alert alert-danger py-2 mb-3 d-flex align-items-start gap-2 small">
+              <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+              <div>{{ quickBannerError() }}</div>
+            </div>
+          }
+
+          @if (quickBannerStep() === 'dropzone') {
+            <div
+              class="act-drop-zone-vertical"
+              [class.is-dragover]="quickBannerDragOver()"
+              [class.is-readonly]="!canUpdate"
+              (click)="canUpdate ? quickFileInput.click() : null"
+              (dragover)="onQuickModalDragOver($event)"
+              (dragleave)="onQuickModalDragLeave($event)"
+              (drop)="onQuickModalDrop($event)">
+              @if (getBannerUrl(target); as currentUrl) {
+                <img [src]="currentUrl" class="act-drop-preview-vertical" [alt]="target.nombre">
+                @if (canUpdate) {
+                  <div class="act-drop-label-over">
+                    <i class="bi bi-arrow-repeat me-1"></i>Cambiar o arrastrar nueva imagen
+                  </div>
+                }
+              } @else {
+                <i class="bi bi-phone fs-2 text-muted d-block mb-2"></i>
+                <div class="text-muted small">Arrastra o <strong>selecciona</strong> una imagen</div>
+                <div class="text-muted mt-1" style="font-size: .74rem;">
+                  JPG / PNG / WEBP · Vertical 9:16 (900×1600 px) · Máx. 5 MB
+                </div>
+              }
+            </div>
+
+            <input
+              #quickFileInput
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              (change)="onQuickBannerFileSelected($event)">
+
+            @if (canUpdate && getBannerUrl(target)) {
+              <div class="text-center mt-3">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger"
+                  [disabled]="quickBannerUploading()"
+                  (click)="deleteQuickBanner()">
+                  @if (quickBannerUploading()) {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                  } @else {
+                    <i class="bi bi-trash3 me-1"></i>
+                  }
+                  Eliminar banner actual
+                </button>
+              </div>
+            }
+          } @else {
+            <div class="mb-3 text-muted small">
+              Ajusta la imagen para que encaje en el banner móvil vertical (relación <strong>9:16 · 900×1600 px</strong>).
+            </div>
+
+            <div class="act-cropper-frame">
+              <image-cropper
+                [imageURL]="quickBannerCropUrl() || undefined"
+                [maintainAspectRatio]="true"
+                [aspectRatio]="9 / 16"
+                [resizeToWidth]="900"
+                [imageQuality]="90"
+                format="jpeg"
+                (imageCropped)="onQuickBannerCropped($event)"
+                (loadImageFailed)="onQuickBannerLoadFailed()">
+              </image-cropper>
+            </div>
+          }
+        </div>
+
+        <div class="act-dialog-footer border-top bg-white">
+          @if (quickBannerStep() === 'crop') {
+            <button
+              type="button"
+              class="btn btn-outline-secondary px-3"
+              [disabled]="quickBannerUploading()"
+              (click)="cancelQuickBannerCropStep()">
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="btn btn-primary px-3"
+              [disabled]="quickBannerUploading()"
+              (click)="applyQuickBannerCrop()">
+              @if (quickBannerUploading()) {
+                <span class="spinner-border spinner-border-sm me-2"></span>Guardando...
+              } @else {
+                <i class="bi bi-crop me-2"></i>Aplicar recorte
+              }
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="btn btn-outline-secondary px-3"
+              autofocus
+              [disabled]="quickBannerUploading()"
+              (click)="closeQuickBannerModal()">
+              Cerrar
+            </button>
+            @if (canUpdate) {
+              <button
+                type="button"
+                class="btn btn-primary px-3"
+                [disabled]="quickBannerUploading()"
+                (click)="quickFileInputFooter.click()">
+                <i class="bi bi-upload me-1"></i>Seleccionar imagen
+              </button>
+              <input
+                #quickFileInputFooter
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                hidden
+                (change)="onQuickBannerFileSelected($event)">
+            }
+          }
+        </div>
+      </div>
+    }
+  </dialog>
 </div>

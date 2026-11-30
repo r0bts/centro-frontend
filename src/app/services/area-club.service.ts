@@ -8,6 +8,18 @@ export interface ClubAsignado {
   area_club_id: number;
   acceso_club_id: number;
   club_name: string;
+  image_url?: string | null;
+}
+
+export interface AreaClubPhotoResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    area_club_id: number;
+    area_id: number;
+    acceso_club_id: number;
+    image_url: string | null;
+  };
 }
 
 export interface AreaLayout {
@@ -145,6 +157,36 @@ export class AreaClubService {
    */
   removeAssignment(areaClubId: number): Observable<{ success: boolean; message: string }> {
     return this.http.delete<{ success: boolean; message: string }>(`${this.apiUrl}/${areaClubId}`);
+  }
+
+  /**
+   * POST /api/area-clubes/{id}/photo
+   * Sube o reemplaza la foto vertical (9:16) de un área asignada a un club
+   */
+  uploadPhoto(areaClubId: number, file: File): Observable<AreaClubPhotoResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<AreaClubPhotoResponse>(`${this.apiUrl}/${areaClubId}/photo`, formData);
+  }
+
+  /**
+   * DELETE /api/area-clubes/{id}/photo
+   * Elimina la foto vertical asociada al área en ese club
+   */
+  deletePhoto(areaClubId: number): Observable<AreaClubPhotoResponse> {
+    return this.http.delete<AreaClubPhotoResponse>(`${this.apiUrl}/${areaClubId}/photo`);
+  }
+
+  /**
+   * Resuelve una URL relativa (/uploads/...) contra la base del backend
+   */
+  resolveImageUrl(url?: string | null): string | null {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+      return url;
+    }
+    const baseUrl = environment.apiUrl.replace(/\/api\/?$/, '');
+    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   /**

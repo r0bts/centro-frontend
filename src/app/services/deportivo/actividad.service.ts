@@ -8,6 +8,7 @@ import {
   Actividad,
   ActividadListResponse,
   ActividadResponse,
+  ActividadBannerResponse,
   ActividadFormDataResponse,
   GrupoCategoriaResponse,
   EquipoResponse,
@@ -154,6 +155,25 @@ export class ActividadService {
 
   toggleActive(id: number, is_active: boolean): Observable<ActividadResponse> {
     return this.update(id, { is_active });
+  }
+
+  uploadBanner(id: number, file: File): Observable<ActividadBannerResponse> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return this.http.post<ActividadBannerResponse>(`${this.base}/actividades/${id}/banner`, formData);
+  }
+
+  deleteBanner(id: number): Observable<ActividadBannerResponse> {
+    return this.http.delete<ActividadBannerResponse>(`${this.base}/actividades/${id}/banner`);
+  }
+
+  resolveImageUrl(url?: string | null): string | null {
+    if (!url) return null;
+    if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:') || url.startsWith('data:')) {
+      return url;
+    }
+    const baseUrl = environment.apiUrl.replace(/\/api\/?$/, '');
+    return `${baseUrl}${url.startsWith('/') ? '' : '/'}${url}`;
   }
 
   // ── Grupos / Categorías ─────────────────────────────────────────────────────

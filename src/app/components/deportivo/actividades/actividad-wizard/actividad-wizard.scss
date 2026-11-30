@@ -598,4 +598,123 @@
   }
 }
 
+// ── Banner Vertical (9:16) en Paso 1 + Modal <dialog> de Recorte ─────────────
+.wizard-banner-dropzone {
+  border: 2px dashed #cbd5e1;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  background: #fff;
+  width: 210px;
+  min-height: 310px;
+  max-width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  &:hover,
+  &.is-dragover {
+    border-color: #406eba;
+    background: #eff6ff;
+  }
+}
+
+.wizard-banner-preview {
+  width: 100%;
+  aspect-ratio: 9 / 16;
+  max-height: 265px;
+  object-fit: cover;
+  border-radius: 0.5rem;
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+}
+
+.wizard-banner-label-over {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #406eba;
+  margin-top: 0.5rem;
+}
+
+dialog.wizard-crop-dialog {
+  border: none;
+  border-radius: 1rem;
+  padding: 0;
+  width: min(94vw, 680px);
+  max-width: 680px;
+  max-height: 90vh;
+  overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+  background: #fff;
+}
+
+dialog.wizard-crop-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.wizard-crop-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.wizard-crop-dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.wizard-crop-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: 90vh;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: #fff;
+}
+
+.wizard-crop-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.15rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.wizard-crop-body {
+  padding: 1.25rem 1.5rem;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.wizard-crop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  padding: 1rem 1.5rem;
+  flex-shrink: 0;
+  background: #fff;
+}
+
+.wizard-crop-frame {
+  padding: 0.6rem;
+  border-radius: 0.75rem;
+  border: 1px solid #dee2e6;
+  background: #fff;
+  overflow: hidden;
+
+  ::ng-deep image-cropper {
+    max-height: 50vh;
+    width: 100%;
+    padding: 4px;
+  }
+}
+
 

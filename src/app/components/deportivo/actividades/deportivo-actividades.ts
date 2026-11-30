@@ -1,16 +1,20 @@
 import { firstValueFrom } from 'rxjs';
 import { FormsModule } from '@angular/forms';
-import { computed, 
+import {
+  computed,
   Component,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   OnInit,
   signal,
+  viewChild,
   effect,
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { Directive, ElementRef, Output, EventEmitter, OnDestroy, HostListener } from '@angular/core';
+import { ImageCropperComponent, ImageCroppedEvent } from 'ngx-image-cropper';
 import Swal from 'sweetalert2';
 
 @Directive({
@@ -54,13 +58,16 @@ import { ActividadWizardComponent } from './actividad-wizard/actividad-wizard';
   selector: 'app-deportivo-actividades',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, NgSelectModule, ActividadWizardComponent, FormsModule, BsDropdownStateDirective],
+  imports: [CommonModule, NgSelectModule, ActividadWizardComponent, FormsModule, BsDropdownStateDirective, ImageCropperComponent],
   templateUrl: './deportivo-actividades.html',
   styleUrl: './deportivo-actividades.scss',
 })
-export class DeportivoActividadesComponent implements OnInit {
+export class DeportivoActividadesComponent implements OnInit, OnDestroy {
+  readonly quickBannerDialog = viewChild<ElementRef<HTMLDialogElement>>('quickBannerDialog');
+
   private svc    = inject(ActividadService);
   private auth   = inject(AuthService);
+  private cdr    = inject(ChangeDetectorRef);
 
   // ── Permisos del usuario para Actividades y Profesores (actividades.lista) ──
   get canCreate(): boolean {
@@ -175,6 +182,26 @@ export class DeportivoActividadesComponent implements OnInit {
       }
     }
     return Array.from(ids);
+  }
+
+  formatHoodTitle(raw?: string | null): string {
+    if (!raw) return '';
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    const lower = trimmed.toLocaleLowerCase('es-MX');
+    return lower.charAt(0).toLocaleUpperCase('es-MX') + lower.slice(1);
+  }
+
+  getTotalHorariosDeActividad(act: Actividad): number {
+    let total = 0;
+    for (const g of act.grupos_categorias ?? []) {
+      for (const e of g.equipos ?? []) {
+        for (const h of e.horarios ?? []) {
+          if (h.is_active !== false) total++;
+        }
+      }
+    }
+    return total;
   }
 
   hoveredConflictActId = signal<number | null>(null);
@@ -773,6 +800,7 @@ export class DeportivoActividadesComponent implements OnInit {
     this.svc.getAll().subscribe({
       next: res => {
         this.actividades.set(res.data?.actividades ?? []);
+        this.cdr.markForCheck();
       },
     });
   }
@@ -853,9 +881,15 @@ export class DeportivoActividadesComponent implements OnInit {
     this.refreshActividades();
   }
 
+  onWizardSilentlySaved(): void {
+    this.showToast('Cambios guardados');
+    this.refreshActividades();
+  }
+
   onWizardCancelled(): void {
     this.wizardOpen.set(false);
     this.wizardEditTarget.set(null);
+    this.refreshActividades();
   }
 
   // ── Toggle activo ──────────────────────────────────────────────────────────
@@ -2396,11 +2430,12 @@ export class DeportivoActividadesComponent implements OnInit {
   spreadsheetPage              = signal<number>(1);
   spreadsheetPageSize          = signal<number>(40);
   hoveredSpreadsheetRowId      = signal<number | null>(null);
-  spreadsheetSortColumn        = signal<'actividad' | 'clase' | 'grupo_activo' | 'dia' | 'inicio' | 'fin' | 'profesor' | 'costo' | 'area' | 'horario_activo' | null>(null);
+  spreadsheetSortColumn        = signal<'actividad' | 'actividad_activa' | 'clase' | 'grupo_activo' | 'dia' | 'inicio' | 'fin' | 'profesor' | 'costo' | 'area' | 'horario_activo' | null>(null);
   spreadsheetSortDirection     = signal<'asc' | 'desc'>('asc');
 
   // Acciones en lote sobre filas seleccionadas
   batchActividadNombre: string = '';
+  batchEstadoActividad: boolean | null = null;
   batchProfesorId: number | null = null;
   batchCostoInterno: number | null = null;
   batchAreaId: number | null = null;
@@ -2474,6 +2509,7 @@ export class DeportivoActividadesComponent implements OnInit {
       sede_nombre: string;
       actividad_nombre: string;
       actividad_icono: string;
+      actividad_banner_url: string | null;
       actividad_color: string;
       actividad_activa: boolean;
       grupo_nombre: string;
@@ -2581,7 +2617,8 @@ export class DeportivoActividadesComponent implements OnInit {
               club_id: act.club_id,
               sede_nombre: sedeNombre,
               actividad_nombre: curActNombre,
-              actividad_icono: act.icono || '🏆',
+              actividad_icono: act.icono || '',
+              actividad_banner_url: this.getBannerUrl(act),
               actividad_color: eq.color || act.color || '#6366f1',
               actividad_activa: curActActiva,
               grupo_nombre: gc.nombre,
@@ -2691,6 +2728,9 @@ export class DeportivoActividadesComponent implements OnInit {
         case 'actividad':
           cmp = (a.actividad_nombre || '').localeCompare(b.actividad_nombre || '', 'es', { sensitivity: 'base' });
           break;
+        case 'actividad_activa':
+          cmp = Number(a.actividad_activa) - Number(b.actividad_activa);
+          break;
         case 'clase':
           cmp = (a.clase_label || '').localeCompare(b.clase_label || '', 'es', { sensitivity: 'base' });
           break;
@@ -2723,7 +2763,7 @@ export class DeportivoActividadesComponent implements OnInit {
     });
   });
 
-  toggleSpreadsheetSort(col: 'actividad' | 'clase' | 'grupo_activo' | 'dia' | 'inicio' | 'fin' | 'profesor' | 'costo' | 'area' | 'horario_activo'): void {
+  toggleSpreadsheetSort(col: 'actividad' | 'actividad_activa' | 'clase' | 'grupo_activo' | 'dia' | 'inicio' | 'fin' | 'profesor' | 'costo' | 'area' | 'horario_activo'): void {
     if (this.spreadsheetSortColumn() === col) {
       if (this.spreadsheetSortDirection() === 'asc') {
         this.spreadsheetSortDirection.set('desc');
@@ -2883,13 +2923,82 @@ export class DeportivoActividadesComponent implements OnInit {
     this.spreadsheetSelectedIds.set(new Set());
   }
 
+  inactiveSpreadsheetActividades = computed(() => {
+    let acts = this.filteredActividades();
+    const specificActId = this.spreadsheetFilterActividadId();
+    if (specificActId) {
+      acts = acts.filter(a => a.id === Number(specificActId));
+    }
+    if (this.filterProfesorId() || this.filterArea() || this.filterHorario()?.trim()) {
+      const visibleActIds = new Set(this.spreadsheetRows().map(r => r.actividad_id));
+      acts = acts.filter(a => visibleActIds.has(a.id));
+    }
+    return acts.filter(a => !a.is_active);
+  });
+
+  async activarTodasLasActividadesSpreadsheet(): Promise<void> {
+    if (!this.canUpdate || !this.canBulkEdit) return;
+    const inactiveActs = this.inactiveSpreadsheetActividades();
+    if (inactiveActs.length === 0) {
+      this.showToast('Todas las actividades filtradas ya están activas.');
+      return;
+    }
+
+    const confirm = await Swal.fire({
+      icon: 'question',
+      title: `¿Activar ${inactiveActs.length} ${inactiveActs.length === 1 ? 'actividad' : 'actividades'}?`,
+      html: `Se cambiarán a estado <strong>Activa</strong> las <strong>${inactiveActs.length}</strong> actividades inactivas del listado actual.`,
+      showCancelButton: true,
+      confirmButtonText: 'Sí, activar todas',
+      cancelButtonText: 'Cancelar',
+      confirmButtonColor: '#198754',
+      reverseButtons: true,
+    });
+
+    if (!confirm.isConfirmed) return;
+
+    this.savingBulk.set(true);
+    try {
+      const payloadItems = inactiveActs.map(a => ({
+        actividad_id: a.id,
+        actividad_activa: true,
+      }));
+      await firstValueFrom(this.svc.bulkUpdate(payloadItems));
+      this.spreadsheetEdits.update(prev => {
+        const next = { ...prev };
+        for (const k of Object.keys(next)) {
+          const numK = Number(k);
+          if (next[numK]?.actividad_activa !== undefined) {
+            const copy = { ...next[numK] };
+            delete copy.actividad_activa;
+            next[numK] = copy;
+          }
+        }
+        return next;
+      });
+      this.refreshActividades();
+      this.showToast(`Se activaron ${inactiveActs.length} ${inactiveActs.length === 1 ? 'actividad' : 'actividades'} exitosamente.`);
+    } catch (err: any) {
+      Swal.fire({
+        icon: 'error',
+        title: 'Error al activar actividades',
+        text: err?.error?.message || 'No se pudieron activar las actividades.',
+        confirmButtonText: 'Entendido',
+      });
+    } finally {
+      this.savingBulk.set(false);
+    }
+  }
+
   private applyPendingBatchInputsToSelection(): boolean {
     const sel = this.spreadsheetSelectedIds();
     if (sel.size === 0) return false;
 
     const newActNombre = (this.batchActividadNombre || '').trim();
+    const newEstadoAct = this.batchEstadoActividad;
     const hasAnyBatchVal =
       newActNombre !== '' ||
+      newEstadoAct !== null ||
       this.batchProfesorId !== null ||
       (this.batchCostoInterno !== null && (this.batchCostoInterno as any) !== '') ||
       this.batchAreaId !== null ||
@@ -2898,7 +3007,7 @@ export class DeportivoActividadesComponent implements OnInit {
     if (!hasAnyBatchVal) return false;
 
     const affectedActIds = new Set<number>();
-    if (newActNombre !== '') {
+    if (newActNombre !== '' || newEstadoAct !== null) {
       for (const r of this.allSpreadsheetRows()) {
         if (sel.has(r.horario_id)) {
           affectedActIds.add(r.actividad_id);
@@ -2912,6 +3021,9 @@ export class DeportivoActividadesComponent implements OnInit {
         const cur = { ...(next[hId] || {}) };
         if (newActNombre !== '') {
           cur.actividad_nombre = newActNombre;
+        }
+        if (newEstadoAct !== null) {
+          cur.actividad_activa = Boolean(newEstadoAct);
         }
         if (this.batchProfesorId !== null) {
           cur.profesor_id = this.batchProfesorId === 0 ? null : Number(this.batchProfesorId);
@@ -2928,11 +3040,14 @@ export class DeportivoActividadesComponent implements OnInit {
         next[hId] = cur;
       });
 
-      // Si se cambió el nombre de la actividad, reflejarlo en todos los horarios de esa(s) actividad(es)
-      if (newActNombre !== '' && affectedActIds.size > 0) {
+      // Si se cambió el nombre o estado de la actividad, reflejarlo en todos los horarios de esa(s) actividad(es)
+      if ((newActNombre !== '' || newEstadoAct !== null) && affectedActIds.size > 0) {
         for (const r of this.allSpreadsheetRows()) {
           if (affectedActIds.has(r.actividad_id)) {
-            next[r.horario_id] = { ...(next[r.horario_id] || {}), actividad_nombre: newActNombre };
+            const patch: any = { ...(next[r.horario_id] || {}) };
+            if (newActNombre !== '') patch.actividad_nombre = newActNombre;
+            if (newEstadoAct !== null) patch.actividad_activa = Boolean(newEstadoAct);
+            next[r.horario_id] = patch;
           }
         }
       }
@@ -2941,6 +3056,7 @@ export class DeportivoActividadesComponent implements OnInit {
     });
 
     this.batchActividadNombre = '';
+    this.batchEstadoActividad = null;
     this.batchProfesorId = null;
     this.batchCostoInterno = null;
     this.batchAreaId = null;
@@ -2965,6 +3081,7 @@ export class DeportivoActividadesComponent implements OnInit {
     this.spreadsheetEdits.set({});
     this.spreadsheetSelectedIds.set(new Set());
     this.batchActividadNombre = '';
+    this.batchEstadoActividad = null;
     this.batchProfesorId = null;
     this.batchCostoInterno = null;
     this.batchAreaId = null;
@@ -3027,6 +3144,7 @@ export class DeportivoActividadesComponent implements OnInit {
       this.spreadsheetEdits.set({});
       this.spreadsheetSelectedIds.set(new Set());
       this.batchActividadNombre = '';
+      this.batchEstadoActividad = null;
       this.batchProfesorId = null;
       this.batchCostoInterno = null;
       this.batchAreaId = null;
@@ -3155,5 +3273,261 @@ export class DeportivoActividadesComponent implements OnInit {
     } finally {
       this.importingExcel.set(false);
     }
+  }
+
+  // ── Gestión rápida de Banner Vertical (9:16) desde Tarjetas / Lista ──────────
+  quickBannerTarget    = signal<Actividad | null>(null);
+  quickBannerStep      = signal<'dropzone' | 'crop'>('dropzone');
+  quickBannerDragOver  = signal(false);
+  quickBannerDragCardId = signal<number | null>(null);
+  quickBannerCropUrl   = signal<string | null>(null);
+  quickBannerUploading = signal(false);
+  quickBannerError     = signal<string | null>(null);
+
+  private quickCroppedBlob: Blob | null = null;
+
+  ngOnDestroy(): void {
+    this.revokeQuickBannerCropUrl();
+  }
+
+  getBannerUrl(act: Actividad | null | undefined): string | null {
+    return this.svc.resolveImageUrl(act?.banner_url ?? null);
+  }
+
+  openQuickBannerModal(act: Actividad): void {
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerError.set(null);
+    this.quickBannerDragOver.set(false);
+    this.quickBannerStep.set('dropzone');
+    this.quickBannerTarget.set(act);
+    this.openQuickDialogElement();
+  }
+
+  closeQuickBannerModal(): void {
+    const dlg = this.quickBannerDialog()?.nativeElement;
+    if (dlg?.open) {
+      dlg.close();
+    } else {
+      this.cleanupQuickBannerState();
+    }
+  }
+
+  onQuickBannerDialogClosed(): void {
+    const dlg = this.quickBannerDialog()?.nativeElement;
+    if (dlg) {
+      dlg.returnValue = '';
+    }
+    this.cleanupQuickBannerState();
+  }
+
+  onQuickBannerFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.startQuickBannerCrop(file);
+  }
+
+  onQuickModalDragOver(event: DragEvent): void {
+    if (!this.canUpdate) return;
+    event.preventDefault();
+    this.quickBannerDragOver.set(true);
+  }
+
+  onQuickModalDragLeave(event: DragEvent): void {
+    event.preventDefault();
+    this.quickBannerDragOver.set(false);
+  }
+
+  onQuickModalDrop(event: DragEvent): void {
+    event.preventDefault();
+    this.quickBannerDragOver.set(false);
+    if (!this.canUpdate) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+    this.startQuickBannerCrop(file);
+  }
+
+  onCardBannerDragOver(event: DragEvent, actId: number): void {
+    if (!this.canUpdate) return;
+    event.preventDefault();
+    if (this.quickBannerDragCardId() !== actId) {
+      this.quickBannerDragCardId.set(actId);
+    }
+  }
+
+  onCardBannerDragLeave(event: DragEvent, actId: number): void {
+    event.preventDefault();
+    if (this.quickBannerDragCardId() === actId) {
+      this.quickBannerDragCardId.set(null);
+    }
+  }
+
+  onCardBannerDrop(event: DragEvent, act: Actividad): void {
+    event.preventDefault();
+    this.quickBannerDragCardId.set(null);
+    if (!this.canUpdate) return;
+    const file = event.dataTransfer?.files?.[0];
+    if (!file) return;
+
+    this.quickBannerTarget.set(act);
+    this.quickBannerError.set(null);
+    this.openQuickDialogElement();
+    this.startQuickBannerCrop(file);
+  }
+
+  private startQuickBannerCrop(file: File): void {
+    this.quickBannerError.set(null);
+    if (!file.type.startsWith('image/')) {
+      this.quickBannerError.set('Selecciona un archivo de imagen válido (JPG, PNG o WEBP).');
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      this.quickBannerError.set('La imagen original supera los 15 MB. Elige un archivo más ligero.');
+      return;
+    }
+
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerCropUrl.set(URL.createObjectURL(file));
+    this.quickBannerStep.set('crop');
+    this.cdr.markForCheck();
+  }
+
+  onQuickBannerCropped(event: ImageCroppedEvent): void {
+    this.quickCroppedBlob = event.blob ?? null;
+  }
+
+  onQuickBannerLoadFailed(): void {
+    this.quickBannerError.set('No se pudo cargar la imagen seleccionada. Usa JPG, PNG o WEBP.');
+    this.cancelQuickBannerCropStep();
+  }
+
+  cancelQuickBannerCropStep(): void {
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerStep.set('dropzone');
+    this.cdr.markForCheck();
+  }
+
+  applyQuickBannerCrop(): void {
+    const target = this.quickBannerTarget();
+    if (!target || !this.quickCroppedBlob || this.quickBannerUploading()) return;
+
+    if (this.quickCroppedBlob.size > 5 * 1024 * 1024) {
+      this.quickBannerError.set('El banner recortado supera el límite de 5 MB.');
+      return;
+    }
+
+    const file = new File(
+      [this.quickCroppedBlob],
+      `actividad-${target.id}-banner.jpg`,
+      { type: this.quickCroppedBlob.type || 'image/jpeg' }
+    );
+
+    this.quickBannerUploading.set(true);
+    this.quickBannerError.set(null);
+
+    this.svc.uploadBanner(target.id, file).subscribe({
+      next: res => {
+        this.quickBannerUploading.set(false);
+        if (res.success) {
+          const newUrl = res.data?.banner_url ?? null;
+          this.updateActividadBannerInState(target.id, newUrl);
+          this.refreshActividades();
+          this.closeQuickBannerModal();
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'Banner vertical guardado',
+            timer: 2000,
+            showConfirmButton: false,
+          });
+        } else {
+          this.quickBannerError.set(res.message || 'No se pudo subir el banner.');
+        }
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.quickBannerUploading.set(false);
+        this.quickBannerError.set(err?.error?.message || 'Error al subir el banner de la actividad.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  deleteQuickBanner(): void {
+    const target = this.quickBannerTarget();
+    if (!target || !target.banner_url || this.quickBannerUploading()) return;
+
+    this.quickBannerUploading.set(true);
+    this.quickBannerError.set(null);
+
+    this.svc.deleteBanner(target.id).subscribe({
+      next: res => {
+        this.quickBannerUploading.set(false);
+        if (res.success) {
+          this.updateActividadBannerInState(target.id, null);
+          this.refreshActividades();
+          Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: 'success',
+            title: 'Banner eliminado',
+            timer: 1800,
+            showConfirmButton: false,
+          });
+        } else {
+          this.quickBannerError.set(res.message || 'No se pudo eliminar el banner.');
+        }
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        this.quickBannerUploading.set(false);
+        this.quickBannerError.set(err?.error?.message || 'Error al eliminar el banner de la actividad.');
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  private updateActividadBannerInState(actId: number, bannerUrl: string | null): void {
+    const updated = this.actividades().map(a =>
+      a.id === actId ? { ...a, banner_url: bannerUrl } : a
+    );
+    this.actividades.set(updated);
+
+    const curr = this.quickBannerTarget();
+    if (curr && curr.id === actId) {
+      this.quickBannerTarget.set({ ...curr, banner_url: bannerUrl });
+    }
+  }
+
+  private openQuickDialogElement(): void {
+    this.cdr.detectChanges();
+    const dlg = this.quickBannerDialog()?.nativeElement;
+    if (dlg && !dlg.open) {
+      dlg.showModal();
+    }
+  }
+
+  private cleanupQuickBannerState(): void {
+    this.revokeQuickBannerCropUrl();
+    this.quickCroppedBlob = null;
+    this.quickBannerUploading.set(false);
+    this.quickBannerError.set(null);
+    this.quickBannerDragOver.set(false);
+    this.quickBannerStep.set('dropzone');
+    this.quickBannerTarget.set(null);
+    this.cdr.markForCheck();
+  }
+
+  private revokeQuickBannerCropUrl(): void {
+    const url = this.quickBannerCropUrl();
+    if (url?.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+    this.quickBannerCropUrl.set(null);
   }
 }

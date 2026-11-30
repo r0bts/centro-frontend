@@ -5,9 +5,13 @@
     <!-- ── Header del wizard ──────────────────────────────────────────────── -->
     <div class="wizard-header">
       <div class="wizard-title">
-        <div class="wizard-icon-wrap" [style.background]="color">
-          <span>{{ icono }}</span>
-        </div>
+        @if (effectiveBannerPreview(); as headerBanner) {
+          <img [src]="headerBanner" alt="" style="width: 32px; height: 50px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1; flex-shrink: 0;">
+        } @else {
+          <div class="d-flex align-items-center justify-content-center border rounded-2 bg-light text-muted flex-shrink-0" style="width: 32px; height: 50px;">
+            <i class="bi bi-image"></i>
+          </div>
+        }
         <div>
           <h5 class="mb-0">{{ isEditing() ? 'Editar actividad' : 'Nueva actividad' }}</h5>
           <small class="text-muted">{{ nombre || 'Sin nombre' }}</small>
@@ -176,17 +180,6 @@
           </div>
 
           <div class="mb-3">
-            <label class="form-label fw-semibold">Ícono</label>
-            <div class="emoji-grid">
-              @for (e of emojis; track e) {
-                <button type="button" class="emoji-btn"
-                        [class.selected]="icono === e"
-                        (click)="icono = e">{{ e }}</button>
-              }
-            </div>
-          </div>
-
-          <div class="mb-3">
             <label class="form-label fw-semibold">Color</label>
             <div class="color-grid">
               @for (c of colores; track c) {
@@ -197,6 +190,63 @@
                 </button>
               }
             </div>
+          </div>
+
+          <!-- Banner Vertical (9:16) -->
+          <div class="mb-2 bg-light rounded p-3 border border-light-subtle">
+            <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+              <div>
+                <label class="form-label fw-semibold mb-0">
+                  <i class="bi bi-phone me-1 text-primary"></i>Banner vertical de la actividad
+                  <span class="badge bg-white text-muted border ms-1 fw-normal">Opcional · 9:16</span>
+                </label>
+                <div class="small text-muted mt-1">
+                  Imagen vertical (900×1600 px) para mostrar el banner de la actividad en la app móvil.
+                </div>
+              </div>
+              @if (effectiveBannerPreview()) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-danger"
+                  (click)="clearWizardBanner($event)">
+                  <i class="bi bi-trash3 me-1"></i>Quitar banner
+                </button>
+              }
+            </div>
+
+            @if (bannerError()) {
+              <div class="alert alert-danger py-2 mb-2 d-flex align-items-start gap-2 small">
+                <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+                <div>{{ bannerError() }}</div>
+              </div>
+            }
+
+            <div
+              class="wizard-banner-dropzone"
+              [class.is-dragover]="bannerDragOver()"
+              (click)="wizardBannerInput.click()"
+              (dragover)="onBannerDragOver($event)"
+              (dragleave)="onBannerDragLeave($event)"
+              (drop)="onBannerDrop($event)">
+              @if (effectiveBannerPreview(); as previewUrl) {
+                <img [src]="previewUrl" class="wizard-banner-preview" [alt]="nombre || 'Banner actividad'">
+                <div class="wizard-banner-label-over">
+                  <i class="bi bi-arrow-repeat me-1"></i>Cambiar o arrastrar otra imagen
+                </div>
+              } @else {
+                <i class="bi bi-cloud-arrow-up fs-2 text-muted d-block mb-1"></i>
+                <div class="text-muted small">Arrastra o <strong>selecciona</strong> un archivo</div>
+                <div class="text-muted mt-1" style="font-size: .74rem;">
+                  JPG / PNG / WEBP · Formato vertical 9:16 (900×1600 px) · Máx. 5 MB
+                </div>
+              }
+            </div>
+            <input
+              #wizardBannerInput
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              hidden
+              (change)="onBannerFileSelected($event)">
           </div>
 
                   </div>
@@ -642,9 +692,13 @@
 
           <!-- Preview card -->
           <div class="preview-card mb-4">
-            <div class="preview-icon" [style.background]="color">
-              <span>{{ icono }}</span>
-            </div>
+            @if (effectiveBannerPreview(); as resBanner) {
+              <img [src]="resBanner" alt="" style="width: 44px; height: 68px; object-fit: cover; border-radius: 10px; border: 1px solid #cbd5e1; flex-shrink: 0;">
+            } @else {
+              <div class="d-flex align-items-center justify-content-center border rounded-3 bg-light text-muted flex-shrink-0" style="width: 44px; height: 68px;">
+                <i class="bi bi-image fs-5"></i>
+              </div>
+            }
             <div>
               <h5 class="mb-0">{{ nombre || '—' }}</h5>
               <small class="text-muted">{{ descripcion || 'Sin descripción' }}</small>
@@ -694,6 +748,19 @@
             <div class="summary-row">
               <span class="summary-label"><i class="bi bi-star me-2"></i>Criterios de evaluación</span>
               <span>{{ criterios().length }}</span>
+            </div>
+            <div class="summary-row">
+              <span class="summary-label"><i class="bi bi-image me-2"></i>Banner móvil (9:16)</span>
+              <span>
+                @if (effectiveBannerPreview(); as summaryBanner) {
+                  <span class="d-inline-flex align-items-center gap-2">
+                    <img [src]="summaryBanner" alt="Banner" style="width: 18px; height: 32px; object-fit: cover; border-radius: 4px; border: 1px solid #cbd5e1;">
+                    <span class="badge bg-success-subtle text-success fw-semibold">Configurado</span>
+                  </span>
+                } @else {
+                  <span class="text-muted">Sin banner</span>
+                }
+              </span>
             </div>
           </div>
 
@@ -789,3 +856,62 @@
 
   </div>
 </div>
+
+<!-- Modal nativo <dialog> para Recorte Vertical (9:16) dentro del Wizard -->
+<dialog
+  #wizardCropDialog
+  class="wizard-crop-dialog"
+  aria-labelledby="wizard-crop-dialog-title"
+  (close)="onWizardCropDialogClosed()">
+  @if (bannerCropSourceUrl()) {
+    <div class="wizard-crop-shell">
+      <div class="wizard-crop-header border-bottom">
+        <div class="min-w-0">
+          <h1 id="wizard-crop-dialog-title" class="fs-5 fw-bold mb-1 text-dark">
+            Recortar Banner Vertical — {{ nombre || 'Actividad' }}
+          </h1>
+          <div class="text-muted small">
+            Ajusta el encuadre en relación vertical <strong>9:16 (900×1600 px)</strong>.
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn-close flex-shrink-0 mt-1"
+          aria-label="Cerrar recortador"
+          (click)="closeWizardCropDialog()">
+        </button>
+      </div>
+
+      <div class="wizard-crop-body bg-light">
+        <div class="wizard-crop-frame">
+          <image-cropper
+            [imageURL]="bannerCropSourceUrl() || undefined"
+            [maintainAspectRatio]="true"
+            [aspectRatio]="9 / 16"
+            [resizeToWidth]="900"
+            [imageQuality]="90"
+            format="jpeg"
+            (imageCropped)="onWizardBannerCropped($event)"
+            (loadImageFailed)="onWizardBannerLoadFailed()">
+          </image-cropper>
+        </div>
+      </div>
+
+      <div class="wizard-crop-footer border-top bg-white">
+        <button
+          type="button"
+          class="btn btn-outline-secondary px-3"
+          autofocus
+          (click)="closeWizardCropDialog()">
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary px-3"
+          (click)="applyWizardBannerCrop()">
+          <i class="bi bi-crop me-2"></i>Aplicar recorte
+        </button>
+      </div>
+    </div>
+  }
+</dialog>

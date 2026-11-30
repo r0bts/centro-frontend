@@ -9,7 +9,7 @@
         <input type="text" class="form-control" placeholder="Buscar área..."
           [value]="search()" (input)="search.set($any($event.target).value)">
       </div>
-      <button class="btn btn-sm btn-outline-secondary" (click)="loadAreas()" [disabled]="loading()">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadAreas()" [disabled]="loading()">
         <i class="bi bi-arrow-clockwise" [class.spin]="loading()"></i>
       </button>
     </div>
@@ -31,7 +31,7 @@
         <thead class="table-light sticky-top">
           <tr>
             <th class="ps-3" style="min-width:180px">Área</th>
-            <th *ngFor="let club of clubes()" class="text-center" style="min-width:140px">
+            <th *ngFor="let club of clubes()" class="text-center" style="min-width:190px">
               {{ club.name }}
             </th>
           </tr>
@@ -42,7 +42,7 @@
 
             <td class="ps-3 fw-semibold">{{ area.name }}</td>
 
-            <td *ngFor="let club of clubes()" class="text-center">
+            <td *ngFor="let club of clubes()" class="text-center py-2">
 
               <!-- Spinner mientras guarda -->
               <div *ngIf="isSaving(area.id)" class="d-flex justify-content-center">
@@ -53,6 +53,7 @@
                 <!-- Fila superior: toggle asignación -->
                 <div class="mb-1">
                   <button
+                    type="button"
                     class="btn btn-sm px-2 py-0"
                     [class.btn-success]="hasClub(area, club.id)"
                     [class.btn-outline-secondary]="!hasClub(area, club.id)"
@@ -66,10 +67,12 @@
                   </button>
                 </div>
 
-                <!-- Fila inferior: botón de plano (solo si el área está asignada al club) -->
-                <div *ngIf="hasClub(area, club.id)">
+                <!-- Fila inferior: acciones de Plano + Foto vertical (solo si el área está asignada al club) -->
+                <div *ngIf="hasClub(area, club.id)"
+                     class="d-inline-flex align-items-center justify-content-center flex-wrap gap-1">
                   <ng-container *ngIf="getLayoutForClub(area, club.id) as lpc">
                     <button
+                      type="button"
                       *ngIf="lpc.has_layout"
                       class="btn btn-sm btn-primary px-2 py-0"
                       (click)="onOpenEditor(area, club.id)"
@@ -78,6 +81,7 @@
                       <span class="small">{{ lpc.filas }}×{{ lpc.columnas }}</span>
                     </button>
                     <button
+                      type="button"
                       *ngIf="!lpc.has_layout"
                       class="btn btn-sm btn-outline-primary px-2 py-0"
                       (click)="onOpenEditor(area, club.id)"
@@ -86,12 +90,41 @@
                     </button>
                   </ng-container>
                   <button
+                    type="button"
                     *ngIf="!getLayoutForClub(area, club.id)"
                     class="btn btn-sm btn-outline-primary px-2 py-0"
                     (click)="onOpenEditor(area, club.id)"
                     title="Crear plano">
                     <i class="bi bi-plus-lg me-1"></i><span class="small">Crear plano</span>
                   </button>
+
+                  <!-- Botón / Miniatura de Foto Vertical (soporta clic y también soltar imagen directo) -->
+                  @if (getPhotoUrl(area, club.id); as photoUrl) {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-area-photo has-photo px-2 py-0 d-inline-flex align-items-center gap-1"
+                      [class.is-dragover]="draggingCellKey() === cellKey(area.id, club.id)"
+                      (click)="openPhotoModal(area, club)"
+                      (dragover)="onCellDragOver($event, area.id, club.id)"
+                      (dragleave)="onCellDragLeave($event, area.id, club.id)"
+                      (drop)="onCellDrop($event, area, club)"
+                      title="Ver o cambiar foto vertical del área (o arrastra una imagen aquí)">
+                      <img [src]="photoUrl" alt="" class="area-thumb-9x16">
+                      <span class="small">Foto</span>
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-secondary btn-area-photo px-2 py-0"
+                      [class.is-dragover]="draggingCellKey() === cellKey(area.id, club.id)"
+                      (click)="openPhotoModal(area, club)"
+                      (dragover)="onCellDragOver($event, area.id, club.id)"
+                      (dragleave)="onCellDragLeave($event, area.id, club.id)"
+                      (drop)="onCellDrop($event, area, club)"
+                      title="Subir foto vertical del área (o arrastra una imagen aquí)">
+                      <i class="bi bi-camera me-1"></i><span class="small">Subir foto</span>
+                    </button>
+                  }
                 </div>
               </ng-container>
 
@@ -112,3 +145,243 @@
     </div>
   </div>
 </div>
+
+<!-- Modal nativo <dialog> para Subida Drag & Drop, Cámara/Galería Móvil y Recorte Vertical (9:16) -->
+<dialog
+  #photoDialog
+  class="area-photo-dialog"
+  [attr.closedby]="photoStep() === 'crop' || photoUploading() ? 'closerequest' : 'any'"
+  aria-labelledby="area-photo-dialog-title"
+  (pointerdown)="onPhotoDialogPointerDown($event)"
+  (pointerup)="onPhotoDialogPointerUp($event)"
+  (close)="onDialogClosed()">
+  @if (photoTarget(); as target) {
+    <div class="area-dialog-shell">
+      <div class="area-dialog-header border-bottom">
+        <div class="min-w-0">
+          <h1 id="area-photo-dialog-title" class="fs-5 fw-bold mb-1 text-dark">
+            @if (photoStep() === 'crop') {
+              Recortar Foto Vertical — {{ target.area.name }}
+            } @else {
+              Foto del Área — {{ target.area.name }}
+            }
+          </h1>
+          <div class="text-muted small d-flex align-items-center flex-wrap gap-2">
+            <span class="badge bg-primary-subtle text-primary-emphasis">{{ target.club.name }}</span>
+            <span>Referencia visual para generación de banners de actividades con IA</span>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="btn-close flex-shrink-0 mt-1"
+          aria-label="Cerrar ventana"
+          [disabled]="photoUploading()"
+          (click)="closePhotoModal()">
+        </button>
+      </div>
+
+      <div class="area-dialog-body bg-light">
+        @if (photoError()) {
+          <div class="alert alert-danger py-2 mb-3 d-flex align-items-start gap-2 small" role="status" aria-live="polite">
+            <i class="bi bi-exclamation-triangle-fill flex-shrink-0 mt-1"></i>
+            <div>{{ photoError() }}</div>
+          </div>
+        }
+
+        @if (photoStep() === 'dropzone') {
+          <div class="text-muted small text-center mb-3">
+            Sube o toma una fotografía en <strong>formato vertical (9:16)</strong> de <strong>{{ target.area.name }}</strong> en <strong>{{ target.club.name }}</strong>.
+          </div>
+
+          <div
+            class="area-drop-zone-vertical"
+            [class.is-dragover]="isDragOver()"
+            (click)="fileAreaGalleryInput.click()"
+            (dragover)="onModalDragOver($event)"
+            (dragleave)="onModalDragLeave($event)"
+            (drop)="onModalDrop($event)">
+            @if (getCurrentTargetPhotoUrl(); as currentUrl) {
+              <div class="area-preview-wrap">
+                <img [src]="currentUrl" class="area-drop-preview-vertical" [alt]="target.area.name + ' - ' + target.club.name">
+                <button
+                  type="button"
+                  class="area-zoom-fab"
+                  title="Ver imagen completa"
+                  aria-label="Ver imagen completa"
+                  (click)="openZoomModal($event)">
+                  <i class="bi bi-arrows-fullscreen"></i>
+                </button>
+              </div>
+              <div class="area-drop-label-over">
+                <i class="bi bi-arrow-repeat me-1"></i>Toca o arrastra para reemplazar imagen
+              </div>
+            } @else {
+              <i class="bi bi-phone fs-2 text-muted d-block mb-2"></i>
+              <div class="text-muted small">Arrastra aquí, elige de tu <strong>galería</strong> o <strong>toma una foto</strong></div>
+              <div class="text-muted mt-1" style="font-size: .74rem;">
+                JPG / PNG / WEBP / HEIC · Vertical 9:16 (900×1600 px) · Máx. 5 MB recortada
+              </div>
+            }
+          </div>
+
+          <!-- Inputs accesibles para Galería/Archivo y Cámara directa en celular -->
+          <input
+            #fileAreaGalleryInput
+            id="area-gallery-input"
+            name="area_gallery_photo"
+            type="file"
+            accept="image/*"
+            class="visually-hidden-input"
+            [disabled]="photoUploading()"
+            (change)="onFileSelected($event)">
+
+          <input
+            #fileAreaCameraInput
+            id="area-camera-input"
+            name="area_camera_photo"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            class="visually-hidden-input"
+            [disabled]="photoUploading()"
+            (change)="onFileSelected($event)">
+
+          @if (getCurrentTargetPhotoUrl()) {
+            <div class="d-flex align-items-center justify-content-center flex-wrap gap-2 mt-3">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-primary"
+                [disabled]="photoUploading()"
+                (click)="openZoomModal($event)">
+                <i class="bi bi-zoom-in me-1"></i>Ver imagen completa
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                [disabled]="photoUploading()"
+                (click)="deleteCurrentPhoto()">
+                @if (photoUploading()) {
+                  <span class="spinner-border spinner-border-sm me-1"></span>
+                } @else {
+                  <i class="bi bi-trash3 me-1"></i>
+                }
+                Eliminar foto actual
+              </button>
+            </div>
+          }
+        } @else {
+          <div class="mb-3 text-muted small">
+            Ajusta la imagen para que encaje en formato vertical móvil (relación de aspecto <strong>9:16 · 900×1600 px</strong>).
+          </div>
+
+          <div class="area-cropper-frame">
+            <image-cropper
+              [imageURL]="cropSourceUrl() || undefined"
+              [maintainAspectRatio]="true"
+              [aspectRatio]="9 / 16"
+              [resizeToWidth]="900"
+              [imageQuality]="90"
+              format="jpeg"
+              (imageCropped)="onImageCropped($event)"
+              (loadImageFailed)="onLoadImageFailed()">
+            </image-cropper>
+          </div>
+        }
+      </div>
+
+      <div class="area-dialog-footer border-top bg-white flex-wrap">
+        @if (photoStep() === 'crop') {
+          <button
+            type="button"
+            class="btn btn-outline-secondary px-3"
+            [disabled]="photoUploading()"
+            (click)="cancelCropStep()">
+            Cancelar
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary px-3"
+            [disabled]="photoUploading()"
+            (click)="applyCropAndUpload()">
+            @if (photoUploading()) {
+              <span class="spinner-border spinner-border-sm me-2"></span>Guardando...
+            } @else {
+              <i class="bi bi-crop me-2"></i>Aplicar recorte
+            }
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn-outline-secondary px-3 me-auto"
+            autofocus
+            [disabled]="photoUploading()"
+            (click)="closePhotoModal()">
+            Cerrar
+          </button>
+          <label
+            for="area-camera-input"
+            class="btn btn-outline-primary px-3 mb-0"
+            [class.disabled]="photoUploading()"
+            title="Abrir la cámara del celular o dispositivo para tomar la foto">
+            <i class="bi bi-camera-fill me-1"></i>Tomar foto
+          </label>
+          <label
+            for="area-gallery-input"
+            class="btn btn-primary px-3 mb-0"
+            [class.disabled]="photoUploading()"
+            title="Elegir una imagen de la fototeca del celular o desde tu equipo">
+            <i class="bi bi-images me-1"></i>Galería / Archivo
+          </label>
+        }
+      </div>
+    </div>
+  }
+</dialog>
+
+<!-- Lightbox nativo <dialog> en Top Layer para Zoom de Imagen Completa -->
+<dialog
+  #zoomDialog
+  class="area-zoom-dialog"
+  [attr.closedby]="'any'"
+  aria-labelledby="area-zoom-dialog-title"
+  (pointerdown)="onZoomDialogPointerDown($event)"
+  (pointerup)="onZoomDialogPointerUp($event)"
+  (close)="onZoomDialogClosed()">
+  @if (zoomOpen() && photoTarget(); as zTarget) {
+    @if (getCurrentTargetPhotoUrl(); as fullUrl) {
+      <div class="area-zoom-shell">
+        <div class="area-zoom-header">
+          <h1 id="area-zoom-dialog-title" class="area-zoom-title mb-0 text-truncate">
+            {{ zTarget.area.name }} <span class="opacity-75 fw-normal">· {{ zTarget.club.name }}</span>
+          </h1>
+          <div class="d-flex align-items-center gap-2 flex-shrink-0">
+            <button
+              type="button"
+              class="btn btn-sm btn-outline-light rounded-pill px-3"
+              (click)="toggleZoomScale()">
+              <i class="bi me-1" [class.bi-zoom-in]="zoomScale() === 1" [class.bi-zoom-out]="zoomScale() === 2"></i>
+              {{ zoomScale() === 1 ? 'Acercar 2×' : 'Ajustar 1×' }}
+            </button>
+            <button
+              type="button"
+              class="btn-close btn-close-white"
+              autofocus
+              aria-label="Cerrar vista completa"
+              (click)="closeZoomModal()">
+            </button>
+          </div>
+        </div>
+
+        <div class="area-zoom-stage" [class.is-zoomed]="zoomScale() === 2">
+          <img
+            [src]="fullUrl"
+            [alt]="zTarget.area.name + ' - ' + zTarget.club.name"
+            class="area-zoom-img"
+            [class.is-zoomed]="zoomScale() === 2"
+            (click)="toggleZoomScale()"
+            [title]="zoomScale() === 1 ? 'Clic para acercar (2×)' : 'Clic para ajustar a pantalla'">
+        </div>
+      </div>
+    }
+  }
+</dialog>
