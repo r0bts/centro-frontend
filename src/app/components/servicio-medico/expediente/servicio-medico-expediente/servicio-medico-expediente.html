@@ -98,9 +98,21 @@
             </div>
 
             <h4 class="fw-bold text-dark mb-1">{{ (medicalProfile.first_name || medicalProfile.firstName) ? ((medicalProfile.first_name || medicalProfile.firstName) + ' ' + (medicalProfile.last_name || medicalProfile.lastName || '')) : medicalProfile.name }}</h4>
-            <span class="badge bg-dark bg-opacity-10 text-dark border px-3 py-2 rounded-pill mt-2">
-              <i class="bi bi-person-badge me-1"></i> {{ medicalProfile.patient_type || 'Externo' | uppercase }}
-            </span>
+            <div class="d-flex flex-wrap align-items-center justify-content-center gap-2 mt-2">
+              <span class="badge bg-dark bg-opacity-10 text-dark border px-3 py-2 rounded-pill">
+                <i class="bi bi-person-badge me-1"></i> {{ medicalProfile.patient_type || 'Externo' | uppercase }}
+              </span>
+              <span *ngIf="medicalProfile.numero_socio || medicalProfile.entityid"
+                    class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill fw-bold"
+                    title="Número de Socio">
+                <i class="bi bi-hash"></i>{{ medicalProfile.numero_socio || medicalProfile.entityid }}
+              </span>
+              <span *ngIf="!medicalProfile.is_socio && medicalProfile.is_empleado && medicalProfile.number_employee"
+                    class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill fw-bold"
+                    title="Número de Colaborador">
+                <i class="bi bi-hash"></i>{{ medicalProfile.number_employee }}
+              </span>
+            </div>
 
             <!-- Botón de Notificar a Admin -->
             <button *ngIf="(medicalProfile.patient_type | uppercase) === 'CURSO_VERANO'"
@@ -148,7 +160,7 @@
                 <small class="d-block text-uppercase fw-bold" style="font-size: 0.7rem; letter-spacing: 1px;">Identificación</small>
                 <span class="rounded"
                       [ngClass]="(medicalProfile.is_socio || medicalProfile.is_empleado) ? 'badge-socio' : 'badge-invitado'">
-                  {{ medicalProfile.is_socio ? 'Socio' : (medicalProfile.is_empleado ? ('Colaborador #' + (medicalProfile.number_employee || token)) : 'Invitado') }}
+                  {{ medicalProfile.is_socio ? ('Socio' + ((medicalProfile.numero_socio || medicalProfile.entityid) ? ' #' + (medicalProfile.numero_socio || medicalProfile.entityid) : '')) : (medicalProfile.is_empleado ? ('Colaborador #' + (medicalProfile.number_employee || token)) : 'Invitado') }}
                 </span>
               </div>
             </div>
