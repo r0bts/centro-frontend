@@ -41,12 +41,14 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
   readonly photoDialog = viewChild<ElementRef<HTMLDialogElement>>('photoDialog');
   readonly zoomDialog  = viewChild<ElementRef<HTMLDialogElement>>('zoomDialog');
 
-  areas   = signal<AreaConClubes[]>([]);
-  clubes  = signal<Club[]>([]);
-  loading = signal(true);
-  error   = signal('');
-  search  = signal('');
-  saving  = signal<number | null>(null);
+  areas            = signal<AreaConClubes[]>([]);
+  clubes           = signal<Club[]>([]);
+  loading          = signal(true);
+  error            = signal('');
+  search           = signal('');
+  saving           = signal<number | null>(null);
+  canManageCatalog = signal(false);
+  manageCatalog    = signal(false);
 
   // ── Estado para Foto Vertical (9:16) + Cropper + Zoom ──
   photoTarget     = signal<PhotoModalTarget | null>(null);
@@ -78,11 +80,12 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
   loadAreas(): void {
     this.loading.set(true);
     this.error.set('');
-    this.areaClubSvc.getAreas().subscribe({
+    this.areaClubSvc.getAreas(this.manageCatalog()).subscribe({
       next: res => {
         if (res.success) {
           this.areas.set(res.data.areas);
           this.clubes.set(res.data.clubes);
+          this.canManageCatalog.set(!!res.data.can_manage_catalog);
         } else {
           this.error.set(res.message);
         }
@@ -92,6 +95,39 @@ export class AreasClubesListComponent implements OnInit, OnDestroy {
       error: () => {
         this.error.set('Error al cargar las áreas.');
         this.loading.set(false);
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
+  toggleManageCatalog(): void {
+    this.manageCatalog.set(!this.manageCatalog());
+    this.loadAreas();
+  }
+
+  toggleAreaDeportiva(area: AreaConClubes): void {
+    if (this.saving() !== null) return;
+    const nextVal = !area.es_deportiva;
+    this.saving.set(area.id);
+    this.areaClubSvc.toggleDeportiva(area.id, nextVal).subscribe({
+      next: res => {
+        if (res.success) {
+          const updated = this.areas().map(a =>
+            a.id === area.id
+              ? { ...a, es_deportiva: nextVal, clubes: nextVal ? a.clubes : [] }
+              : a
+          );
+          this.areas.set(updated);
+        } else {
+          Swal.fire('Aviso', res.message || 'No se pudo actualizar el área', 'warning');
+        }
+        this.saving.set(null);
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        const msg = err?.error?.message || 'No se pudo actualizar la visibilidad del área.';
+        Swal.fire('Aviso', msg, 'warning');
+        this.saving.set(null);
         this.cdr.markForCheck();
       }
     });
