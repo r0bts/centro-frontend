@@ -129,7 +129,7 @@
                     {{ c.diagnostico || 'Atención Médica' }}
                   </h6>
                   <div class="d-flex flex-wrap gap-3 mt-1">
-                    <span class="text-secondary small"><i class="bi bi-clock-history text-primary"></i> {{ c.created | date:'dd MMM yyyy, HH:mm' }}</span>
+                    <span class="text-secondary small"><i class="bi bi-clock-history text-primary"></i> {{ normalizeUtcDate(c.created) | date:'dd MMM yyyy, HH:mm':'America/Mexico_City' }}</span>
                     <span class="text-secondary small"><i class="bi bi-geo-alt-fill text-danger"></i> {{ getLocationName(c.ubicacion_netsuite) }}</span>
                     <span class="text-secondary small" *ngIf="c.medico_name"><i class="bi bi-heart-pulse-fill text-info"></i> {{ c.medico_name }}</span>
                   </div>

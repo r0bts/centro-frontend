@@ -920,4 +920,29 @@ export class ServicioMedicoExpediente implements OnInit {
     }
     return true;
   }
+
+  /**
+   * Normaliza fechas/horas recibidas del backend (que guarda en UTC) para que Angular DatePipe
+   * siempre muestre la hora local real de México (evita desfases de +6h o de -1 día en YYYY-MM-DD).
+   */
+  normalizeUtcDate(val: any): string | Date | null {
+    if (!val) return null;
+    if (val instanceof Date) return val;
+    const s = String(val).trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return `${s}T12:00:00`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      return s.replace(' ', 'T') + 'Z';
+    }
+    return s;
+  }
+
+  isDateOnlyRecord(c: any): boolean {
+    if (!c) return false;
+    if (c.from_netsuite_date_only) return true;
+    const s = String(c.created || '').trim();
+    return /^\d{4}-\d{2}-\d{2}(T12:00:00)?$/.test(s) && Number(c.id) < 0;
+  }
 }

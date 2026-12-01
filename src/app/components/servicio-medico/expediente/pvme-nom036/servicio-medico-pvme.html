@@ -196,7 +196,7 @@
       <div *ngIf="preregistrosPvme.length > 0" class="mb-3 py-1 px-3 rounded-3 bg-light border d-flex flex-wrap justify-content-between align-items-center gap-2 small">
         <span>
           <i class="bi bi-link-45deg text-primary me-1"></i>
-          Último tamizaje enviado: <strong>{{ preregistrosPvme[0].created | date:'dd/MM/yyyy HH:mm' }}</strong>
+          Último tamizaje enviado: <strong>{{ normalizeUtcDate(preregistrosPvme[0].created || preregistrosPvme[0].created_at) | date:'dd/MM/yyyy HH:mm':'America/Mexico_City' }}</strong>
         </span>
         <span class="badge rounded-pill"
           [ngClass]="{
@@ -242,7 +242,7 @@
             <tbody>
               <tr *ngFor="let item of evaluations">
                 <td class="fw-bold text-primary">{{ item.folio }}</td>
-                <td>{{ item.fecha_valoracion | date:'dd/MM/yyyy' }}</td>
+                <td>{{ normalizeUtcDate(item.fecha_valoracion) | date:'dd/MM/yyyy':'America/Mexico_City' }}</td>
                 <td class="text-capitalize">{{ item.tipo_valoracion?.replace('_', ' ') }}</td>
                 <td>
                   <span class="badge bg-light text-dark border text-uppercase">{{ item.nivel_riesgo }}</span>

@@ -777,4 +777,18 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
     }
     return String(val);
   }
+
+  normalizeUtcDate(val: any): string | Date | null {
+    if (!val) return null;
+    if (val instanceof Date) return val;
+    const s = String(val).trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return `${s}T12:00:00`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      return s.replace(' ', 'T') + 'Z';
+    }
+    return s;
+  }
 }

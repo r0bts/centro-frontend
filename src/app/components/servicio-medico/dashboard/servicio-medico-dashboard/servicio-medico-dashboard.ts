@@ -554,9 +554,24 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
   }
 
   // ── Contadores y Cola ──────────────────────────────────────────────────────
+  normalizeUtcDate(val: any): string | Date | null {
+    if (!val) return null;
+    if (val instanceof Date) return val;
+    const s = String(val).trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return `${s}T12:00:00`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      return s.replace(' ', 'T') + 'Z';
+    }
+    return s;
+  }
+
   private isSameLocalDay(dateVal: string | Date): boolean {
-    if (!dateVal) return false;
-    const d = new Date(dateVal);
+    const norm = this.normalizeUtcDate(dateVal);
+    if (!norm) return false;
+    const d = new Date(norm);
     if (isNaN(d.getTime())) return false;
     const now = new Date();
     return (

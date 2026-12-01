@@ -253,7 +253,7 @@
                 <ng-container *ngIf="medicalProfile">
                   <small class="text-muted">
                     Última sinc. NetSuite: 
-                    <strong>{{ medicalProfile.ns_last_sync ? (medicalProfile.ns_last_sync | date:'dd/MM/yyyy HH:mm') : 'Nunca' }}</strong>
+                    <strong>{{ medicalProfile.ns_last_sync ? (normalizeUtcDate(medicalProfile.ns_last_sync) | date:'dd/MM/yyyy HH:mm':'America/Mexico_City') : 'Nunca' }}</strong>
                   </small>
                   <button class="btn btn-sm btn-outline-primary rounded-pill d-flex align-items-center" 
                           (click)="syncFromNetSuite()" [disabled]="isSyncingNetSuite">
@@ -481,7 +481,7 @@
                       </div>
                       
                       <div class="d-flex flex-wrap align-items-center text-muted mt-1" style="font-size: 0.8rem;">
-                        <span class="me-3"><i class="bi bi-calendar-check me-1"></i> {{ c.created | date:'dd MMM yyyy, HH:mm' }}</span>
+                        <span class="me-3"><i class="bi bi-calendar-check me-1"></i> {{ isDateOnlyRecord(c) ? (normalizeUtcDate(c.created) | date:'dd MMM yyyy':'America/Mexico_City') : (normalizeUtcDate(c.created) | date:'dd MMM yyyy, HH:mm':'America/Mexico_City') }}</span>
                         <span class="me-3"><i class="bi bi-geo-alt-fill text-danger me-1"></i> {{ getLocationName(c.ubicacion_netsuite) }}</span>
                       </div>
 
@@ -973,7 +973,7 @@
           </div>
           <div class="text-end">
             <span class="badge bg-light text-dark border px-3 py-2 rounded-pill shadow-sm">
-              <i class="bi bi-calendar-check me-1"></i> {{ consultaSeleccionada.created | date:'dd MMM yyyy, HH:mm' }}
+              <i class="bi bi-calendar-check me-1"></i> {{ isDateOnlyRecord(consultaSeleccionada) ? (normalizeUtcDate(consultaSeleccionada.created) | date:'dd MMM yyyy':'America/Mexico_City') : (normalizeUtcDate(consultaSeleccionada.created) | date:'dd MMM yyyy, HH:mm':'America/Mexico_City') }}
             </span>
           </div>
         </div>

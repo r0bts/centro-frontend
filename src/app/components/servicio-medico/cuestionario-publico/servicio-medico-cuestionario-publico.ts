@@ -261,7 +261,10 @@ export class ServicioMedicoCuestionarioPublico implements OnInit, OnDestroy {
 
     // Campos exclusivos de Vigilancia NOM-036 (Anexo B + Anexo C)
     anexo_b: {
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: (() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })(),
       regiones: [
         { key: 'cuello', label: 'Cuello', molestia_12m: 'No', impidio_trabajo: 'No', molestia_7d: 'No', intensidad: 0 },
         { key: 'hombro_derecho', label: 'Hombro derecho', molestia_12m: 'No', impidio_trabajo: 'No', molestia_7d: 'No', intensidad: 0 },

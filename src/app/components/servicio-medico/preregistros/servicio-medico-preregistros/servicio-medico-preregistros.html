@@ -139,10 +139,10 @@
               </div>
 
               <div class="sm-prereg-meta">
-                <span>Generado {{ item.created_at | date:'dd/MM/yyyy, h:mm a' }}</span>
-                <span *ngIf="item.completado_at"> · contestado {{ item.completado_at | date:'dd/MM/yyyy, h:mm a' }}</span>
-                <span *ngIf="item.sincronizado_at"> · sincronizado {{ item.sincronizado_at | date:'dd/MM/yyyy, h:mm a' }}</span>
-                <span *ngIf="item.estado === 'pendiente' && item.expira_at"> · vence {{ item.expira_at | date:'dd/MM/yyyy, h:mm a' }}</span>
+                <span>Generado {{ normalizeUtcDate(item.created_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }}</span>
+                <span *ngIf="item.completado_at"> · contestado {{ normalizeUtcDate(item.completado_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }}</span>
+                <span *ngIf="item.sincronizado_at"> · sincronizado {{ normalizeUtcDate(item.sincronizado_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }}</span>
+                <span *ngIf="item.estado === 'pendiente' && item.expira_at"> · vence {{ normalizeUtcDate(item.expira_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }}</span>
                 <span *ngIf="item.error_message" class="sm-error-inline">
                   · <i class="bi bi-exclamation-triangle"></i> {{ item.error_message }}
                 </span>
@@ -385,7 +385,7 @@
           </button>
         </div>
         <div class="mt-2 small text-muted">
-          Vigencia hasta: {{ generatedResult.expira_at | date:'dd/MM/yyyy, h:mm a' }}
+          Vigencia hasta: {{ normalizeUtcDate(generatedResult.expira_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }}
         </div>
       </div>
     </div>
@@ -429,12 +429,12 @@
         <div class="text-muted small">
           <span *ngIf="selectedItem.email_destino">{{ selectedItem.email_destino }} · </span>
           <span>Variante: {{ selectedItem.questionnaire_variant === 'evento_simplificado' ? 'Simplificado de Evento' : 'Historia Clínica Completa' }}</span>
-          <span *ngIf="selectedItem.completado_at"> · Contestado: {{ selectedItem.completado_at | date:'dd/MM/yyyy, h:mm a' }}</span>
+          <span *ngIf="selectedItem.completado_at"> · Contestado: {{ normalizeUtcDate(selectedItem.completado_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }}</span>
           <span *ngIf="selectedItem.privacy_notice_accepted">
-            · <i class="bi bi-shield-check me-1"></i>Aviso de Privacidad aceptado ({{ (selectedItem.privacy_notice_accepted_at || selectedItem.consent_accepted_at) | date:'dd/MM/yyyy, h:mm a' }})
+            · <i class="bi bi-shield-check me-1"></i>Aviso de Privacidad aceptado ({{ normalizeUtcDate(selectedItem.privacy_notice_accepted_at || selectedItem.consent_accepted_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }})
           </span>
           <span *ngIf="selectedItem.sensitive_consent_accepted">
-            · <i class="bi bi-check2-circle me-1"></i>Consentimiento de Datos Sensibles aceptado ({{ (selectedItem.sensitive_consent_accepted_at || selectedItem.consent_accepted_at) | date:'dd/MM/yyyy, h:mm a' }})
+            · <i class="bi bi-check2-circle me-1"></i>Consentimiento de Datos Sensibles aceptado ({{ normalizeUtcDate(selectedItem.sensitive_consent_accepted_at || selectedItem.consent_accepted_at) | date:'dd/MM/yyyy, h:mm a':'America/Mexico_City' }})
           </span>
           <span *ngIf="selectedItem.consent_status === 'rejected'">
             · <i class="bi bi-shield-x me-1"></i>Aviso / Consentimiento no aceptado

@@ -286,10 +286,10 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
 
       // Calcular fecha próxima valoración sugerida según periodicidad del puesto
       if (!this.anexoA.fecha_proxima_valoracion && Number(cfg.periodicidad_meses) > 0) {
-        const base = this.anexoA.fecha ? new Date(this.anexoA.fecha) : new Date();
+        const base = this.anexoA.fecha ? new Date(`${this.anexoA.fecha}T12:00:00`) : new Date();
         if (!isNaN(base.getTime())) {
           base.setMonth(base.getMonth() + Number(cfg.periodicidad_meses));
-          this.anexoA.fecha_proxima_valoracion = base.toISOString().slice(0, 10);
+          this.anexoA.fecha_proxima_valoracion = this.formatLocalDateYmd(base);
         }
       }
     }
@@ -746,8 +746,29 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
     };
   }
 
+  private formatLocalDateYmd(d: Date = new Date()): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
+  normalizeUtcDate(val: any): string | Date | null {
+    if (!val) return null;
+    if (val instanceof Date) return val;
+    const s = String(val).trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return `${s}T12:00:00`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      return s.replace(' ', 'T') + 'Z';
+    }
+    return s;
+  }
+
   initBlankForms(): void {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = this.formatLocalDateYmd();
     const empName = this.getEmployeeFullName();
     const empNum = this.medicalProfile?.number_employee || this.token || '';
     const puesto = this.medicalProfile?.puesto || '';
