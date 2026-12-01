@@ -78,6 +78,7 @@
             <select class="form-select form-select-sm" [(ngModel)]="filters.patient_type" (ngModelChange)="aplicarFiltros()" name="patient_type">
               <option value="">Todos</option>
               <option value="socio">Socio</option>
+              <option value="empleado">Colaborador</option>
               <option value="invitado">Invitado</option>
             </select>
           </div>
@@ -116,8 +117,8 @@
                         <i class="bi bi-person-badge me-1"></i> {{ c.patient_credential || c.patient_token }}
                       </span>
                       <span class="rounded"
-                            [ngClass]="c.is_socio ? 'badge-socio' : 'badge-invitado'">
-                        {{ c.is_socio ? 'Socio' : 'Invitado' }}
+                            [ngClass]="(c.is_socio || isColaborador(c)) ? 'badge-socio' : 'badge-invitado'">
+                        {{ getPatientBadgeLabel(c) }}
                       </span>
                     </div>
                   </div>
@@ -142,7 +143,7 @@
                     <i class="bi me-1" [ngClass]="c.status === 'abierta' ? 'bi-circle-fill' : 'bi-check-circle-fill'"></i>
                     {{ c.status === 'cerrada' ? 'ENVIADA A NS' : (c.status | uppercase) }}
                   </span>
-                  <a [routerLink]="['/servicio-medico/expediente', c.patient_token]" [queryParams]="{ consulta_id: c.id, source: 'visitas', type: c.patient_type === 'socio' ? 'socio' : null }" class="btn btn-primary btn-sm text-nowrap px-3 py-1 fw-medium shadow-sm">
+                  <a [routerLink]="['/servicio-medico/expediente', c.patient_token]" [queryParams]="{ consulta_id: c.id, source: 'visitas', type: getExpedienteTypeParam(c) }" class="btn btn-primary btn-sm text-nowrap px-3 py-1 fw-medium shadow-sm">
                     Ver <i class="bi bi-arrow-right"></i>
                   </a>
                 </div>

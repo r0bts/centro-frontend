@@ -204,5 +204,28 @@ export class ServicioMedicoVisitas implements OnInit {
     }
     return s;
   }
+
+  isColaborador(c: any): boolean {
+    if (!c) return false;
+    return !!(c.is_empleado || c.patient_type === 'empleado' || c.patient_type === 'colaborador');
+  }
+
+  getPatientBadgeLabel(c: any): string {
+    if (this.isColaborador(c)) return 'Colaborador';
+    if (c?.is_socio || c?.patient_type === 'socio') return 'Socio';
+    return 'Invitado';
+  }
+
+  getExpedienteTypeParam(c: any): string | null {
+    if (!c) return null;
+    if (this.isColaborador(c)) return 'empleado';
+    const token = String(c.patient_token || '').trim();
+    const isAlphanumericQr = token.length > 0 && !/^\d+$/.test(token);
+    if (!isAlphanumericQr && (c.patient_type === 'socio' || c.is_socio)) {
+      return 'socio';
+    }
+    if (c.patient_type) return c.patient_type;
+    return null;
+  }
 }
 

@@ -150,7 +150,11 @@ export class ServicioMedicoScanner implements AfterViewInit, OnDestroy {
       .subscribe({
         next: (res: any) => {
           if (res.success) {
-            this.router.navigate(['/servicio-medico/expediente', this.qrToken]);
+            const detectedType = res?.data?.patient_type;
+            this.router.navigate(
+              ['/servicio-medico/expediente', this.qrToken],
+              detectedType ? { queryParams: { type: detectedType } } : undefined
+            );
           } else {
             this.errorMessage = res.message || 'No se encontró el expediente.';
             this.qrToken = '';
