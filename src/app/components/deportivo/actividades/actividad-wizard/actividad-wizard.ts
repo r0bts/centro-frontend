@@ -154,6 +154,8 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
   get canManageHorarios(): boolean {
     return (
       this.auth.hasPermission('actividades.lista', 'gestionar_horarios_actividades') ||
+      this.auth.hasPermission('actividades.lista', 'update') ||
+      this.auth.hasPermission('actividades.lista', 'create') ||
       this.auth.hasPermission('actividades.equipos', 'update')
     );
   }
@@ -303,6 +305,8 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     this.existingBannerUrl.set(act.banner_url ?? null);
 
     const grupos: WizardGrupo[] = (act.grupos_categorias ?? []).map(g => ({
+      id:            g.id ?? null,
+      equipo_id:     g.equipos?.[0]?.id ?? null,
       nombre:        g.nombre,
       descripcion:   g.descripcion ?? '',
       edad_min:      g.edad_min ?? null,
@@ -311,9 +315,11 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       cupo_maximo:   g.cupo_maximo ?? null,
       instructor_id: g.equipos?.[0]?.coach_id ?? null,
       costo_interno: act.costo_interno ?? g.equipos?.[0]?.horarios?.[0]?.costo_interno ?? null,
-      equipos: [],  // no se muestran en el wizard; se reconstruyen al guardar
+      is_active:     g.is_active !== false,
+      equipos: [],  // no se muestran en el wizard; se sincronizan en el backend al guardar
       // Los horarios se toman del primer equipo
       horarios: (g.equipos?.[0]?.horarios ?? []).map(h => ({
+        id:          h.id ?? null,
         dia_semana:  h.dia_semana,
         hora_inicio: (h.hora_inicio ?? '08:00:00').substring(0, 5),
         hora_fin:    (h.hora_fin ?? '09:00:00').substring(0, 5),
@@ -328,6 +334,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     this.grupos.set(grupos);
 
     const criterios: WizardCriterio[] = (act.criterios_evaluacion ?? []).map(c => ({
+      id:          c.id ?? null,
       nombre:      c.nombre,
       descripcion: c.descripcion ?? '',
       escala_min:  c.escala_min ?? 1,
@@ -1279,9 +1286,9 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       for (const dest of destinos) {
         // Quitar horarios del día destino
         copy[grupoIdx].horarios = copy[grupoIdx].horarios.filter(h => h.dia_semana !== dest);
-        // Copiar los del fuente con el día destino
+        // Copiar los del fuente con el día destino (sin id para crear nuevos horarios)
         for (const h of fuente) {
-          copy[grupoIdx].horarios.push({ ...h, dia_semana: dest });
+          copy[grupoIdx].horarios.push({ ...h, id: null, dia_semana: dest });
         }
       }
       copy[grupoIdx].horarios.sort((a, b) => a.dia_semana - b.dia_semana);
@@ -1442,12 +1449,33 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       if (this.isEditing() && this.savedStateHash) {
          try { oldState = JSON.parse(this.savedStateHash); } catch(e){}
       }
-      const gruposCriteriosChanged = !oldState || 
+      const gruposCriteriosChanged = !oldState ||
           JSON.stringify(this.grupos()) !== JSON.stringify(oldState.grupos) ||
           JSON.stringify(this.criterios()) !== JSON.stringify(oldState.criterios);
 
+      const wizardGruposPayload = this.grupos().map(g => ({
+        ...g,
+        nombre: g.nombre.trim(),
+        descripcion: g.descripcion?.trim() || '',
+        horarios: (g.horarios || []).map(h => ({
+          ...h,
+          profesor_id: (h.profesor_id || g.instructor_id) ?? null,
+          is_active: h.is_active !== false,
+          motivo_cancelacion: h.is_active === false ? (h.motivo_cancelacion ?? null) : null,
+        })),
+      }));
+
+      const wizardCriteriosPayload = this.criterios().map(c => ({
+        ...c,
+        nombre: c.nombre.trim(),
+        descripcion: c.descripcion?.trim() || '',
+      }));
+
+      let updatedActividadData: Actividad | null = null;
+
       if (this.isEditing()) {
-        const res = await firstValueFrom(this.svc.update(this.editActividad!.id, {
+        const updatePayload: any = {
+          club_id:         this.club_id ?? undefined,
           nombre:          this.nombre.trim(),
           descripcion:     this.descripcion.trim() || undefined,
           icono:           this.icono,
@@ -1459,53 +1487,35 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
           fecha_inicio:    this.fecha_inicio ? this.fecha_inicio.substring(0, 10) : null,
           fecha_fin:       this.fecha_fin    ? this.fecha_fin.substring(0, 10)    : null,
           monto:           this.tiene_costo ? (this.monto ?? null) : null,
-        }));
-        actividadId = res.data.id;
-
+        };
         if (gruposCriteriosChanged) {
-          const current = this.originalActividad();
-          if (current) {
-            const delHorarios = [];
-            for (const g of current.grupos_categorias ?? [])
-              for (const e of g.equipos ?? [])
-                for (const h of e.horarios ?? [])
-                  delHorarios.push(firstValueFrom(this.svc.deleteHorario(e.id, h.id)));
-            await Promise.all(delHorarios);
-
-            const delEquipos = [];
-            for (const g of current.grupos_categorias ?? [])
-              for (const e of g.equipos ?? [])
-                delEquipos.push(firstValueFrom(this.svc.deleteEquipo(e.id)));
-            await Promise.all(delEquipos);
-
-            const delGrupos = [];
-            for (const g of current.grupos_categorias ?? [])
-              delGrupos.push(firstValueFrom(this.svc.deleteGrupo(g.id)));
-            await Promise.all(delGrupos);
-
-            const delCriterios = [];
-            for (const c of current.criterios_evaluacion ?? [])
-              delCriterios.push(firstValueFrom(this.svc.deleteCriterio(c.id)));
-            await Promise.all(delCriterios);
-          }
+          updatePayload.wizard_grupos = wizardGruposPayload;
+          updatePayload.wizard_criterios = wizardCriteriosPayload;
         }
+        const res = await firstValueFrom(this.svc.update(this.editActividad!.id, updatePayload));
+        actividadId = res.data.id;
+        updatedActividadData = res.data;
       } else {
         const res = await firstValueFrom(this.svc.create({
-          club_id:         this.club_id!,
-          nombre:          this.nombre.trim(),
-          descripcion:     this.descripcion.trim() || undefined,
-          icono:           this.icono,
-          color:           this.color,
-          tipo:            this.tipo,
-          modo_mensajeria: this.modo_mensajeria,
-          tiene_costo:     this.tiene_costo,
-          fecha_inicio:    this.fecha_inicio || undefined,
-          fecha_fin:       this.fecha_fin    || undefined,
-          monto:           this.tiene_costo ? (this.monto ?? undefined) : undefined,
-          is_active:       true,
-          created_by:      userId,
+          club_id:          this.club_id!,
+          nombre:           this.nombre.trim(),
+          descripcion:      this.descripcion.trim() || undefined,
+          icono:            this.icono,
+          color:            this.color,
+          tipo:             this.tipo,
+          modo_mensajeria:  this.modo_mensajeria,
+          elegible_para_socios: this.elegible_para_socios,
+          tiene_costo:      this.tiene_costo,
+          fecha_inicio:     this.fecha_inicio || undefined,
+          fecha_fin:        this.fecha_fin    || undefined,
+          monto:            this.tiene_costo ? (this.monto ?? undefined) : undefined,
+          is_active:        true,
+          created_by:       userId,
+          wizard_grupos:    wizardGruposPayload,
+          wizard_criterios: wizardCriteriosPayload,
         }));
         actividadId = res.data.id;
+        updatedActividadData = res.data;
       }
 
       if (this.pendingBannerFile) {
@@ -1520,74 +1530,17 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
         this.pendingBannerDelete.set(false);
       }
 
-      if (gruposCriteriosChanged) {
-        for (let gi = 0; gi < this.grupos().length; gi++) {
-          const g = this.grupos()[gi];
-          const gRes = await firstValueFrom(this.svc.createGrupo({
-            actividad_id: actividadId!,
-            nombre:       g.nombre,
-            descripcion:  g.descripcion || undefined,
-            edad_min:     g.edad_min ?? undefined,
-            edad_max:     g.edad_max ?? undefined,
-            tiene_cupo:   g.tiene_cupo,
-            cupo_maximo:  g.tiene_cupo ? (g.cupo_maximo ?? undefined) : undefined,
-            orden:        gi,
-            is_active:    true,
-          }));
-          const grupoId = gRes.data.id;
-
-          const equiposACrear = g.horarios.length > 0
-            ? [{ nombre: 'General', color: this.color, coach_id: g.instructor_id }]
-            : [];
-
-          for (const eq of equiposACrear) {
-            const eRes = await firstValueFrom(this.svc.createEquipo({
-              grupo_id:  grupoId,
-              nombre:    eq.nombre,
-              color:     eq.color || undefined,
-              coach_id:  eq.coach_id ?? undefined,
-              is_active: true,
-              elegible_para_socios: this.elegible_para_socios,
-            }));
-            const equipoId = eRes.data.id;
-
-            for (const h of g.horarios) {
-              await firstValueFrom(this.svc.createHorario(equipoId, {
-                dia_semana:  h.dia_semana,
-                hora_inicio: h.hora_inicio,
-                hora_fin:    h.hora_fin,
-                lugar:       h.lugar ?? undefined,
-                area_id:     h.area_id ?? undefined,
-                profesor_id: (h.profesor_id || g.instructor_id) ?? undefined,
-                costo_interno: h.costo_interno ?? undefined,
-                is_active:   h.is_active !== false,
-                motivo_cancelacion: h.is_active === false ? (h.motivo_cancelacion ?? null) : null,
-              }));
-            }
-          }
-        }
-
-        const postCriterios = this.criterios().map((c, ci) => firstValueFrom(this.svc.createCriterio({
-            actividad_id: actividadId!,
-            nombre:       c.nombre,
-            descripcion:  c.descripcion || undefined,
-            escala_min:   c.escala_min,
-            escala_max:   c.escala_max,
-            orden:        ci,
-            is_active:    true,
-          })));
-        await Promise.all(postCriterios);
-      }
-
       this.saving.set(false);
       if (closeModal) {
         document.body.style.overflow = '';
         this.saved.emit(this.isEditing() ? 'Actividad actualizada' : 'Actividad creada correctamente');
       } else {
-        const detailRes = await firstValueFrom(this.svc.getById(actividadId!));
-        this.originalActividad.set(detailRes.data);
+        const detailData = (updatedActividadData && updatedActividadData.grupos_categorias)
+          ? updatedActividadData
+          : (await firstValueFrom(this.svc.getById(actividadId!))).data;
+        this.originalActividad.set(detailData);
         if (gruposCriteriosChanged) {
-           this.patchFromEdit(detailRes.data);
+          this.patchFromEdit(detailData);
         }
         setTimeout(() => { this.savedStateHash = this.getHash(); this.hasUnsavedChanges.set(false); }, 0);
         this.silentlySaved.emit();
