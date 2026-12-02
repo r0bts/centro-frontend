@@ -396,7 +396,7 @@
 
                     <div class="d-flex flex-wrap gap-3 text-muted" style="font-size: 0.78rem;">
                       <span>
-                        <i class="bi bi-clock me-1"></i>{{ c.created | date:'dd MMM, HH:mm' }}
+                        <i class="bi bi-clock me-1"></i>{{ normalizeUtcDate(c.created) | date:'dd MMM, HH:mm':'America/Mexico_City' }}
                       </span>
                       <span>
                         <i class="bi bi-geo-alt me-1"></i>{{ getLocationName(c.ubicacion_netsuite) }}

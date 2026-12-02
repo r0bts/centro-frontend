@@ -275,40 +275,47 @@
       </div>
       
       <!-- ── View Description Banner ── -->
-      <div class="alert alert-light border shadow-sm d-flex flex-column py-3 mb-4 gap-3" style="border-radius: 10px;">
-        <div class="d-flex align-items-center">
-          <i class="bi bi-info-circle text-primary fs-4 me-3"></i>
-          <div>
+      <div class="alert alert-light border shadow-sm d-flex flex-column py-2.5 px-3 mb-4 gap-2" style="border-radius: 10px;">
+        <div class="d-flex align-items-start">
+          <i class="bi bi-info-circle text-primary fs-5 me-3 mt-0.5"></i>
+          <div class="flex-grow-1">
             @if (viewMode() === 'grid') {
-              <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.85rem;">Vista de Tarjetas</h6>
-              <span class="text-muted" style="font-size: 0.75rem;">Explora el catálogo de actividades en formato visual para un panorama general de cada disciplina.</span>
+              <h6 class="mb-0.5 fw-bold text-dark" style="font-size: 0.85rem;">Vista de Tarjetas (Catálogo General)</h6>
+              <span class="text-muted d-block lh-sm" style="font-size: 0.75rem;">
+                Muestra todas las actividades (activas e inactivas) con su sede, acceso, profesores y alertas de empalme. Aplica todos los filtros superiores para gestión rápida e individual.
+              </span>
             } @else if (viewMode() === 'list') {
-              <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.85rem;">Vista de Tabla Dinámica</h6>
-              <span class="text-muted" style="font-size: 0.75rem;">Analiza los datos en formato de lista para exportar o editar campos de forma masiva.</span>
+              <h6 class="mb-0.5 fw-bold text-dark" style="font-size: 0.85rem;">Vista de Lista Compacta</h6>
+              <span class="text-muted d-block lh-sm" style="font-size: 0.75rem;">
+                Concentra todas las actividades (activas e inactivas) en renglones para consulta ágil de estatus, acceso (Socios/Staff), ubicación y profesores asignados según los filtros seleccionados.
+              </span>
             } @else if (viewMode() === 'calendar') {
-              <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.85rem;">Línea de Tiempo (Gantt)</h6>
-              <span class="text-muted" style="font-size: 0.75rem;">Visualiza la duración exacta de cada clase. Indispensable para detectar empalmes visualmente a lo largo del día.</span>
+              <h6 class="mb-0.5 fw-bold text-dark" style="font-size: 0.85rem;">Línea de Tiempo Operativa (Gantt)</h6>
+              <span class="text-muted d-block lh-sm" style="font-size: 0.75rem;">
+                Grafica la duración real de cada grupo/sesión en el rango operativo (desde las <b>{{ formatHora(ganttBounds().minHour) }}</b>). <b>Considera:</b> únicamente actividades, grupos y horarios activos. <b>Se ocultan:</b> registros inactivos y horas de madrugada sin operación (00:00–05:59) para facilitar la lectura de empalmes.
+              </span>
             } @else if (viewMode() === 'classic') {
-              <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.85rem;">Agenda Clásica por Bloques</h6>
-              <span class="text-muted" style="font-size: 0.75rem;">Genera un horario estructurado tradicional, listo para imprimirse o compartirse individualmente.</span>
+              <h6 class="mb-0.5 fw-bold text-dark" style="font-size: 0.85rem;">Agenda Clásica Semanal (Lunes a Domingo)</h6>
+              <span class="text-muted d-block lh-sm" style="font-size: 0.75rem;">
+                Organiza las clases por hora de inicio y día en formato de agenda tradicional desde las <b>{{ formatHora(ganttBounds().minHour) }}</b>. <b>Considera:</b> horarios y grupos activos filtrados por Actividad, Sede, Área/Salón, Profesor o Día. <b>Se ocultan:</b> clases inactivas y la vista completa sin filtro previo para evitar saturar la pantalla.
+              </span>
             } @else if (viewMode() === 'heatmap') {
-              <h6 class="mb-0 fw-bold text-dark" style="font-size: 0.85rem;">Mapa de Calor de Densidad Horaria</h6>
-              <span class="text-muted" style="font-size: 0.75rem;">Vista gerencial de operaciones. Los tonos más oscuros indican las horas "pico" con mayor saturación de instalaciones.</span>
+              <h6 class="mb-0.5 fw-bold text-dark" style="font-size: 0.85rem;">Mapa de Calor de Ocupación Simultánea</h6>
+              <span class="text-muted d-block lh-sm" style="font-size: 0.75rem;">
+                Mide la carga operativa real en curso durante cada bloque horario (desde las <b>{{ formatHora(ganttBounds().minHour) }}</b>), permitiendo alternar entre <b>Grupos/Sesiones simultáneas</b>, <b>Actividades distintas</b> o <b>Profesores activos</b>. <b>Se ocultan:</b> actividades, grupos y horarios inactivos para no distorsionar las horas pico.
+              </span>
             }
           </div>
         </div>
-        
-        <div>
-          <div class="d-flex align-items-center bg-warning bg-opacity-10 p-2 rounded border border-warning border-opacity-25 w-100">
+
+        @if ((viewMode() === 'calendar' || viewMode() === 'classic' || viewMode() === 'heatmap') && !hasAnyScheduleFilter()) {
+          <div class="d-flex align-items-center bg-warning bg-opacity-10 px-2.5 py-1.5 rounded border border-warning border-opacity-25 w-100" style="padding: 0.4rem 0.65rem;">
             <i class="bi bi-lightbulb-fill text-warning me-2"></i>
-            <div>
-              <span class="d-block text-dark fw-bold" style="font-size: 0.75rem;">💡 Recomendación para evitar saturación:</span>
-              <span class="text-muted lh-sm d-block" style="font-size: 0.7rem; margin-top: 2px;">
-                El volumen de datos es muy alto. Para una lectura clara y no sobrecargar la pantalla, <b>siempre utiliza el filtro de Área/Salón o Profesor</b> antes de cambiar de vista.
-              </span>
-            </div>
+            <span class="text-muted lh-sm" style="font-size: 0.72rem;">
+              <strong class="text-dark">Sugerencia de lectura:</strong> Filtra por <b>Sede</b>, <b>Área / Salón</b>, <b>Profesor</b> o <b>Actividad</b> arriba para enfocar horarios específicos sin saturar la vista.
+            </span>
           </div>
-        </div>
+        }
       </div>
     }
 
@@ -756,6 +763,16 @@
 
     <!-- ── VISTA DE MANTENIMIENTO RÁPIDO (HOJA DE CÁLCULO) ── -->
     @if (viewMode() === 'spreadsheet') {
+      <div class="alert alert-light border shadow-sm d-flex align-items-start py-2 px-3 mb-3" style="border-radius: 10px;">
+        <i class="bi bi-info-circle text-primary fs-5 me-3 mt-0.5"></i>
+        <div class="flex-grow-1">
+          <h6 class="mb-0.5 fw-bold text-dark" style="font-size: 0.85rem;">Matriz de Mantenimiento Rápido (Hoja de Cálculo)</h6>
+          <span class="text-muted d-block lh-sm" style="font-size: 0.75rem;">
+            Desglosa todos los horarios (incluyendo activos, inactivos y con empalme) para edición directa o en lote de días, horas, profesores, costos y salones. Aquí <b>sí se muestran</b> registros inactivos y capturas en 00:00 para poder auditarlos y corregirlos.
+          </span>
+        </div>
+      </div>
+
       <!-- Barra Superior Sticky de Herramientas, Filtros Rápidos y Guardado -->
       <div class="card shadow-sm border-0 mb-3 spreadsheet-sticky-toolbar" style="border-radius: 16px;">
         <div class="card-body py-2 px-3 d-flex flex-column gap-2">
@@ -1559,17 +1576,19 @@
     }
 
   
-    <!-- ── VISTA DE MATRIZ CLÁSICA (AGENDA POR ESPACIO / PROFESOR) ── -->
+    <!-- ── VISTA DE MATRIZ CLÁSICA (AGENDA SEMANAL) ── -->
     @if (viewMode() === 'classic') {
-      <div class="card shadow-sm border-0 mb-4 overflow-hidden" style="border-radius: 12px; height: 75vh; display: flex; flex-direction: column;">
-        @if (!filterArea() && !filterProfesorId()) {
-          <div class="d-flex flex-column align-items-center justify-content-center h-100 bg-light p-5 text-center">
-            <div class="display-1 text-muted opacity-25 mb-3"><i class="bi bi-calendar2-x"></i></div>
-            <h4 class="text-secondary fw-bold">Vista de Matriz Bloqueada</h4>
-            <p class="text-muted" style="max-width: 500px; margin: 0 auto;">Para evitar sobrecargar la pantalla con miles de tarjetas, utiliza los filtros superiores (<b>Área / Salón</b> o <b>Profesor</b>) para generar la agenda semanal específica.</p>
+      <div class="card shadow-sm border-0 mb-4 overflow-hidden" style="border-radius: 12px;">
+        @if (!hasClassicAgendaFilter()) {
+          <div class="d-flex flex-column align-items-center justify-content-center bg-light py-5 px-4 text-center" style="min-height: 280px;">
+            <div class="fs-1 text-primary opacity-50 mb-2"><i class="bi bi-calendar-week"></i></div>
+            <h5 class="text-dark fw-bold mb-1">Selecciona un filtro para generar la Agenda Semanal</h5>
+            <p class="text-muted small mb-0" style="max-width: 540px;">
+              Elige arriba una <b>Sede</b>, <b>Área / Salón</b>, <b>Profesor</b>, <b>Actividad</b> o <b>Horario / Día</b> para desplegar la cuadrícula de Lunes a Domingo con sus bloques horarios.
+            </p>
           </div>
         } @else {
-          <div class="table-responsive flex-grow-1" style="background-color: #f8f9fa;">
+          <div class="table-responsive" style="background-color: #f8f9fa; max-height: 75vh;">
             <table class="table table-bordered mb-0" style="min-width: max-content;">
               <thead class="sticky-top shadow-sm" style="z-index: 1030;">
                 <tr>
@@ -1577,8 +1596,9 @@
                     <i class="bi bi-clock text-muted"></i>
                   </th>
                   @for (day of calendarDays(); track day.dia) {
-                    <th class="bg-white border-bottom-0 text-center py-3" style="min-width: 180px;">
+                    <th class="bg-white border-bottom-0 text-center py-3" style="min-width: 185px;">
                       <h6 class="mb-0 fw-bold text-dark">{{ day.nombre }}</h6>
+                      <small class="text-muted" style="font-size: 0.7rem;">{{ day.total }} {{ day.total === 1 ? 'grupo' : 'grupos' }}</small>
                     </th>
                   }
                 </tr>
@@ -1604,7 +1624,10 @@
                                  (click)="openHorariosOffcanvas(session.actRef)">
                               <div class="card-body p-2 bg-transparent">
                                 <div class="mb-1"><span class="badge bg-white text-dark border fw-bold" style="font-size: 0.7rem;">{{ formatHora(session.start) }} - {{ formatHora(session.end) }}</span></div>
-                                <strong class="d-block text-dark lh-sm mb-1" style="font-size: 0.8rem;">{{ session.actNombre }}</strong>
+                                <strong class="d-block text-dark lh-sm mb-0.5" style="font-size: 0.8rem;">{{ session.actNombre }}</strong>
+                                @if (session.grupoNombre && session.grupoNombre !== session.actNombre) {
+                                  <div class="text-secondary text-truncate mb-1" style="font-size: 0.7rem;" [title]="session.grupoNombre">{{ session.grupoNombre }}</div>
+                                }
                                 <div class="text-muted d-flex align-items-center" style="font-size: 0.7rem;"><i class="bi bi-person me-1"></i>{{ session.profesor }}</div>
                                 <div class="text-muted d-flex align-items-center mt-1" style="font-size: 0.7rem;"><i class="bi bi-geo-alt me-1"></i>{{ session.ubicacion }}</div>
                               </div>
@@ -1625,34 +1648,75 @@
     <!-- ── MAPA DE CALOR (HEATMAP) ── -->
     @if (viewMode() === 'heatmap') {
       <div class="card shadow-sm border-0 mb-4 overflow-hidden" style="border-radius: 12px;">
-        <div class="card-header bg-white border-bottom py-3">
-          <h5 class="mb-0 fw-bold"><i class="bi bi-grid-3x3-gap-fill text-primary me-2"></i>Mapa de Calor: Densidad de Clases</h5>
-          <small class="text-muted">Muestra la saturación de las instalaciones por día y hora. Tonos más oscuros indican mayor cantidad de actividades simultáneas.</small>
+        <div class="card-header bg-white border-bottom py-3 d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <h5 class="mb-0.5 fw-bold d-flex align-items-center gap-2">
+              <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+              <span>Mapa de Calor Operativo</span>
+            </h5>
+            <small class="text-muted d-block">
+              @if (heatmapMetric() === 'grupos') {
+                Conteo de <b>grupos / sesiones simultáneas</b> activas en cada hora (varios grupos de una misma disciplina suman individualmente).
+              } @else if (heatmapMetric() === 'actividades') {
+                Conteo de <b>disciplinas / actividades distintas</b> operando simultáneamente en esa franja horaria.
+              } @else {
+                Conteo de <b>profesores únicos</b> con clase o guardia activa durante esa franja horaria.
+              }
+              Pasa el cursor sobre cualquier celda para ver el desglose completo.
+            </small>
+          </div>
+
+          <div class="btn-group btn-group-sm shadow-xs" role="group" aria-label="Métrica del mapa de calor">
+            <button type="button"
+                    class="btn rounded-start-pill px-3 fw-semibold"
+                    [class.btn-primary]="heatmapMetric() === 'grupos'"
+                    [class.btn-outline-secondary]="heatmapMetric() !== 'grupos'"
+                    (click)="heatmapMetric.set('grupos')">
+              <i class="bi bi-collection me-1"></i>Grupos / Sesiones
+            </button>
+            <button type="button"
+                    class="btn px-3 fw-semibold"
+                    [class.btn-primary]="heatmapMetric() === 'actividades'"
+                    [class.btn-outline-secondary]="heatmapMetric() !== 'actividades'"
+                    (click)="heatmapMetric.set('actividades')">
+              <i class="bi bi-trophy me-1"></i>Actividades
+            </button>
+            <button type="button"
+                    class="btn rounded-end-pill px-3 fw-semibold"
+                    [class.btn-primary]="heatmapMetric() === 'profesores'"
+                    [class.btn-outline-secondary]="heatmapMetric() !== 'profesores'"
+                    (click)="heatmapMetric.set('profesores')">
+              <i class="bi bi-person-check me-1"></i>Profesores
+            </button>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="table table-bordered mb-0 text-center" style="table-layout: fixed;">
             <thead>
               <tr>
-                <th class="bg-light" style="width: 100px;">Hora \ Día</th>
+                <th class="bg-light" style="width: 110px;">Hora \ Día</th>
                 @for (day of calendarDays(); track day.dia) {
                   <th class="bg-light">{{ day.nombre }}</th>
                 }
               </tr>
             </thead>
             <tbody>
-              @for (row of timeTableHours(); track row.hour) {
+              @for (row of heatmapRows(); track row.hour) {
                 <tr>
-                  <td class="bg-light fw-bold text-secondary align-middle">{{ row.label }}</td>
+                  <td class="bg-light fw-bold text-secondary align-middle" style="font-size: 0.85rem;">{{ row.label }}</td>
                   @for (day of calendarDays(); track day.dia) {
+                    @let cell = row.days[day.dia];
                     <td class="align-middle position-relative p-0" 
-                        [style.background-color]="'rgba(13, 110, 253, ' + ((row.days[day.dia]?.length || 0) / heatmapMax() * 0.8) + ')'"
-                        [style.height]="'60px'">
-                      @if (row.days[day.dia]?.length > 0) {
+                        [title]="cell.tooltip"
+                        [style.background-color]="cell.count > 0 ? 'rgba(13, 110, 253, ' + (cell.count / heatmapMax() * 0.82) + ')' : 'transparent'"
+                        [style.cursor]="cell.count > 0 ? 'help' : 'default'"
+                        [style.height]="'56px'">
+                      @if (cell.count > 0) {
                         <span class="fw-bold position-absolute top-50 start-50 translate-middle"
-                              [class.text-white]="(row.days[day.dia]?.length || 0) / heatmapMax() > 0.4"
-                              [class.text-dark]="(row.days[day.dia]?.length || 0) / heatmapMax() <= 0.4"
-                              style="font-size: 1.1rem; text-shadow: 0px 0px 4px rgba(255,255,255,0.5);">
-                          {{ row.days[day.dia].length }}
+                              [class.text-white]="cell.count / heatmapMax() > 0.42"
+                              [class.text-dark]="cell.count / heatmapMax() <= 0.42"
+                              style="font-size: 1.05rem; text-shadow: 0px 0px 4px rgba(255,255,255,0.4);">
+                          {{ cell.count }}
                         </span>
                       }
                     </td>

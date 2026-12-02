@@ -438,11 +438,35 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
   }
 
 
+  heatmapMetric = signal<'grupos' | 'actividades' | 'profesores'>('grupos');
+
+  hasClassicAgendaFilter = computed(() => {
+    return !!(
+      this.filterArea() ||
+      this.filterProfesorId() ||
+      this.filterClubId() ||
+      this.filterNombre()?.trim() ||
+      this.filterHorario()?.trim()
+    );
+  });
+
+  hasAnyScheduleFilter = computed(() => {
+    return !!(
+      this.filterArea() ||
+      this.filterProfesorId() ||
+      this.filterClubId() ||
+      this.filterAcceso() !== null ||
+      this.filterNombre()?.trim() ||
+      this.filterHorario()?.trim()
+    );
+  });
+
   ganttBounds = computed(() => {
     let minH = 24;
     let maxH = 0;
     let hasClasses = false;
-    
+    let hasRealFiveAm = false;
+
     const days = this.calendarDays();
     for (const day of days) {
       for (const session of day.sessions) {
@@ -450,7 +474,10 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
           const sh = parseInt(session.start.split(':')[0], 10);
           const eh = parseInt(session.end.split(':')[0], 10);
           if (!isNaN(sh)) {
-            if (sh < minH) minH = sh;
+            if (sh === 5) hasRealFiveAm = true;
+            // Acotar capturas en 00:00-04:59 al inicio operativo (06:00 a.m.) para no mostrar madrugada vacía
+            const effectiveSh = sh < 5 ? 6 : sh;
+            if (effectiveSh < minH) minH = effectiveSh;
           }
           if (!isNaN(eh)) {
             const em = parseInt(session.end.split(':')[1], 10) || 0;
@@ -461,19 +488,22 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
         }
       }
     }
-    
+
+    const minOperationalFloor = hasRealFiveAm ? 5 : 6;
+
     if (!hasClasses) {
-      minH = 6; maxH = 21;
+      minH = 6;
+      maxH = 21;
     } else {
-      minH = Math.max(0, minH - 1);
-      maxH = Math.min(23, maxH + 1);
+      minH = Math.max(minOperationalFloor, minH);
+      maxH = Math.min(23, Math.max(minH, maxH));
     }
-    
+
     const hours = [];
     for (let i = minH; i <= maxH; i++) {
       hours.push(i);
     }
-    
+
     return {
       minHour: minH,
       maxHour: maxH,
@@ -509,6 +539,8 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
     const instructores = this.formData()?.instructores || [];
     const areas = this.formData()?.areas_mapeadas || [];
     const clubes = this.formData()?.acceso_clubes || [];
+    const searchH = this.filterHorario()?.toLowerCase().trim() || '';
+    const dayMap = [null, 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
 
     const days = [
       { dia: 1, nombre: 'Lunes', sessions: [] as any[], total: 0 },
@@ -521,20 +553,35 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
     ];
 
     for (const act of list) {
-      if (!act.grupos_categorias) continue;
+      // Omitir actividades inactivas en vistas operativas de horarios y mapa de calor
+      if (act.is_active === false || !act.grupos_categorias) continue;
       
       const clubName = clubes.find(c => c.id === act.club_id)?.name || null;
 
       for (const gc of act.grupos_categorias) {
-        if (!gc.equipos) continue;
+        if (gc.is_active === false || !gc.equipos) continue;
         for (const eq of gc.equipos) {
-          if (!eq.horarios) continue;
+          if (eq.is_active === false || !eq.horarios) continue;
           for (const h of eq.horarios) {
             if (h.is_active === false) continue;
             const day = days.find(d => d.dia === h.dia_semana);
             if (!day) continue;
 
-            const profId = h.profesor_id || eq.coach_id || act.profesor_id;
+            if (searchH) {
+              const dName = dayMap[h.dia_semana] || '';
+              const dNameNoAcc = dName.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+              const qNoAcc = searchH.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+              if (
+                !dName.includes(searchH) &&
+                !dNameNoAcc.includes(qNoAcc) &&
+                !(h.hora_inicio || '').includes(searchH) &&
+                !(h.hora_fin || '').includes(searchH)
+              ) {
+                continue;
+              }
+            }
+
+            const profId = h.profesor_id || eq.coach_id || (gc as any).instructor_id || act.profesor_id || null;
             const profName = instructores.find(i => i.id === profId)?.full_name || 'Sin asignar';
 
             let locName = 'Sin ubicación';
@@ -561,6 +608,7 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
               grupoNombre: gc.nombre + (eq.nombre !== 'General' ? ` - ${eq.nombre}` : ''),
               start: h.hora_inicio,
               end: h.hora_fin,
+              profesorId: profId,
               profesor: profName,
               ubicacion: locName,
               actRef: act // para poder abrir offcanvas/editar
@@ -582,12 +630,79 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
     return days;
   });
 
+  heatmapRows = computed(() => {
+    const days = this.calendarDays();
+    const bounds = this.ganttBounds();
+    const metric = this.heatmapMetric();
+
+    return bounds.hours.map(hour => {
+      const slotStartMin = hour * 60;
+      const slotEndMin = (hour + 1) * 60;
+      const dayCells: Record<number, {
+        count: number;
+        gruposCount: number;
+        actividadesCount: number;
+        profesoresCount: number;
+        tooltip: string;
+      }> = {};
+
+      for (const day of days) {
+        const activeInHour = day.sessions.filter(session => {
+          if (!session.start || !session.end) return false;
+          const rawStartMin = this.timeToMinutes(session.start);
+          const startMin = rawStartMin < 300 ? 360 : rawStartMin; // Acotar < 05:00 a 06:00 operativo
+          let endMin = this.timeToMinutes(session.end);
+          if (endMin <= startMin) {
+            endMin = endMin === 0 ? 1440 : startMin + 60;
+          }
+          return startMin < slotEndMin && endMin > slotStartMin;
+        });
+
+        const gruposCount = activeInHour.length;
+        const uniqueActs = new Set<number>(activeInHour.map(s => s.actId));
+        const uniqueProfs = new Set<number>(
+          activeInHour.filter(s => !!s.profesorId).map(s => Number(s.profesorId))
+        );
+
+        const actividadesCount = uniqueActs.size;
+        const profesoresCount = uniqueProfs.size;
+        const count =
+          metric === 'actividades'
+            ? actividadesCount
+            : metric === 'profesores'
+              ? profesoresCount
+              : gruposCount;
+
+        const tooltip = gruposCount > 0
+          ? `${day.nombre} (${this.formatHora(hour)} - ${this.formatHora(hour + 1)})\n` +
+            `• Grupos / sesiones en curso: ${gruposCount}\n` +
+            `• Actividades distintas: ${actividadesCount}\n` +
+            `• Profesores asignados: ${profesoresCount}`
+          : '';
+
+        dayCells[day.dia] = {
+          count,
+          gruposCount,
+          actividadesCount,
+          profesoresCount,
+          tooltip,
+        };
+      }
+
+      return {
+        hour,
+        label: this.formatHora(hour),
+        days: dayCells,
+      };
+    });
+  });
+
   heatmapMax = computed(() => {
-    const hours = this.timeTableHours();
+    const rows = this.heatmapRows();
     let max = 0;
-    hours.forEach(row => {
-      Object.values(row.days).forEach((sessions: any) => {
-        if (sessions.length > max) max = sessions.length;
+    rows.forEach(row => {
+      Object.values(row.days).forEach(cell => {
+        if (cell.count > max) max = cell.count;
       });
     });
     return max || 1;
@@ -598,7 +713,7 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
     const bounds = this.ganttBounds();
     const hoursMap = new Map<number, any>();
 
-    // Initialize hours dynamically based on bounds
+    // Initialize hours dynamically based on operational bounds (06:00 a.m.+ or 05:00 a.m. if real class)
     for (const i of bounds.hours) {
       hoursMap.set(i, {
         hour: i,
@@ -607,22 +722,21 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
       });
     }
 
-    // Assign sessions to the correct hour based on start time
+    // Assign sessions to the correct hour based on start time (clamping < 05:00 to minHour)
     days.forEach(day => {
       day.sessions.forEach(session => {
         if (!session.start) return;
-        const hour = parseInt(session.start.split(':')[0], 10);
-        if (hoursMap.has(hour)) {
-          hoursMap.get(hour)!.days[day.dia].push(session);
-        } else {
-          // If a class starts before 6 or after 22, add the row dynamically!
+        const rawHour = parseInt(session.start.split(':')[0], 10);
+        if (isNaN(rawHour)) return;
+        const hour = rawHour < 5 ? bounds.minHour : rawHour;
+        if (!hoursMap.has(hour)) {
           hoursMap.set(hour, {
             hour,
             label: this.formatHora(hour),
             days: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [], 7: [] }
           });
-          hoursMap.get(hour)!.days[day.dia].push(session);
         }
+        hoursMap.get(hour)!.days[day.dia].push(session);
       });
     });
 
