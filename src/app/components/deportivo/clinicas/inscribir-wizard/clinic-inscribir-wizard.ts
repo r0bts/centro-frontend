@@ -80,7 +80,7 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
   readonly alertMessage = signal<{ title: string; text: string; type?: 'success' | 'warning' | 'error' | 'info' } | null>(null);
 
   // ── Datos de Facturación & Cobro ───────────────────────────────────────
-  readonly paymentMethod = signal<'karlo_pay' | 'cash' | 'terminal' | 'transfer'>('karlo_pay');
+  readonly paymentMethod = signal<'karlo_pay' | 'cash_register' | 'pos_terminal' | 'bank_transfer' | 'complimentary'>('karlo_pay');
   readonly sendPaymentLink = signal<boolean>(true);
   readonly billingEmail = signal<string>('');
   readonly billingPhone = signal<string>('');
@@ -89,15 +89,22 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
   readonly batchResults = signal<any[]>([]);
   readonly nsSoId = signal<number | null>(null);
   readonly nsSoError = signal<string | null>(null);
+  readonly checkoutPaymentUrl = signal<string | null>(null);
+  readonly enrolledCycleNumber = signal<number>(1);
+  readonly emailsSentInfo = signal<{ payment_link: number; qr_tickets: number } | null>(null);
+  readonly linkCopied = signal<boolean>(false);
 
   // ── Computadas ─────────────────────────────────────────────────────────
   readonly miembrosActivos = computed(() =>
     this.pendingMembers().filter(m => m.selected)
   );
 
-  readonly totalPaquete = computed(() =>
-    this.miembrosActivos().reduce((sum, m) => sum + (m.coupon_code ? 0 : m.price), 0)
-  );
+  readonly totalPaquete = computed(() => {
+    if (this.paymentMethod() === 'complimentary') {
+      return 0;
+    }
+    return this.miembrosActivos().reduce((sum, m) => sum + (m.coupon_code ? 0 : m.price), 0);
+  });
 
   readonly cupoDisponible = computed(() => {
     const max = this.clinic?.max_capacity || 0;
@@ -154,6 +161,7 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
     this.billingPhone.set(socio.phone || '');
 
     const unitPrice = Number(this.clinic?.price || 0);
+    const activeCycle = Number(this.clinic?.current_cycle || 1);
 
     // Si tiene grupo familiar lo cargamos; si no, creamos un array con él mismo
     const familia = (socio.family && socio.family.length > 0)
@@ -168,12 +176,15 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
           is_titular: true
         }];
 
-    // Mapear miembros y validar si ya están inscritos en esta clínica
+    // Mapear miembros y validar si ya están inscritos EXCLUSIVAMENTE en el ciclo activo actual (RN-E3.3)
     const members: ClinicPendingMember[] = familia.map(f => {
-      const already = this.existingEnrollments.some(
-        e => (e.socio_id === f.id || e.full_name.trim().toLowerCase() === f.fullname.trim().toLowerCase()) &&
-             e.status !== 'cancelled' && e.payment_status !== 'cancelled'
-      );
+      const already = this.existingEnrollments.some(e => {
+        const enrCycle = Number(e.cycle_number || 1);
+        const sameCycle = enrCycle === activeCycle;
+        const isNotCancelled = e.payment_status !== 'cancelled' && e.status !== 'cancelled' && e.is_active !== false;
+        const sameStudent = e.socio_id === f.id || e.full_name.trim().toLowerCase() === f.fullname.trim().toLowerCase();
+        return sameCycle && isNotCancelled && sameStudent;
+      });
 
       // Por conveniencia, seleccionamos por defecto al socio que fue buscado
       const isInitialTarget = (f.id === socio.id);
@@ -215,7 +226,6 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
     }
 
     if (this.willOverbook()) {
-      // Verificar si los que exceden el cupo tienen cupón
       const sinCupon = this.miembrosActivos().filter(m => !m.coupon_code);
       const cupoRestante = this.cupoDisponible();
       if (sinCupon.length > cupoRestante) {
@@ -252,9 +262,9 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
         socio_id: m.socio_id,
         full_name: m.fullname,
         member_number: m.entityid,
-        coupon_code: m.coupon_code || null
+        coupon_code: m.coupon_code ? m.coupon_code.trim() : null
       })),
-      titular_id: this.selectedHostSocio()?.id || seleccionados[0]?.socio_id,
+      titular_id: this.selectedHostSocio()?.titular_id || this.selectedHostSocio()?.id || seleccionados[0]?.socio_id,
       payment_method: this.paymentMethod(),
       send_payment_link: this.sendPaymentLink(),
       email: this.billingEmail(),
@@ -271,6 +281,10 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
           this.batchResults.set(res.data?.results || []);
           this.nsSoId.set(res.data?.ns_so_id || null);
           this.nsSoError.set(res.data?.ns_so_error || null);
+          this.checkoutPaymentUrl.set(res.data?.checkout_session?.payment_url || null);
+          this.enrolledCycleNumber.set(Number(res.data?.cycle_number || this.clinic?.current_cycle || 1));
+          this.emailsSentInfo.set(res.data?.emails_sent || null);
+          this.linkCopied.set(false);
           this.paso.set('done');
           this.inscripcionGuardada.emit();
         } else {
@@ -290,6 +304,15 @@ export class ClinicInscribirWizardComponent implements OnDestroy {
         });
       }
     });
+  }
+
+  copiarEnlacePago(): void {
+    const url = this.checkoutPaymentUrl();
+    if (!url || typeof navigator === 'undefined') return;
+    navigator.clipboard?.writeText(url).then(() => {
+      this.linkCopied.set(true);
+      setTimeout(() => this.linkCopied.set(false), 3000);
+    }).catch(() => {});
   }
 
   cerrarModal(): void {

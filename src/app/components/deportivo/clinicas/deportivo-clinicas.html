@@ -24,7 +24,11 @@
         </h4>
         <small class="text-muted">Gestión de cursos intensivos, paquetes calendarizados cerrados y sustituciones</small>
       </div>
-      <div class="d-flex gap-2">
+      <div class="d-flex gap-2 flex-wrap">
+        <button class="btn btn-outline-primary btn-sm d-flex align-items-center gap-1 fw-semibold" (click)="irAInscripcionesActuales()">
+          <i class="bi bi-people-fill"></i>
+          <span>Inscripciones Actuales</span>
+        </button>
         <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="loadClinics()">
           <i class="bi bi-arrow-clockwise"></i>
           <span class="d-none d-md-inline">Actualizar</span>
@@ -138,7 +142,7 @@
               <option value="">Todos los estados</option>
               <option value="upcoming">Próxima</option>
               <option value="ongoing">En curso</option>
-              <option value="finished">Finalizada</option>
+              <option value="completed">Finalizada</option>
               <option value="cancelled">Cancelada</option>
             </select>
           </div>
@@ -360,6 +364,270 @@
   </div>
 
   <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- VISTA 1B: INSCRIPCIONES ACTUALES GLOBALES (CICLO VIGENTE DE TODAS LAS CLÍNICAS) -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="currentView() === 'inscripciones_actuales'" class="view-section">
+
+    <div class="page-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3">
+        <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" (click)="irAListado()">
+          <i class="bi bi-arrow-left me-1"></i> Volver a Clínicas
+        </button>
+        <div>
+          <h4 class="mb-0 fw-bold">
+            <i class="bi bi-people-fill me-2 text-primary"></i>Inscripciones Actuales (Ciclos Vigentes)
+          </h4>
+          <small class="text-muted">
+            Padrón consolidado de alumnos inscritos en el ciclo activo de cada clínica deportiva
+          </small>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="loadCurrentEnrollments()">
+          <i class="bi bi-arrow-clockwise"></i> Actualizar
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Strip Global -->
+    <div class="kpi-strip">
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ currentEnrollmentsSummary().total }}</span>
+          <span class="kpi-label">Total Vigentes</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-green">
+        <div class="kpi-icon"><i class="bi bi-check-circle-fill"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ currentEnrollmentsSummary().paid }}</span>
+          <span class="kpi-label">Pagados (${{ formatPrice(currentEnrollmentsSummary().total_paid_amount) }})</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-yellow">
+        <div class="kpi-icon"><i class="bi bi-clock-history"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ currentEnrollmentsSummary().pending }}</span>
+          <span class="kpi-label">Pendientes (${{ formatPrice(currentEnrollmentsSummary().total_pending_amount) }})</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-teal">
+        <div class="kpi-icon"><i class="bi bi-x-circle"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ currentEnrollmentsSummary().cancelled }}</span>
+          <span class="kpi-label">Cancelados</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card Tabla Global de Inscripciones Actuales -->
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white border-bottom py-3 px-3">
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-4">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+              <input
+                type="text"
+                class="form-control border-start-0 ps-0"
+                placeholder="Buscar alumno, membresía, ref o #SO NetSuite..."
+                [ngModel]="globalEnrSearch()"
+                (ngModelChange)="globalEnrSearch.set($event)"
+                (keyup.enter)="loadCurrentEnrollments()"
+              />
+              <button class="btn btn-outline-primary" type="button" (click)="loadCurrentEnrollments()">Buscar</button>
+            </div>
+          </div>
+          <div class="col-6 col-md-4">
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="globalEnrClinicId()"
+              (ngModelChange)="globalEnrClinicId.set($event); loadCurrentEnrollments()"
+            >
+              <option value="">Todas las clínicas activas</option>
+              <option *ngFor="let c of clinics()" [value]="c.id">
+                {{ c.name }} (Ciclo {{ c.current_cycle || 1 }})
+              </option>
+            </select>
+          </div>
+          <div class="col-6 col-md-4">
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="globalEnrStatus()"
+              (ngModelChange)="globalEnrStatus.set($event); loadCurrentEnrollments()"
+            >
+              <option value="">Todos los estatus de pago</option>
+              <option value="paid">Pagado</option>
+              <option value="pending">Pendiente de pago</option>
+              <option value="cancelled">Cancelado</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div *ngIf="isLoadingCurrentEnrollments()" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="mt-2 text-muted small">Cargando inscripciones vigentes...</p>
+        </div>
+
+        <div *ngIf="!isLoadingCurrentEnrollments() && currentEnrollmentsList().length === 0" class="text-center py-5">
+          <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
+          <h6 class="fw-semibold text-dark">Sin inscripciones actuales con los filtros seleccionados</h6>
+        </div>
+
+        <div *ngIf="!isLoadingCurrentEnrollments() && currentEnrollmentsList().length > 0" class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr style="font-size: 0.78rem;">
+                <th class="ps-3">Clínica & Ciclo Vigente</th>
+                <th>Alumno / Socio</th>
+                <th>Membresía</th>
+                <th>Orden NetSuite</th>
+                <th>Estatus Pago</th>
+                <th>Método</th>
+                <th>Importe</th>
+                <th class="text-center">QR / Pago</th>
+                <th class="text-center">Acciones</th>
+              </tr>
+            </thead>
+            <tbody style="font-size: 0.82rem;">
+              <tr *ngFor="let enr of currentEnrollmentsList()">
+                <td class="ps-3 py-2">
+                  <div class="fw-semibold text-dark d-flex align-items-center gap-1 flex-wrap">
+                    <a href="javascript:void(0)" class="text-decoration-none text-dark" (click)="openClinicEnrollmentsById(enr.clinic_id)">
+                      {{ enr.clinic?.name || ('Clínica #' + enr.clinic_id) }}
+                    </a>
+                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-1.5 py-0" style="font-size: 0.66rem;">
+                      Ciclo {{ enr.cycle_number || 1 }}
+                    </span>
+                  </div>
+                  <div class="text-muted" style="font-size: 0.7rem;">
+                    <span *ngIf="enr.clinic_cycle">{{ enr.clinic_cycle.start_date }} al {{ enr.clinic_cycle.end_date }}</span>
+                    <span *ngIf="enr.clinic?.location?.name"> · {{ enr.clinic?.location?.name }}</span>
+                  </div>
+                </td>
+                <td>
+                  <div class="fw-semibold text-dark">{{ enr.full_name }}</div>
+                  <div class="text-muted" style="font-size: 0.7rem;">Ref: {{ enr.payment_reference }}</div>
+                </td>
+                <td>
+                  <span *ngIf="enr.member_number" class="badge bg-light text-dark border">{{ enr.member_number }}</span>
+                  <span *ngIf="!enr.member_number" class="text-muted small">Externo</span>
+                </td>
+                <td>
+                  <span *ngIf="enr.ns_sales_order_id" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                    #{{ enr.ns_sales_order_id }}
+                  </span>
+                  <span *ngIf="!enr.ns_sales_order_id" class="text-muted small">—</span>
+                </td>
+                <td>
+                  <span
+                    class="badge px-2 py-1"
+                    [class.bg-success-subtle]="enr.payment_status === 'paid'"
+                    [class.text-success]="enr.payment_status === 'paid'"
+                    [class.border-success-subtle]="enr.payment_status === 'paid'"
+                    [class.bg-warning-subtle]="enr.payment_status === 'pending'"
+                    [class.text-warning-emphasis]="enr.payment_status === 'pending'"
+                    [class.border-warning-subtle]="enr.payment_status === 'pending'"
+                    [class.bg-danger-subtle]="enr.payment_status === 'cancelled'"
+                    [class.text-danger]="enr.payment_status === 'cancelled'"
+                  >
+                    {{ enr.payment_status === 'paid' ? 'Pagado' : (enr.payment_status === 'pending' ? 'Pendiente' : 'Cancelado') }}
+                  </span>
+                </td>
+                <td>
+                  <span class="small text-muted">{{ getPaymentMethodLabel(enr.payment_method) }}</span>
+                </td>
+                <td class="fw-semibold text-dark">
+                  ${{ formatPrice(enr.total_amount ?? enr.amount_paid) }}
+                </td>
+                <td class="text-center">
+                  <button
+                    *ngIf="enr.payment_status === 'paid'"
+                    class="btn btn-outline-primary btn-sm py-0 px-2"
+                    title="Ver Pase QR del Ciclo"
+                    (click)="viewStudentQr(enr)"
+                  >
+                    <i class="bi bi-qr-code"></i> QR
+                  </button>
+                  <div *ngIf="enr.payment_status === 'pending'" class="d-flex justify-content-center gap-1">
+                    <a
+                      *ngIf="enr.payment_url"
+                      [href]="enr.payment_url"
+                      target="_blank"
+                      class="btn btn-outline-warning text-dark btn-sm py-0 px-2"
+                      title="Abrir enlace de pago Karlo Pay"
+                    >
+                      <i class="bi bi-credit-card"></i> Pagar
+                    </a>
+                    <button
+                      *ngIf="enr.payment_url"
+                      class="btn btn-outline-secondary btn-sm py-0 px-1.5"
+                      title="Copiar enlace de pago"
+                      (click)="copyPaymentUrl(enr.payment_url)"
+                    >
+                      <i class="bi bi-clipboard"></i>
+                    </button>
+                  </div>
+                </td>
+                <td class="text-center">
+                  <div class="d-flex justify-content-center gap-1">
+                    <button
+                      *ngIf="enr.payment_status === 'paid'"
+                      class="btn btn-outline-primary btn-sm py-0 px-2"
+                      title="Reenviar correo con Pase QR"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="resendStudentTicket(enr)"
+                    >
+                      <i class="bi bi-envelope-check"></i>
+                    </button>
+                    <button
+                      *ngIf="enr.payment_status === 'pending'"
+                      class="btn btn-outline-warning text-dark btn-sm py-0 px-2"
+                      title="Reenviar correo con enlace de pago Karlo Pay"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="resendStudentPaymentLink(enr)"
+                    >
+                      <i class="bi bi-envelope-arrow-up"></i>
+                    </button>
+                    <button
+                      *ngIf="enr.payment_status === 'pending'"
+                      class="btn btn-outline-success btn-sm py-0 px-2"
+                      title="Confirmar pago y enviar Pase QR"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="confirmStudentPayment(enr)"
+                    >
+                      <i class="bi bi-check2-circle"></i>
+                    </button>
+                    <button
+                      *ngIf="enr.payment_status !== 'cancelled'"
+                      class="btn btn-outline-danger btn-sm py-0 px-2"
+                      title="Cancelar inscripción"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="cancelEnrollment(enr)"
+                    >
+                      <i class="bi bi-x-circle"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-footer bg-white border-top py-2 px-3 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">
+          Mostrando {{ currentEnrollmentsList().length }} inscripciones en ciclos vigentes
+        </span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
   <!-- VISTA 2: INSCRITOS DE LA CLÍNICA (Fiel al diseño de Event-Attendees-Page)    -->
   <!-- ════════════════════════════════════════════════════════════════════════════ -->
   <div *ngIf="currentView() === 'inscritos'" class="view-section">
@@ -371,11 +639,15 @@
           <i class="bi bi-arrow-left me-1"></i> Volver a Clínicas
         </button>
         <div>
-          <h4 class="mb-0 fw-bold">
-            <i class="bi bi-people-fill me-2 text-primary"></i>Inscritos al Paquete
+          <h4 class="mb-0 fw-bold d-flex align-items-center gap-2 flex-wrap">
+            <span><i class="bi bi-people-fill me-2 text-primary"></i>Inscritos al Paquete</span>
+            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" style="font-size: 0.72rem;">
+              Ciclo Activo: C{{ selectedClinic()?.current_cycle || 1 }}
+            </span>
           </h4>
           <small class="text-muted">
             {{ selectedClinic()?.name }} · {{ selectedClinic()?.location?.name || 'Sede' }} ({{ selectedClinic()?.area?.name || 'Área Base' }})
+            <span *ngIf="selectedClinic()?.start_date"> · {{ selectedClinic()?.start_date }} al {{ selectedClinic()?.end_date }}</span>
           </small>
         </div>
       </div>
@@ -403,7 +675,7 @@
         <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
         <div class="kpi-body">
           <span class="kpi-value">{{ inscritosKpis().total }}</span>
-          <span class="kpi-label">Inscritos</span>
+          <span class="kpi-label">Inscritos Activos</span>
         </div>
       </div>
       <div class="kpi-card kpi-teal">
@@ -431,37 +703,67 @@
 
     <!-- Card con Tabla de Inscritos -->
     <div class="card shadow-sm border-0">
-      <div class="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <div>
-          <h5 class="card-title mb-0 fw-semibold" style="font-size: 0.95rem;">
-            <i class="bi bi-list-check me-2 text-primary"></i>Padrón de Alumnos (Inscripción Indivisible)
-          </h5>
-          <small class="text-muted">
-            * El alumno adquiere todo el paquete de clases del periodo; las inasistencias individuales no se reprograman (RN-01, RN-03).
-          </small>
+      <div class="card-header bg-white border-bottom py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <div>
+            <h5 class="card-title mb-0 fw-semibold" style="font-size: 0.95rem;">
+              <i class="bi bi-list-check me-2 text-primary"></i>Padrón de Alumnos (Inscripción Indivisible)
+            </h5>
+            <small class="text-muted">
+              * El alumno adquiere todo el paquete del ciclo; las inasistencias individuales no se reprograman (RN-01, RN-03).
+            </small>
+          </div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <!-- Selector de Periodo / Ciclo Mensual (RN-12) -->
+            <div class="d-flex align-items-center gap-1.5 bg-light border rounded px-2 py-1">
+              <i class="bi bi-calendar-range text-secondary" style="font-size: 0.8rem;"></i>
+              <span class="text-muted fw-semibold" style="font-size: 0.76rem;">Ciclo:</span>
+              <select
+                class="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-bold text-dark"
+                style="font-size: 0.78rem; cursor: pointer; width: auto;"
+                [value]="selectedEnrollmentCycle()"
+                (change)="onEnrollmentCycleChange($any($event.target).value)"
+              >
+                <option value="current">Ciclo Activo (C{{ selectedClinic()?.current_cycle || 1 }})</option>
+                <option value="all">Ver Todo el Histórico</option>
+                <option *ngFor="let cy of cyclesList()" [value]="cy.cycle_number">
+                  Ciclo {{ cy.cycle_number }} ({{ cy.start_date }} - {{ cy.end_date }})
+                </option>
+              </select>
+            </div>
+
+            <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="selectedClinic() && loadEnrollments(selectedClinic()!.id, selectedEnrollmentCycle())" title="Recargar lista">
+              <i class="bi bi-arrow-clockwise"></i>
+            </button>
+          </div>
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <!-- Selector de Periodo / Ciclo Mensual (RN-12) -->
-          <div class="d-flex align-items-center gap-1.5 bg-light border rounded px-2 py-1">
-            <i class="bi bi-calendar-range text-secondary" style="font-size: 0.8rem;"></i>
-            <span class="text-muted fw-semibold" style="font-size: 0.76rem;">Ciclo:</span>
+
+        <!-- Filtros rápidos de la tabla de inscritos -->
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-7">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+              <input
+                type="text"
+                class="form-control border-start-0 ps-0"
+                placeholder="Filtrar por socio, membresía, referencia o #Orden NetSuite..."
+                [ngModel]="enrollmentSearchTerm()"
+                (ngModelChange)="enrollmentSearchTerm.set($event)"
+              />
+            </div>
+          </div>
+          <div class="col-12 col-md-5">
             <select
-              class="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-bold text-dark"
-              style="font-size: 0.78rem; cursor: pointer; width: auto;"
-              [value]="selectedEnrollmentCycle()"
-              (change)="onEnrollmentCycleChange($any($event.target).value)"
+              class="form-select form-select-sm"
+              [ngModel]="enrollmentStatusFilter()"
+              (ngModelChange)="enrollmentStatusFilter.set($event)"
             >
-              <option value="current">Ciclo Activo (Actual)</option>
-              <option value="all">Ver Todo el Histórico</option>
-              <option *ngFor="let cy of cyclesList()" [value]="cy.cycle_number">
-                Ciclo {{ cy.cycle_number }} ({{ cy.start_date }} - {{ cy.end_date }})
-              </option>
+              <option value="">Todos los estatus de pago</option>
+              <option value="paid">Pagado</option>
+              <option value="pending">Pendiente de pago</option>
+              <option value="cancelled">Cancelado</option>
             </select>
           </div>
-
-          <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="selectedClinic() && loadEnrollments(selectedClinic()!.id, selectedEnrollmentCycle())" title="Recargar lista">
-            <i class="bi bi-arrow-clockwise"></i>
-          </button>
         </div>
       </div>
 
@@ -475,41 +777,46 @@
         </div>
 
         <!-- Sin Inscritos -->
-        <div *ngIf="!isLoadingEnrollments() && enrollmentsList().length === 0" class="text-center py-5">
+        <div *ngIf="!isLoadingEnrollments() && filteredEnrollmentsList().length === 0" class="text-center py-5">
           <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
-          <h6 class="fw-semibold text-dark">Aún no hay alumnos inscritos</h6>
-          <p class="text-muted small mb-3">Registra al primer socio usando el botón "Nueva inscripción".</p>
-          <button class="btn btn-sm btn-primary px-3" (click)="openAddStudentModal()">
+          <h6 class="fw-semibold text-dark">
+            {{ enrollmentsList().length === 0 ? 'Aún no hay alumnos inscritos en este ciclo' : 'No se encontraron alumnos con ese filtro' }}
+          </h6>
+          <p class="text-muted small mb-3" *ngIf="enrollmentsList().length === 0">Registra al primer socio usando el botón "Nueva inscripción".</p>
+          <button *ngIf="enrollmentsList().length === 0" class="btn btn-sm btn-primary px-3" (click)="openAddStudentModal()">
             <i class="bi bi-person-plus-fill me-1"></i> Inscribir Alumno
           </button>
         </div>
 
         <!-- Tabla de Inscritos -->
-        <div *ngIf="!isLoadingEnrollments() && enrollmentsList().length > 0" class="table-responsive">
+        <div *ngIf="!isLoadingEnrollments() && filteredEnrollmentsList().length > 0" class="table-responsive">
           <table class="table table-hover table-sm align-middle mb-0">
             <thead class="table-light">
               <tr style="font-size: 0.78rem;">
-                <th class="ps-3">Alumno / Socio</th>
+                <th class="ps-3">Alumno / Socio & Ciclo</th>
                 <th>Membresía</th>
                 <th>Orden NetSuite</th>
                 <th>Estatus Pago</th>
                 <th>Método</th>
                 <th>Importe</th>
                 <th>Fecha Registro</th>
-                <th class="text-center">Pase QR</th>
+                <th class="text-center">Pase QR / Pago</th>
                 <th class="text-center">Acciones</th>
               </tr>
             </thead>
             <tbody style="font-size: 0.83rem;">
-              <tr *ngFor="let enr of enrollmentsList()">
+              <tr *ngFor="let enr of filteredEnrollmentsList()">
                 <td class="ps-3 py-2">
-                  <div class="d-flex align-items-center gap-1.5">
+                  <div class="d-flex align-items-center gap-1.5 flex-wrap">
                     <span class="fw-semibold text-dark">{{ enr.full_name }}</span>
-                    <span *ngIf="enr.cycle_number" class="badge bg-secondary-subtle text-secondary border rounded-pill px-1.5 py-0" style="font-size: 0.65rem;" title="Ciclo en que se inscribió">
+                    <span *ngIf="enr.cycle_number" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-1.5 py-0" style="font-size: 0.65rem;" title="Ciclo en que se inscribió">
                       C{{ enr.cycle_number }}
                     </span>
                   </div>
-                  <div class="text-muted" style="font-size: 0.7rem;">Ref: {{ enr.payment_reference }}</div>
+                  <div class="text-muted" style="font-size: 0.7rem;">
+                    Ref: {{ enr.payment_reference }}
+                    <span *ngIf="enr.clinic_cycle"> · {{ enr.clinic_cycle.start_date }} a {{ enr.clinic_cycle.end_date }}</span>
+                  </div>
                 </td>
                 <td>
                   <span *ngIf="enr.member_number" class="badge bg-light text-dark border">
@@ -539,9 +846,15 @@
                   >
                     {{ (enr.payment_status === 'paid' || enr.status === 'paid') ? 'Pagado' : ((enr.payment_status === 'pending' || enr.status === 'pending') ? 'Pendiente' : 'Cancelado') }}
                   </span>
+                  <div *ngIf="enr.ticket_email_sent_at" class="text-success" style="font-size: 0.66rem;" title="Último envío de Pase QR">
+                    <i class="bi bi-envelope-check"></i> QR enviado
+                  </div>
+                  <div *ngIf="!enr.ticket_email_sent_at && enr.payment_link_sent_at" class="text-warning-emphasis" style="font-size: 0.66rem;" title="Último envío de enlace de pago">
+                    <i class="bi bi-envelope"></i> Link enviado
+                  </div>
                 </td>
                 <td>
-                  <span class="small text-muted">{{ enr.payment_method }}</span>
+                  <span class="small text-muted">{{ getPaymentMethodLabel(enr.payment_method) }}</span>
                   <div *ngIf="enr.coupon_code">
                     <span class="badge bg-warning-subtle text-dark border" style="font-size: 0.65rem;">
                       Cupón: {{ enr.coupon_code }}
@@ -549,33 +862,83 @@
                   </div>
                 </td>
                 <td class="fw-semibold text-dark">
-                  ${{ formatPrice(enr.amount_paid) }}
+                  ${{ formatPrice(enr.total_amount ?? enr.amount_paid) }}
                 </td>
                 <td class="text-muted small">
                   {{ enr.created_at ? (enr.created_at | date:'dd/MM/yyyy HH:mm') : '—' }}
                 </td>
                 <td class="text-center">
                   <button
+                    *ngIf="enr.payment_status === 'paid'"
                     class="btn btn-outline-primary btn-sm py-0 px-2"
                     title="Ver Código QR del Alumno"
                     (click)="viewStudentQr(enr)"
                   >
                     <i class="bi bi-qr-code"></i> Ver QR
                   </button>
+                  <div *ngIf="enr.payment_status === 'pending'" class="d-flex justify-content-center gap-1">
+                    <a
+                      *ngIf="enr.payment_url"
+                      [href]="enr.payment_url"
+                      target="_blank"
+                      class="btn btn-outline-warning text-dark btn-sm py-0 px-2"
+                      title="Abrir enlace de pago Karlo Pay"
+                    >
+                      <i class="bi bi-credit-card"></i> Pagar
+                    </a>
+                    <button
+                      *ngIf="enr.payment_url"
+                      class="btn btn-outline-secondary btn-sm py-0 px-1.5"
+                      title="Copiar enlace de pago"
+                      (click)="copyPaymentUrl(enr.payment_url)"
+                    >
+                      <i class="bi bi-clipboard"></i>
+                    </button>
+                    <span *ngIf="!enr.payment_url" class="badge bg-light text-muted border small">Pendiente</span>
+                  </div>
+                  <span *ngIf="enr.payment_status === 'cancelled'" class="text-muted small">—</span>
                 </td>
                 <td class="text-center">
                   <div class="d-flex justify-content-center gap-1">
+                    <button
+                      *ngIf="enr.payment_status === 'paid'"
+                      class="btn btn-outline-primary btn-sm py-0 px-2"
+                      title="Reenviar correo con Pase QR"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="resendStudentTicket(enr)"
+                    >
+                      <i class="bi bi-envelope-check"></i>
+                    </button>
+                    <button
+                      *ngIf="enr.payment_status === 'pending'"
+                      class="btn btn-outline-warning text-dark btn-sm py-0 px-2"
+                      title="Reenviar enlace de pago por correo"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="resendStudentPaymentLink(enr)"
+                    >
+                      <i class="bi bi-envelope-arrow-up"></i>
+                    </button>
+                    <button
+                      *ngIf="enr.payment_status === 'pending'"
+                      class="btn btn-outline-success btn-sm py-0 px-2"
+                      title="Confirmar pago y enviar Pase QR"
+                      [disabled]="busyEnrollmentId() === enr.id"
+                      (click)="confirmStudentPayment(enr)"
+                    >
+                      <i class="bi bi-check2-circle"></i>
+                    </button>
                     <button
                       class="btn btn-outline-warning text-dark btn-sm py-0 px-2"
                       title="Emitir Cupón de Excepción para este alumno"
                       (click)="openCouponModal(enr)"
                     >
-                      <i class="bi bi-ticket-perforated-fill text-warning"></i> Cupón
+                      <i class="bi bi-ticket-perforated-fill text-warning"></i>
                     </button>
                     <button
-                      *ngIf="enr.status !== 'cancelled'"
+                      *ngIf="enr.payment_status !== 'cancelled'"
                       class="btn btn-outline-danger btn-sm py-0 px-2"
                       title="Cancelar inscripción"
+                      [disabled]="busyEnrollmentId() === enr.id"
                       (click)="cancelEnrollment(enr)"
                     >
                       <i class="bi bi-x-circle"></i>
@@ -590,7 +953,7 @@
 
       <div class="card-footer bg-white border-top py-2 px-3 d-flex justify-content-between align-items-center">
         <span class="text-muted small">
-          Mostrando {{ enrollmentsList().length }} alumnos inscritos
+          Mostrando {{ filteredEnrollmentsList().length }} de {{ enrollmentsList().length }} alumnos
         </span>
       </div>
 

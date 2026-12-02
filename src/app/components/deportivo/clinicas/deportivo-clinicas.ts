@@ -16,7 +16,8 @@ import {
   ClinicEnrollmentItem,
   ClinicCouponItem,
   ClinicCausaCambio,
-  ClinicChangeLogItem
+  ClinicChangeLogItem,
+  CurrentEnrollmentsSummary
 } from './clinica.model';
 
 import { ClinicInscribirWizardComponent } from './inscribir-wizard/clinic-inscribir-wizard';
@@ -69,8 +70,24 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   selectedActivity = signal<string>('');
   selectedLocation = signal<string>('');
 
-  // ── Navegación de Subvistas SPA (Listado, Inscritos, Check-in QR) ──────────
-  currentView = signal<'listado' | 'inscritos' | 'checkin'>('listado');
+  // ── Navegación de Subvistas SPA (Listado, Inscripciones Actuales, Inscritos, Check-in QR) ─
+  currentView = signal<'listado' | 'inscripciones_actuales' | 'inscritos' | 'checkin'>('listado');
+
+  // ── Vista Global de Inscripciones Actuales (Etapa 3 / RF-13) ───────────────
+  currentEnrollmentsList = signal<ClinicEnrollmentItem[]>([]);
+  currentEnrollmentsSummary = signal<CurrentEnrollmentsSummary>({
+    total: 0,
+    paid: 0,
+    pending: 0,
+    cancelled: 0,
+    total_paid_amount: 0,
+    total_pending_amount: 0
+  });
+  isLoadingCurrentEnrollments = signal<boolean>(false);
+  globalEnrClinicId = signal<string>('');
+  globalEnrStatus = signal<string>('');
+  globalEnrSearch = signal<string>('');
+  busyEnrollmentId = signal<number | null>(null);
 
   // ── Modales / Formularios de Clínica & Sustitución ──────────────────────────
   showFormModal = signal<boolean>(false);
@@ -86,6 +103,8 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   showEnrollmentsModal = signal<boolean>(false);
   enrollmentsList = signal<ClinicEnrollmentItem[]>([]);
   isLoadingEnrollments = signal<boolean>(false);
+  enrollmentSearchTerm = signal<string>('');
+  enrollmentStatusFilter = signal<string>('');
 
   showAddStudentModal = signal<boolean>(false);
   isSearchingSocio = signal<boolean>(false);
@@ -197,22 +216,39 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     };
   });
 
-  // KPIs de la vista de Inscritos
+  // KPIs de la vista de Inscritos (lee total_amount real)
   inscritosKpis = computed(() => {
     const list = this.enrollmentsList();
     const clinic = this.selectedClinic();
     const max = clinic?.max_capacity || 0;
-    const totalRecaudado = list
-      .filter(e => e.status === 'paid' || e.payment_status === 'paid')
-      .reduce((sum, e) => sum + Number(e.amount_paid || 0), 0);
-    const totalCupones = list.filter(e => !!e.coupon_code).length;
+    const activos = list.filter(e => e.payment_status !== 'cancelled' && e.status !== 'cancelled');
+    const totalRecaudado = activos
+      .filter(e => e.payment_status === 'paid' || e.status === 'paid')
+      .reduce((sum, e) => sum + Number(e.total_amount ?? e.amount_paid ?? 0), 0);
+    const totalCupones = activos.filter(e => !!e.coupon_code).length;
 
     return {
-      total: list.length,
+      total: activos.length,
       capacidad: max,
       recaudacion: totalRecaudado,
       cupones: totalCupones
     };
+  });
+
+  // Lista filtrada de inscritos por clínica (buscador + estatus de pago)
+  filteredEnrollmentsList = computed(() => {
+    const term = this.enrollmentSearchTerm().toLowerCase().trim();
+    const st = this.enrollmentStatusFilter();
+    return this.enrollmentsList().filter(e => {
+      const status = e.payment_status || e.status || '';
+      const matchStatus = !st || status === st;
+      const matchSearch = !term ||
+        (e.full_name || '').toLowerCase().includes(term) ||
+        (e.member_number || '').toLowerCase().includes(term) ||
+        (e.payment_reference || '').toLowerCase().includes(term) ||
+        String(e.ns_sales_order_id || '').includes(term);
+      return matchStatus && matchSearch;
+    });
   });
 
   // ── Lista Filtrada ─────────────────────────────────────────────────────────
@@ -874,6 +910,60 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.loadClinics();
   }
 
+  irAInscripcionesActuales(): void {
+    this.currentView.set('inscripciones_actuales');
+    this.loadCurrentEnrollments();
+  }
+
+  loadCurrentEnrollments(): void {
+    this.isLoadingCurrentEnrollments.set(true);
+    const params: string[] = [];
+    if (this.globalEnrClinicId()) {
+      params.push(`clinic_id=${encodeURIComponent(this.globalEnrClinicId())}`);
+    }
+    if (this.globalEnrStatus()) {
+      params.push(`payment_status=${encodeURIComponent(this.globalEnrStatus())}`);
+    }
+    if (this.globalEnrSearch().trim()) {
+      params.push(`search=${encodeURIComponent(this.globalEnrSearch().trim())}`);
+    }
+    const qs = params.length > 0 ? `?${params.join('&')}` : '';
+
+    this.http.get<{
+      success: boolean;
+      data: ClinicEnrollmentItem[];
+      summary?: CurrentEnrollmentsSummary;
+    }>(`${this.apiUrl}/inscripciones/actuales${qs}`).subscribe({
+      next: res => {
+        this.isLoadingCurrentEnrollments.set(false);
+        if (res.success && res.data) {
+          this.currentEnrollmentsList.set(res.data);
+          if (res.summary) {
+            this.currentEnrollmentsSummary.set(res.summary);
+          }
+        }
+      },
+      error: err => {
+        this.isLoadingCurrentEnrollments.set(false);
+        this.triggerError('Error cargando inscripciones actuales: ' + (err.error?.message || err.message));
+      }
+    });
+  }
+
+  getPaymentMethodLabel(method?: string): string {
+    switch (method) {
+      case 'karlo_pay':     return 'Karlo Pay';
+      case 'cash_register':
+      case 'cash':          return 'Efectivo / Caja';
+      case 'pos_terminal':
+      case 'terminal':      return 'Terminal Física';
+      case 'bank_transfer':
+      case 'transfer':      return 'Transferencia SPEI';
+      case 'complimentary': return 'Cortesía ($0)';
+      default:              return method || '—';
+    }
+  }
+
   irACheckin(clinic?: ClinicItem): void {
     if (clinic) {
       this.selectedClinic.set(clinic);
@@ -929,6 +1019,8 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.selectedClinic.set(clinic);
     this.currentView.set('inscritos');
     this.selectedEnrollmentCycle.set('current');
+    this.enrollmentSearchTerm.set('');
+    this.enrollmentStatusFilter.set('');
     this.loadEnrollments(clinic.id, 'current');
     this.loadCycles(clinic.id);
   }
@@ -998,14 +1090,19 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
           this.isRenewing.set(false);
           if (res.success) {
             this.triggerSuccess(res.message || 'Clínica renovada exitosamente para el nuevo periodo');
-            if (res.data) {
-              this.selectedClinic.set(res.data);
-              this.initRenewForm(res.data);
+            const updatedClinic = res.data?.clinic || res.data;
+            if (updatedClinic && updatedClinic.id) {
+              this.selectedClinic.set({ ...clinic, ...updatedClinic });
+              this.initRenewForm({ ...clinic, ...updatedClinic });
             }
             this.closeRenewModal();
             this.loadCycles(clinic.id);
             this.loadChangeLogs(clinic.id);
             this.loadClinics();
+            if (this.currentView() === 'inscritos') {
+              this.selectedEnrollmentCycle.set('current');
+              this.loadEnrollments(clinic.id, 'current');
+            }
           } else {
             this.triggerError(res.message || 'No fue posible renovar la clínica');
           }
@@ -1118,17 +1215,22 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   }
 
   cancelEnrollment(enr: ClinicEnrollmentItem): void {
-    if (!confirm(`¿Estás seguro de cancelar la inscripción de ${enr.full_name}?`)) {
+    if (!confirm(`¿Estás seguro de cancelar la inscripción de ${enr.full_name} (Ciclo ${enr.cycle_number || 1})?`)) {
       return;
     }
 
+    this.busyEnrollmentId.set(enr.id);
     this.http.post<{ success: boolean; message: string }>(`${this.apiUrl}/inscripciones/${enr.id}/cancel`, {})
       .subscribe({
         next: res => {
+          this.busyEnrollmentId.set(null);
           if (res.success) {
             this.triggerSuccess(res.message || 'Inscripción cancelada');
+            if (this.currentView() === 'inscripciones_actuales') {
+              this.loadCurrentEnrollments();
+            }
             if (this.selectedClinic()) {
-              this.loadEnrollments(this.selectedClinic()!.id);
+              this.loadEnrollments(this.selectedClinic()!.id, this.selectedEnrollmentCycle());
             }
             this.loadClinics();
           } else {
@@ -1136,9 +1238,113 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
           }
         },
         error: err => {
+          this.busyEnrollmentId.set(null);
           this.triggerError(err.error?.message || 'Error al cancelar la inscripción');
         }
       });
+  }
+
+  resendStudentTicket(enr: ClinicEnrollmentItem): void {
+    const clinicId = enr.clinic_id || this.selectedClinic()?.id;
+    if (!clinicId) return;
+
+    this.busyEnrollmentId.set(enr.id);
+    this.http.post<{ success: boolean; message: string }>(
+      `${this.apiUrl}/${clinicId}/reenviar-pase`,
+      { enrollment_ids: [enr.id], email: enr.contact_email || undefined }
+    ).subscribe({
+      next: res => {
+        this.busyEnrollmentId.set(null);
+        if (res.success) {
+          this.triggerSuccess(res.message || 'Pase QR reenviado correctamente');
+          if (this.currentView() === 'inscripciones_actuales') {
+            this.loadCurrentEnrollments();
+          } else if (this.selectedClinic()) {
+            this.loadEnrollments(this.selectedClinic()!.id, this.selectedEnrollmentCycle());
+          }
+        } else {
+          this.triggerError(res.message || 'No se pudo reenviar el pase QR');
+        }
+      },
+      error: err => {
+        this.busyEnrollmentId.set(null);
+        this.triggerError(err.error?.message || 'Error al reenviar pase QR');
+      }
+    });
+  }
+
+  resendStudentPaymentLink(enr: ClinicEnrollmentItem): void {
+    this.busyEnrollmentId.set(enr.id);
+    this.http.post<{ success: boolean; message: string; data?: any }>(
+      `${this.apiUrl}/inscripciones/${enr.id}/reenviar-pago`,
+      { email: enr.contact_email || undefined }
+    ).subscribe({
+      next: res => {
+        this.busyEnrollmentId.set(null);
+        if (res.success) {
+          this.triggerSuccess(res.message || 'Enlace de pago reenviado correctamente');
+          if (this.currentView() === 'inscripciones_actuales') {
+            this.loadCurrentEnrollments();
+          } else if (this.selectedClinic()) {
+            this.loadEnrollments(this.selectedClinic()!.id, this.selectedEnrollmentCycle());
+          }
+        } else {
+          this.triggerError(res.message || 'No se pudo reenviar el enlace de pago');
+        }
+      },
+      error: err => {
+        this.busyEnrollmentId.set(null);
+        this.triggerError(err.error?.message || 'Error al reenviar el enlace de pago');
+      }
+    });
+  }
+
+  confirmStudentPayment(enr: ClinicEnrollmentItem): void {
+    const clinicName = enr.clinic?.name || this.selectedClinic()?.name || 'la clínica';
+    if (!confirm(`¿Confirmar el pago de ${enr.full_name} en ${clinicName} (Ciclo ${enr.cycle_number || 1}) y enviar el pase QR por correo?`)) {
+      return;
+    }
+
+    this.busyEnrollmentId.set(enr.id);
+    this.http.post<{ success: boolean; message: string; data?: any }>(
+      `${this.apiUrl}/inscripciones/${enr.id}/confirmar-pago`,
+      { apply_to_group: true, send_ticket_email: true }
+    ).subscribe({
+      next: res => {
+        this.busyEnrollmentId.set(null);
+        if (res.success) {
+          this.triggerSuccess(res.message || 'Pago confirmado y pase QR enviado');
+          if (this.currentView() === 'inscripciones_actuales') {
+            this.loadCurrentEnrollments();
+          } else if (this.selectedClinic()) {
+            this.loadEnrollments(this.selectedClinic()!.id, this.selectedEnrollmentCycle());
+          }
+          this.loadClinics();
+        } else {
+          this.triggerError(res.message || 'No se pudo confirmar el pago');
+        }
+      },
+      error: err => {
+        this.busyEnrollmentId.set(null);
+        this.triggerError(err.error?.message || 'Error al confirmar el pago');
+      }
+    });
+  }
+
+  copyPaymentUrl(url?: string | null): void {
+    if (!url || typeof navigator === 'undefined') return;
+    navigator.clipboard?.writeText(url).then(() => {
+      this.triggerSuccess('Enlace de pago copiado al portapapeles');
+    }).catch(() => {
+      this.triggerError('No se pudo copiar automáticamente; abre el enlace manualmente');
+    });
+  }
+
+  openClinicEnrollmentsById(clinicId: number): void {
+    const found = this.clinics().find(c => c.id === clinicId);
+    if (found) {
+      this.irAInscritos(found);
+    }
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
@@ -1152,18 +1358,23 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
       qrUrl,
       token: `CLI-REF-${clinic.id}`,
       title: clinic.name,
-      subtitle: `${clinic.location?.name || 'Sede'} · ${clinic.start_date} al ${clinic.end_date}`
+      subtitle: `${clinic.location?.name || 'Sede'} · Ciclo ${clinic.current_cycle || 1} (${clinic.start_date} al ${clinic.end_date})`
     });
     this.showQrModal.set(true);
   }
 
   viewStudentQr(enr: ClinicEnrollmentItem): void {
     const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(enr.qr_token)}`;
+    const clinicName = enr.clinic?.name || this.selectedClinic()?.name || 'Clínica Deportiva';
+    const cycleNum = enr.cycle_number || 1;
+    const cycleDates = enr.clinic_cycle
+      ? ` (${enr.clinic_cycle.start_date} al ${enr.clinic_cycle.end_date})`
+      : '';
     this.qrData.set({
       qrUrl,
       token: enr.qr_token,
       title: enr.full_name,
-      subtitle: `Inscripción a ${this.selectedClinic()?.name || 'Clínica Deportiva'}`
+      subtitle: `${clinicName} · Ciclo ${cycleNum}${cycleDates}`
     });
     this.showQrModal.set(true);
   }
