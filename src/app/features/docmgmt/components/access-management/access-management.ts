@@ -3,8 +3,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DocmgmtService } from '../../docmgmt.service';
 import { DocmgmtProcedure, DocmgmtPermission } from '../../models/docmgmt.model';
-import { finalize, forkJoin, Observable, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { forkJoin, Observable, of } from 'rxjs';
+import { switchMap } from 'rxjs/operators';
 import { DepartmentLimitsService } from '../../../../services/department-limits.service';
 import { UserService } from '../../../../services/user.service';
 
@@ -29,6 +29,10 @@ export class AccessManagementComponent implements OnInit {
   saving = false;
   error: string | null = null;
 
+  isVisibleToAll = false;
+  originalVisibleToAll = false;
+  originalAllPermId: number | null = null;
+
   departments: any[] = [];
 
   // Department search
@@ -37,6 +41,15 @@ export class AccessManagementComponent implements OnInit {
 
   get selectedDepartments(): any[] {
     return this.departments.filter(d => d.selected);
+  }
+
+  get hasVisibilityConfigured(): boolean {
+    return this.isVisibleToAll || this.selectedDepartmentsCount > 0 || this.selectedUsers.length > 0;
+  }
+
+  toggleVisibleToAll() {
+    this.isVisibleToAll = !this.isVisibleToAll;
+    this.error = null;
   }
 
   searchDept() {
@@ -52,13 +65,13 @@ export class AccessManagementComponent implements OnInit {
     dept.selected = true;
     this.searchDeptTerm = '';
     this.deptSearchResults = [];
+    this.error = null;
   }
 
   removeDepartment(dept: any) {
     dept.selected = false;
   }
 
-  // Dummy user search for now since there's no UsersService defined yet
   searchUserTerm = '';
   usersSearchResults: any[] = [];
   selectedUsers: any[] = []; // { id, name, permId }
@@ -130,8 +143,17 @@ export class AccessManagementComponent implements OnInit {
   }
 
   mapPermissions() {
+    this.isVisibleToAll = false;
+    this.originalVisibleToAll = false;
+    this.originalAllPermId = null;
+    this.selectedUsers = [];
+
     this.originalPermissions.forEach(p => {
-      if (p.permission_type === 'department') {
+      if (p.permission_type === 'all') {
+        this.isVisibleToAll = true;
+        this.originalVisibleToAll = true;
+        this.originalAllPermId = p.id || null;
+      } else if (p.permission_type === 'department') {
         let dept = this.departments.find(d => Number(d.id) === Number(p.department_id));
         if (!dept) {
           dept = {
@@ -165,7 +187,7 @@ export class AccessManagementComponent implements OnInit {
           this.userService.getUserById(p.user_id.toString()).subscribe({
             next: (res: any) => {
               if (res && res.user) {
-                userObj.name = `${res.user.firstName || ''} ${res.user.lastName || ''}`.trim() || res.user.username;
+                userObj.name = `${res.user.firstName || res.user.first_name || ''} ${res.user.lastName || res.user.last_name || ''}`.trim() || res.user.username;
                 this.cdr.detectChanges();
               } else {
                 userObj.name = 'Usuario ' + p.user_id;
@@ -184,6 +206,7 @@ export class AccessManagementComponent implements OnInit {
 
   toggleDepartment(dept: any) {
     dept.selected = !dept.selected;
+    this.error = null;
   }
 
   searchUserTimer: any;
@@ -204,7 +227,7 @@ export class AccessManagementComponent implements OnInit {
         next: (users) => {
           this.usersSearchResults = users.map(u => ({
             ...u,
-            name: `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.username || u.email
+            name: `${u.firstName || (u as any).first_name || ''} ${u.lastName || (u as any).last_name || ''}`.trim() || u.username || u.email
           }));
           this.cdr.detectChanges();
         },
@@ -217,16 +240,18 @@ export class AccessManagementComponent implements OnInit {
   }
 
   addUser(user: any) {
-    if (!this.selectedUsers.find(u => u.id === user.id)) {
+    if (!this.selectedUsers.find(u => Number(u.id) === Number(user.id))) {
+      const displayName = user.name || `${user.firstName || user.first_name || ''} ${user.lastName || user.last_name || ''}`.trim() || user.username || ('Usuario ' + user.id);
       this.selectedUsers.push({
         id: user.id,
-        name: `${user.firstName} ${user.lastName}`,
+        name: displayName,
         permId: null,
         original: false
       });
     }
     this.searchUserTerm = '';
     this.usersSearchResults = [];
+    this.error = null;
   }
 
   removeUser(index: number) {
@@ -248,60 +273,103 @@ export class AccessManagementComponent implements OnInit {
 
   saveAccess() {
     if (!this.procedure) return;
+
+    if (!this.hasVisibilityConfigured) {
+      this.error = 'No se puede guardar sin visibilidad configurada. Activa "Todos" o selecciona al menos un departamento o usuario.';
+      this.cdr.detectChanges();
+      return;
+    }
+
+    this.error = null;
     this.saving = true;
 
-    const observables: Observable<any>[] = [];
+    const addOps: Observable<any>[] = [];
+    const deleteOps: Observable<any>[] = [];
 
-    // Calculate diff for departments
-    for (const dept of this.departments) {
-      if (dept.selected && !dept.original) {
-        // Add
-        observables.push(this.docmgmtService.addPermission({
+    if (this.isVisibleToAll) {
+      if (!this.originalVisibleToAll) {
+        addOps.push(this.docmgmtService.addPermission({
           procedure_id: this.procedure.id!,
-          permission_type: 'department',
-          department_id: dept.id
-        }).pipe(catchError(e => of(e))));
-      } else if (!dept.selected && dept.original && dept.permId) {
-        // Remove
-        observables.push(this.docmgmtService.deletePermission(dept.permId).pipe(catchError(e => of(e))));
+          permission_type: 'all'
+        }));
       }
-    }
+      // Eliminar permisos individuales previos (departamentos/usuarios) para dejar solo 'all'
+      for (const p of this.originalPermissions) {
+        if (p.permission_type !== 'all' && p.id) {
+          deleteOps.push(this.docmgmtService.deletePermission(p.id));
+        }
+      }
+    } else {
+      // Quitar permiso 'all' si existía antes
+      if (this.originalVisibleToAll && this.originalAllPermId) {
+        deleteOps.push(this.docmgmtService.deletePermission(this.originalAllPermId));
+      }
 
-    // Calculate diff for users
-    // Added
-    for (const user of this.selectedUsers) {
-      if (!user.original) {
-        observables.push(this.docmgmtService.addPermission({
-          procedure_id: this.procedure.id!,
-          permission_type: 'user',
-          user_id: user.id
-        }).pipe(catchError(e => of(e))));
+      // Diff para departamentos
+      for (const dept of this.departments) {
+        if (dept.selected && !dept.original) {
+          addOps.push(this.docmgmtService.addPermission({
+            procedure_id: this.procedure.id!,
+            permission_type: 'department',
+            department_id: dept.id
+          }));
+        } else if (!dept.selected && dept.original && dept.permId) {
+          deleteOps.push(this.docmgmtService.deletePermission(dept.permId));
+        }
       }
-    }
-    // Removed
-    for (const p of this.originalPermissions) {
-      if (p.permission_type === 'user') {
-        const stillSelected = this.selectedUsers.find(u => u.id === p.user_id);
-        if (!stillSelected) {
-          if (p.id) observables.push(this.docmgmtService.deletePermission(p.id).pipe(catchError(e => of(e))));
+
+      // Diff para usuarios
+      for (const user of this.selectedUsers) {
+        if (!user.original) {
+          addOps.push(this.docmgmtService.addPermission({
+            procedure_id: this.procedure.id!,
+            permission_type: 'user',
+            user_id: user.id
+          }));
+        }
+      }
+      for (const p of this.originalPermissions) {
+        if (p.permission_type === 'user') {
+          const stillSelected = this.selectedUsers.find(u => Number(u.id) === Number(p.user_id));
+          if (!stillSelected && p.id) {
+            deleteOps.push(this.docmgmtService.deletePermission(p.id));
+          }
         }
       }
     }
 
-    if (observables.length === 0) {
+    if (addOps.length === 0 && deleteOps.length === 0) {
       this.saving = false;
       this.goBack();
       return;
     }
 
-    forkJoin(observables).subscribe({
-      next: () => {
+    // Ejecutar altas primero y luego bajas para no dejar el procedimiento sin reglas intermedias
+    const addPhase$ = addOps.length > 0 ? forkJoin(addOps) : of([]);
+    addPhase$.pipe(
+      switchMap((addResults: any[]) => {
+        const failedAdd = addResults.find(r => r && r.success === false);
+        if (failedAdd) {
+          throw { error: { message: failedAdd.message || 'No se pudieron guardar los nuevos accesos.' } };
+        }
+        return deleteOps.length > 0 ? forkJoin(deleteOps) : of([]);
+      })
+    ).subscribe({
+      next: (delResults: any[]) => {
+        const failedDel = delResults.find(r => r && r.success === false);
+        if (failedDel) {
+          this.error = failedDel.message || 'Ocurrió un error al revocar permisos anteriores.';
+          this.saving = false;
+          this.cdr.detectChanges();
+          return;
+        }
         this.saving = false;
         this.goBack(true);
       },
-      error: () => {
-        this.error = 'Ocurrió un error al guardar los permisos.';
+      error: (err) => {
+        this.error = err?.error?.message || 'Ocurrió un error al guardar los permisos.';
         this.saving = false;
+        this.cdr.detectChanges();
       }
     });
   }

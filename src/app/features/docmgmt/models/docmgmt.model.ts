@@ -27,14 +27,15 @@ export interface DocmgmtDocument {
   version_number?: number;
   uploaded_by?: number;
   created?: string;
+  created_at?: string;
 }
 
 export interface DocmgmtPermission {
   id?: number;
   procedure_id?: number;
-  permission_type: 'department' | 'user';
-  department_id?: number;
-  user_id?: number;
+  permission_type: 'department' | 'user' | 'all';
+  department_id?: number | null;
+  user_id?: number | null;
   granted_by?: number;
   created_at?: string;
   displayName?: string;

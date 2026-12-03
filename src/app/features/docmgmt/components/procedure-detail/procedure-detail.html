@@ -74,10 +74,15 @@
           <div>
             <h6 class="fw-bold text-dark mb-2">Visibilidad</h6>
             <div class="d-flex flex-wrap gap-2">
-              <span class="badge rounded-pill bg-primary-subtle text-primary-emphasis border border-primary-subtle px-3 py-2 fw-medium" *ngFor="let p of procedure.docmgmt_procedure_permissions">
+              <span class="badge rounded-pill px-3 py-2 fw-medium"
+                    [ngClass]="p.permission_type === 'all'
+                      ? 'bg-success-subtle text-success-emphasis border border-success-subtle'
+                      : 'bg-primary-subtle text-primary-emphasis border border-primary-subtle'"
+                    *ngFor="let p of procedure.docmgmt_procedure_permissions">
+                <i class="bi bi-globe2 me-1" *ngIf="p.permission_type === 'all'"></i>
                 <i class="bi bi-building me-1" *ngIf="p.permission_type === 'department'"></i>
                 <i class="bi bi-person me-1" *ngIf="p.permission_type === 'user'"></i>
-                {{ p.displayName || (p.permission_type === 'department' ? 'Depto ' + p.department_id : 'Usuario ' + p.user_id) }}
+                {{ p.displayName || (p.permission_type === 'all' ? 'Todos los departamentos y usuarios' : (p.permission_type === 'department' ? 'Depto ' + p.department_id : 'Usuario ' + p.user_id)) }}
               </span>
               <span *ngIf="!procedure.docmgmt_procedure_permissions?.length" class="text-muted small">No se han definido accesos</span>
             </div>

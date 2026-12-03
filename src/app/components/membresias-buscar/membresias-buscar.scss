@@ -426,7 +426,10 @@ tr.row-detail td { padding: 0; }
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 28px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.2;
   color: $blue;
 
   img {
