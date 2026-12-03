@@ -169,6 +169,41 @@ export interface BuscarMembresiaResponse {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Sugerencias del buscador (GET /api/membresias/sugerencias?q=)
+// ─────────────────────────────────────────────────────────────────────────────
+export interface MembresiaSugerenciaRaw {
+  id: number;
+  numero_humano: string;
+  nombre_titular: string;
+  estado: string;
+  patrimonio: string | null;
+  coincidencia: string | null;
+  es_exacta: boolean;
+}
+
+export interface MembresiaSugerencia {
+  id: number;
+  numeroHumano: string;
+  nombreTitular: string;
+  estado: string;
+  patrimonio: string | null;
+  coincidencia: string | null;
+  esExacta: boolean;
+}
+
+export interface SugerenciasMembresiaRawResponse {
+  success: boolean;
+  message: string;
+  data: MembresiaSugerenciaRaw[];
+}
+
+export interface SugerenciasMembresiaResponse {
+  success: boolean;
+  message: string;
+  data: MembresiaSugerencia[];
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Estados internos del componente
 // ─────────────────────────────────────────────────────────────────────────────
 export type BuscarEstado = 'initial' | 'loading' | 'empty' | 'results';
