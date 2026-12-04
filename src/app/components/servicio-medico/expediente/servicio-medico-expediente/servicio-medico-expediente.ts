@@ -18,9 +18,10 @@ export class AutosizeDirective implements AfterViewInit, OnDestroy {
 
   ngAfterViewInit() {
     this.adjust();
-    // Re-adjust after a slight delay for initial binding and accordions
+    // Re-adjust after a slight delay for initial binding, slide-over animations and accordions
     setTimeout(() => this.adjust(), 50);
     setTimeout(() => this.adjust(), 250);
+    setTimeout(() => this.adjust(), 450);
 
     // Listen to programmatic ngModel updates (e.g., syncFromNetSuite or profile load)
     if (this.ngModel && this.ngModel.valueChanges) {
@@ -59,10 +60,10 @@ export class AutosizeDirective implements AfterViewInit, OnDestroy {
 
   private adjust() {
     const textarea = this.el.nativeElement as HTMLTextAreaElement;
-    if (textarea && textarea.offsetParent !== null) {
+    if (textarea && (textarea.offsetParent !== null || textarea.getClientRects().length > 0)) {
       textarea.style.overflow = 'hidden';
       textarea.style.height = 'auto';
-      textarea.style.height = textarea.scrollHeight + 'px';
+      textarea.style.height = Math.max(textarea.scrollHeight, 33) + 'px';
     }
   }
 }

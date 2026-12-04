@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { AutosizeDirective } from '../servicio-medico-expediente/servicio-medico-expediente';
 import { finalize } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { ServicioMedicoService } from '../../../../services/servicio-medico';
@@ -49,7 +50,7 @@ export interface ExploracionRegionRow {
 @Component({
   selector: 'app-servicio-medico-pvme',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AutosizeDirective],
   templateUrl: './servicio-medico-pvme.html',
   styleUrl: './servicio-medico-pvme.scss'
 })
