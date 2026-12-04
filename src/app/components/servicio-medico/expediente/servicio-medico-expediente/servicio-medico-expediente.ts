@@ -486,9 +486,10 @@ export class ServicioMedicoExpediente implements OnInit {
     this.errorProfile = '';
     
     const type = this.route.snapshot.queryParamMap.get('type');
+    const uid = this.route.snapshot.queryParamMap.get('uid');
     const request$ = type === 'socio' 
       ? this.servicioMedico.getSocioMedicalProfile(this.token)
-      : this.servicioMedico.getMedicalProfileByQr(this.token, type || undefined);
+      : this.servicioMedico.getMedicalProfileByQr(this.token, type || undefined, uid);
 
     request$
       .pipe(finalize(() => {
@@ -514,7 +515,11 @@ export class ServicioMedicoExpediente implements OnInit {
   loadConsultas() {
     this.isLoadingConsultas = true;
     const type = this.route.snapshot.queryParamMap.get('type');
-    this.servicioMedico.getConsultas(this.token, type ? { patient_type: type } : undefined)
+    const uid = this.route.snapshot.queryParamMap.get('uid');
+    const filters: any = {};
+    if (type) filters.patient_type = type;
+    if (uid) filters.user_id = uid;
+    this.servicioMedico.getConsultas(this.token, Object.keys(filters).length > 0 ? filters : undefined)
       .pipe(finalize(() => {
         setTimeout(() => {
           this.isLoadingConsultas = false;
@@ -586,6 +591,10 @@ export class ServicioMedicoExpediente implements OnInit {
       payload.token = this.token;
       if (type) {
         payload.type = type;
+      }
+      const uid = this.route.snapshot.queryParamMap.get('uid') || this.medicalProfile?.id || this.medicalProfile?.patient_id;
+      if ((type === 'empleado' || type === 'colaborador') && uid) {
+        payload.user_id = uid;
       }
     }
 

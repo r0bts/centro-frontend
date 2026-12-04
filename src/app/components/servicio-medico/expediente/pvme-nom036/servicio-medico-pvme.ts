@@ -226,7 +226,8 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
 
   loadPvmeConfig(): void {
     if (!this.token) return;
-    this.servicioMedico.getPvmeConfig(this.token).subscribe({
+    const empUid = this.medicalProfile?.id || this.medicalProfile?.patient_id;
+    this.servicioMedico.getPvmeConfig(this.token, empUid).subscribe({
       next: (res: any) => {
         if (res?.success && res?.data) {
           this.puestosCatalogo = Array.isArray(res.data.puestos) ? res.data.puestos : [];
@@ -453,7 +454,8 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
   loadEvaluations(): void {
     if (!this.token) return;
     this.isLoading = true;
-    this.servicioMedico.getPvmeEvaluations(this.token)
+    const empUid = this.medicalProfile?.id || this.medicalProfile?.patient_id;
+    this.servicioMedico.getPvmeEvaluations(this.token, empUid)
       .pipe(finalize(() => {
         this.isLoading = false;
         this.cdr.detectChanges();

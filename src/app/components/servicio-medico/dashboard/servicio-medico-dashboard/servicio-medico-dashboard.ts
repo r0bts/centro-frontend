@@ -412,7 +412,7 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
       });
     } else if (item.type === 'colaborador') {
       this.router.navigate(['/servicio-medico/expediente', item.token], {
-        queryParams: { source: 'dashboard', type: 'empleado' }
+        queryParams: { source: 'dashboard', type: 'empleado', uid: item.id }
       });
     } else {
       this.router.navigate(['/servicio-medico/expediente', item.token], {
