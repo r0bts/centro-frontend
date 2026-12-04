@@ -310,7 +310,7 @@
               type="button"
               class="nav-link btn-sm py-1 px-3 d-flex align-items-center gap-2"
               [class.active]="activeAnexo === 'anexo_c'"
-              (click)="sincronizarAnexoAconAnexoC(); activeAnexo = 'anexo_c'">
+              (click)="sincronizarAnexoAconAnexoC(false); activeAnexo = 'anexo_c'">
               <span><strong>Anexo C</strong> · Información de Riesgos</span>
               <i *ngIf="getLiveAnexoStatus('anexo_c') === 'firmado'" class="bi bi-check-circle-fill text-success" title="Firmado"></i>
               <i *ngIf="getLiveAnexoStatus('anexo_c') === 'por_firmar'" class="bi bi-pen-fill text-warning" title="Por firmar"></i>
@@ -321,7 +321,7 @@
               type="button"
               class="nav-link btn-sm py-1 px-3 d-flex align-items-center gap-2"
               [class.active]="activeAnexo === 'anexo_a'"
-              (click)="activeAnexo = 'anexo_a'">
+              (click)="activeAnexo === 'anexo_c' && sincronizarAnexoCconAnexoA(); activeAnexo = 'anexo_a'">
               <span><strong>Anexo A</strong> · Cédula Médica</span>
               <i *ngIf="getLiveAnexoStatus('anexo_a') === 'firmado'" class="bi bi-check-circle-fill text-success" title="Firmado"></i>
               <i *ngIf="getLiveAnexoStatus('anexo_a') === 'por_firmar'" class="bi bi-pen-fill text-warning" title="Por firmar"></i>
@@ -1155,7 +1155,7 @@
                 <td class="cell-label">Límite que determina esta valoración</td>
                 <td>
                   <div class="input-group input-group-sm">
-                    <input type="number" class="form-control fw-bold border-primary" [(ngModel)]="anexoA.limite_determinado_kg" (ngModelChange)="sincronizarAnexoAconAnexoC()">
+                    <input type="number" class="form-control fw-bold border-primary" [(ngModel)]="anexoA.limite_determinado_kg" (ngModelChange)="anexoC.limite_masa_kg = anexoA.limite_determinado_kg || anexoA.limite_nominal_kg || 25">
                     <span class="input-group-text">kg</span>
                   </div>
                 </td>
@@ -1225,7 +1225,7 @@
               <tr>
                 <td class="cell-label">Fecha de próxima valoración</td>
                 <td>
-                  <input type="date" class="form-control form-control-sm" style="max-width: 200px;" [(ngModel)]="anexoA.fecha_proxima_valoracion" (ngModelChange)="sincronizarAnexoAconAnexoC()">
+                  <input type="date" class="form-control form-control-sm" style="max-width: 200px;" [(ngModel)]="anexoA.fecha_proxima_valoracion" (ngModelChange)="anexoC.siguiente_valoracion_fecha = anexoA.fecha_proxima_valoracion">
                 </td>
               </tr>
             </tbody>
@@ -1374,7 +1374,7 @@
 
           <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
             <span class="small text-muted">Documento clínico · expediente del trabajador · regla SMD-PVME-17</span>
-            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4 fw-semibold" (click)="sincronizarAnexoAconAnexoC(); activeAnexo = 'anexo_c'">
+            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4 fw-semibold" (click)="sincronizarAnexoAconAnexoC(true); activeAnexo = 'anexo_c'">
               Continuar a Anexo C (Información de Riesgos) <i class="bi bi-arrow-right ms-1"></i>
             </button>
           </div>
