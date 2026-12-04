@@ -15,6 +15,19 @@ export class ServicioMedicoService {
   constructor(private http: HttpClient) { }
 
   /**
+   * Búsqueda individual de socios para Servicio Médico
+   * (por nombre completo, número de socio o número de membresía; sin correo)
+   */
+  searchSocios(q: string, limit: number = 35, includePhotos: boolean = false): Observable<any> {
+    const params = [
+      `q=${encodeURIComponent(q)}`,
+      `limit=${limit}`,
+      includePhotos ? 'include_photos=1' : 'include_photos=0'
+    ];
+    return this.http.get(`${this.sociosMedicalUrl}/search?${params.join('&')}`);
+  }
+
+  /**
    * Obtiene la información médica de un socio
    * @param socioId El ID del socio
    */

@@ -7,7 +7,6 @@ import { debounceTime, distinctUntilChanged, switchMap, catchError, finalize } f
 import Swal from 'sweetalert2';
 import { ContentMenu } from '../../../content-menu/content-menu';
 import { ServicioMedicoService } from '../../../../services/servicio-medico';
-import { MembresiaService } from '../../../../services/membresia.service';
 import { UserService } from '../../../../services/user.service';
 
 export type PreregistroTab = 'en_revision' | 'pendiente' | 'sincronizado' | 'rechazado' | 'expirado' | 'cancelado';
@@ -107,7 +106,6 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
 
   constructor(
     private servicioMedico: ServicioMedicoService,
-    private membresiaService: MembresiaService,
     private userService: UserService,
     private cdr: ChangeDetectorRef
   ) {}
@@ -253,10 +251,9 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
       if (item.estado !== this.activeTab) return false;
       if (!q) return true;
       const nombre = (item.destinatario_nombre || '').toLowerCase();
-      const email = (item.email_destino || '').toLowerCase();
       const cred = (item.destinatario_credencial || '').toLowerCase();
       const tipo = (item.tipo_label || '').toLowerCase();
-      return nombre.includes(q) || email.includes(q) || cred.includes(q) || tipo.includes(q);
+      return nombre.includes(q) || cred.includes(q) || tipo.includes(q);
     });
   }
 
@@ -376,9 +373,9 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
         this.cdr.detectChanges();
 
         if (this.genTipo === 'socio') {
-          return this.membresiaService.buscar(clean).pipe(catchError(() => of(null)));
+          return this.servicioMedico.searchSocios(clean, 35).pipe(catchError(() => of(null)));
         } else if (this.genTipo === 'empleado') {
-          return this.userService.getAllUsers(50, 1, clean).pipe(catchError(() => of([])));
+          return this.userService.getAllUsers(50, 1, clean, false, true).pipe(catchError(() => of([])));
         }
         return of(null);
       })
@@ -386,13 +383,18 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
       this.isSearchingEntities = false;
       if (this.genTipo === 'socio') {
         const socios = res?.success && res?.data?.socios ? res.data.socios : [];
-        this.entityResults = socios.map((s: any) => ({
-          id: s.id,
-          name: s.nombreCompleto,
-          credential: `Acción #${s.numeroHumano || s.id}`,
-          subtitle: s.parentesco || 'Socio',
-          email: s.email || ''
-        }));
+        this.entityResults = socios.map((s: any) => {
+          const numSocio = s.numero_humano || s.numeroHumano || s.id;
+          const numMem = s.numero_membresia || s.numeroMembresia || '';
+          const memLabel = numMem ? ` · Membresía #${numMem}` : '';
+          return {
+            id: s.id,
+            name: s.nombre_completo || s.nombreCompleto || 'Socio',
+            credential: `Socio #${numSocio}`,
+            subtitle: `${s.parentesco || 'Socio'}${memLabel}`,
+            email: s.email || ''
+          };
+        });
       } else if (this.genTipo === 'empleado') {
         const users = Array.isArray(res) ? res : [];
         this.entityResults = users.map((u: any) => this.formatEmployeeOption(u));
@@ -552,9 +554,9 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
         this.cdr.detectChanges();
 
         if (this.linkTargetType === 'socio') {
-          return this.membresiaService.buscar(clean).pipe(catchError(() => of(null)));
+          return this.servicioMedico.searchSocios(clean, 35).pipe(catchError(() => of(null)));
         } else {
-          return this.userService.getAllUsers(50, 1, clean).pipe(catchError(() => of([])));
+          return this.userService.getAllUsers(50, 1, clean, false, true).pipe(catchError(() => of([])));
         }
       })
     ).subscribe((res: any) => {
@@ -563,8 +565,8 @@ export class ServicioMedicoPreregistros implements OnInit, AfterViewInit, OnDest
         const socios = res?.success && res?.data?.socios ? res.data.socios : [];
         this.linkResults = socios.map((s: any) => ({
           id: s.id,
-          name: s.nombreCompleto,
-          credential: `Acción #${s.numeroHumano || s.id}`,
+          name: s.nombre_completo || s.nombreCompleto || 'Socio',
+          credential: `Socio #${s.numero_humano || s.numeroHumano || s.id}`,
           email: s.email || s.correo || ''
         }));
       } else {
