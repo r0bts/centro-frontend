@@ -644,6 +644,7 @@
               <div class="min-w-0">
                 <div class="sm-spot-name text-truncate">
                   {{ item.name }}
+                  <span *ngIf="item.email" class="sm-spot-email"> · {{ item.email }}</span>
                 </div>
                 <div class="sm-spot-sub text-truncate">{{ item.subtitle }}</div>
               </div>
