@@ -1,7 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { AutosizeDirective } from '../servicio-medico-expediente/servicio-medico-expediente';
+import { AutosizeDirective } from '../../../../directives/autosize.directive';
 import { finalize } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { ServicioMedicoService } from '../../../../services/servicio-medico';

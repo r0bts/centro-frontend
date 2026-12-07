@@ -1,73 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef, Directive, ElementRef, HostListener, AfterViewInit, OnDestroy, Optional, ViewChild } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ElementRef, HostListener, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NgModel } from '@angular/forms';
-import { Subscription } from 'rxjs';
-
-@Directive({
-  selector: '[appAutosize]',
-  standalone: true
-})
-export class AutosizeDirective implements AfterViewInit, OnDestroy {
-  private resizeObserver: ResizeObserver | null = null;
-  private modelSub: Subscription | null = null;
-
-  constructor(
-    private el: ElementRef,
-    @Optional() private ngModel: NgModel
-  ) {}
-
-  ngAfterViewInit() {
-    this.adjust();
-    // Re-adjust after a slight delay for initial binding, slide-over animations and accordions
-    setTimeout(() => this.adjust(), 50);
-    setTimeout(() => this.adjust(), 250);
-    setTimeout(() => this.adjust(), 450);
-
-    // Listen to programmatic ngModel updates (e.g., syncFromNetSuite or profile load)
-    if (this.ngModel && this.ngModel.valueChanges) {
-      this.modelSub = this.ngModel.valueChanges.subscribe(() => {
-        setTimeout(() => this.adjust(), 0);
-      });
-    }
-
-    // Listen to width changes (window resize, DevTools responsive mode, accordion expand)
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => {
-        this.adjust();
-      });
-      this.resizeObserver.observe(this.el.nativeElement);
-    }
-  }
-
-  ngOnDestroy() {
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect();
-    }
-    if (this.modelSub) {
-      this.modelSub.unsubscribe();
-    }
-  }
-
-  @HostListener('input')
-  onInput() {
-    this.adjust();
-  }
-
-  @HostListener('window:resize')
-  onWindowResize() {
-    this.adjust();
-  }
-
-  private adjust() {
-    const textarea = this.el.nativeElement as HTMLTextAreaElement;
-    if (textarea && (textarea.offsetParent !== null || textarea.getClientRects().length > 0)) {
-      textarea.style.overflow = 'hidden';
-      textarea.style.height = 'auto';
-      textarea.style.height = Math.max(textarea.scrollHeight, 33) + 'px';
-    }
-  }
-}
-
 import { TextFieldModule } from '@angular/cdk/text-field';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -75,6 +7,7 @@ import { ServicioMedicoService } from '../../../../services/servicio-medico';
 import { AuthService } from '../../../../services/auth.service';
 import { ContentMenu } from '../../../content-menu/content-menu';
 import { ServicioMedicoPvmeComponent } from '../pvme-nom036/servicio-medico-pvme';
+import { AutosizeDirective } from '../../../../directives/autosize.directive';
 import { finalize } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 

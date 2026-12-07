@@ -7,7 +7,7 @@ import { Subject, Subscription, of } from 'rxjs';
 import { debounceTime, switchMap, catchError } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { ServicioMedicoService } from '../../../services/servicio-medico';
-import { AutosizeDirective } from '../expediente/servicio-medico-expediente/servicio-medico-expediente';
+import { AutosizeDirective } from '../../../directives/autosize.directive';
 
 @Component({
   selector: 'app-servicio-medico-cuestionario-publico',
