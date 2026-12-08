@@ -302,6 +302,11 @@ export const routes: Routes = [
           import('./components/deportivo/clinicas/deportivo-clinicas').then(m => m.DeportivoClinicasComponent)
       },
       {
+        path: 'clases-prepagadas',
+        loadComponent: () =>
+          import('./components/deportivo/clases-prepagadas/deportivo-clases-prepagadas').then(m => m.DeportivoClasesPrepagadasComponent)
+      },
+      {
         path: 'horarios',
         loadComponent: () =>
           import('./components/deportivo/horarios/deportivo-horarios').then(m => m.DeportivoHorariosComponent)
