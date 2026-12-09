@@ -128,12 +128,18 @@ export class MembresiasReglasComponent implements OnInit, OnDestroy {
     return m.length > 50 ? m.slice(0, 50) + '…' : m;
   });
 
-  // ── Permisos por categoría ────────────────────────────────────────────
+  // ── Permisos por categoría (crear vs editar) ─────────────────────────
   canManageExcepciones = computed(() =>
-    this.authService.hasPermission('membresias_reglas', 'reglas_crear_excepciones')
+    this.authService.hasPermission(
+      'membresias_reglas',
+      this.isEditMode() ? 'reglas_editar_excepciones' : 'reglas_crear_excepciones'
+    )
   );
   canManageNegocio = computed(() =>
-    this.authService.hasPermission('membresias_reglas', 'reglas_crear_negocio')
+    this.authService.hasPermission(
+      'membresias_reglas',
+      this.isEditMode() ? 'reglas_editar_negocio' : 'reglas_crear_negocio'
+    )
   );
   canSaveByCategoria = computed(() =>
     this.categoria() === 'EXCEPCIONES' ? this.canManageExcepciones() : this.canManageNegocio()
@@ -261,7 +267,7 @@ export class MembresiasReglasComponent implements OnInit, OnDestroy {
 
   onToggleActiva(): void {
     const id = this.editId();
-    if (!id || this.isTogglingActiva()) return;
+    if (!id || !this.canSaveByCategoria() || this.isTogglingActiva()) return;
     const nuevoEstado = !this.activa();
     Swal.fire({
       title: nuevoEstado ? '¿Activar regla?' : '¿Desactivar regla?',

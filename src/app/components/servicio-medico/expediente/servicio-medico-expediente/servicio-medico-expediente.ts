@@ -1,72 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef, Directive, ElementRef, HostListener, AfterViewInit, OnDestroy, Optional, ViewChild } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, ElementRef, HostListener, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { NgModel } from '@angular/forms';
-import { Subscription } from 'rxjs';
-
-@Directive({
-  selector: '[appAutosize]',
-  standalone: true
-})
-export class AutosizeDirective implements AfterViewInit, OnDestroy {
-  private resizeObserver: ResizeObserver | null = null;
-  private modelSub: Subscription | null = null;
-
-  constructor(
-    private el: ElementRef,
-    @Optional() private ngModel: NgModel
-  ) {}
-
-  ngAfterViewInit() {
-    this.adjust();
-    // Re-adjust after a slight delay for initial binding and accordions
-    setTimeout(() => this.adjust(), 50);
-    setTimeout(() => this.adjust(), 250);
-
-    // Listen to programmatic ngModel updates (e.g., syncFromNetSuite or profile load)
-    if (this.ngModel && this.ngModel.valueChanges) {
-      this.modelSub = this.ngModel.valueChanges.subscribe(() => {
-        setTimeout(() => this.adjust(), 0);
-      });
-    }
-
-    // Listen to width changes (window resize, DevTools responsive mode, accordion expand)
-    if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => {
-        this.adjust();
-      });
-      this.resizeObserver.observe(this.el.nativeElement);
-    }
-  }
-
-  ngOnDestroy() {
-    if (this.resizeObserver) {
-      this.resizeObserver.disconnect();
-    }
-    if (this.modelSub) {
-      this.modelSub.unsubscribe();
-    }
-  }
-
-  @HostListener('input')
-  onInput() {
-    this.adjust();
-  }
-
-  @HostListener('window:resize')
-  onWindowResize() {
-    this.adjust();
-  }
-
-  private adjust() {
-    const textarea = this.el.nativeElement as HTMLTextAreaElement;
-    if (textarea && textarea.offsetParent !== null) {
-      textarea.style.overflow = 'hidden';
-      textarea.style.height = 'auto';
-      textarea.style.height = textarea.scrollHeight + 'px';
-    }
-  }
-}
-
 import { TextFieldModule } from '@angular/cdk/text-field';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -74,6 +7,7 @@ import { ServicioMedicoService } from '../../../../services/servicio-medico';
 import { AuthService } from '../../../../services/auth.service';
 import { ContentMenu } from '../../../content-menu/content-menu';
 import { ServicioMedicoPvmeComponent } from '../pvme-nom036/servicio-medico-pvme';
+import { AutosizeDirective } from '../../../../directives/autosize.directive';
 import { finalize } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 
@@ -485,9 +419,10 @@ export class ServicioMedicoExpediente implements OnInit {
     this.errorProfile = '';
     
     const type = this.route.snapshot.queryParamMap.get('type');
+    const uid = this.route.snapshot.queryParamMap.get('uid');
     const request$ = type === 'socio' 
       ? this.servicioMedico.getSocioMedicalProfile(this.token)
-      : this.servicioMedico.getMedicalProfileByQr(this.token, type || undefined);
+      : this.servicioMedico.getMedicalProfileByQr(this.token, type || undefined, uid);
 
     request$
       .pipe(finalize(() => {
@@ -513,7 +448,11 @@ export class ServicioMedicoExpediente implements OnInit {
   loadConsultas() {
     this.isLoadingConsultas = true;
     const type = this.route.snapshot.queryParamMap.get('type');
-    this.servicioMedico.getConsultas(this.token, type ? { patient_type: type } : undefined)
+    const uid = this.route.snapshot.queryParamMap.get('uid');
+    const filters: any = {};
+    if (type) filters.patient_type = type;
+    if (uid) filters.user_id = uid;
+    this.servicioMedico.getConsultas(this.token, Object.keys(filters).length > 0 ? filters : undefined)
       .pipe(finalize(() => {
         setTimeout(() => {
           this.isLoadingConsultas = false;
@@ -585,6 +524,10 @@ export class ServicioMedicoExpediente implements OnInit {
       payload.token = this.token;
       if (type) {
         payload.type = type;
+      }
+      const uid = this.route.snapshot.queryParamMap.get('uid') || this.medicalProfile?.id || this.medicalProfile?.patient_id;
+      if ((type === 'empleado' || type === 'colaborador') && uid) {
+        payload.user_id = uid;
       }
     }
 

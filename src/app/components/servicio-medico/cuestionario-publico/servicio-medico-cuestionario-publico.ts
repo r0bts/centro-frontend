@@ -7,11 +7,12 @@ import { Subject, Subscription, of } from 'rxjs';
 import { debounceTime, switchMap, catchError } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { ServicioMedicoService } from '../../../services/servicio-medico';
+import { AutosizeDirective } from '../../../directives/autosize.directive';
 
 @Component({
   selector: 'app-servicio-medico-cuestionario-publico',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgSelectModule, AutosizeDirective],
   templateUrl: './servicio-medico-cuestionario-publico.html',
   styleUrl: './servicio-medico-cuestionario-publico.scss'
 })

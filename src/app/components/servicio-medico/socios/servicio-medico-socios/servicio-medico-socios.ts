@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ContentMenu } from '../../../content-menu/content-menu';
-import { MembresiaService } from '../../../../services/membresia.service';
+import { ServicioMedicoService } from '../../../../services/servicio-medico';
 import { Subject, Subscription, of } from 'rxjs';
 import { debounceTime, distinctUntilChanged, switchMap, catchError, tap } from 'rxjs/operators';
 import Swal from 'sweetalert2';
@@ -33,7 +33,7 @@ export class ServicioMedicoSocios implements AfterViewInit, OnDestroy {
   hasSearched: boolean = false;
 
   constructor(
-    private membresiaService: MembresiaService,
+    private servicioMedico: ServicioMedicoService,
     private router: Router,
     private cdr: ChangeDetectorRef
   ) {
@@ -53,7 +53,7 @@ export class ServicioMedicoSocios implements AfterViewInit, OnDestroy {
       }),
       switchMap(term => {
         if (!term) return of(null);
-        return this.membresiaService.buscar(term).pipe(
+        return this.servicioMedico.searchSocios(term, 50, true).pipe(
           catchError(err => {
             console.error('Error buscando socios:', err);
             return of(null);
@@ -62,8 +62,15 @@ export class ServicioMedicoSocios implements AfterViewInit, OnDestroy {
       })
     ).subscribe((res: any) => {
       this.isLoading = false;
-      if (res && res.success && res.data) {
-        this.searchResults = res.data.socios || [];
+      if (res && res.success && res.data && Array.isArray(res.data.socios)) {
+        this.searchResults = res.data.socios.map((s: any) => ({
+          id: s.id,
+          numeroHumano: s.numero_humano || s.numeroHumano || '',
+          numeroMembresia: s.numero_membresia || s.numeroMembresia || '',
+          nombreCompleto: s.nombre_completo || s.nombreCompleto || 'Socio',
+          parentesco: s.parentesco || 'Socio',
+          fotoUrl: s.foto_url || s.fotoUrl || null
+        }));
       } else {
         this.searchResults = [];
       }

@@ -15,6 +15,19 @@ export class ServicioMedicoService {
   constructor(private http: HttpClient) { }
 
   /**
+   * Búsqueda individual de socios para Servicio Médico
+   * (por nombre completo, número de socio o número de membresía; sin correo)
+   */
+  searchSocios(q: string, limit: number = 35, includePhotos: boolean = false): Observable<any> {
+    const params = [
+      `q=${encodeURIComponent(q)}`,
+      `limit=${limit}`,
+      includePhotos ? 'include_photos=1' : 'include_photos=0'
+    ];
+    return this.http.get(`${this.sociosMedicalUrl}/search?${params.join('&')}`);
+  }
+
+  /**
    * Obtiene la información médica de un socio
    * @param socioId El ID del socio
    */
@@ -40,9 +53,14 @@ export class ServicioMedicoService {
    * Obtiene la información médica asociada a un QR del curso de verano, colaborador u otra entidad.
    * @param qrToken El token leído desde el código QR o número de empleado
    * @param type Tipo opcional ('empleado', 'externo', etc.)
+   * @param userId ID interno opcional de Users cuando viene del buscador de colaboradores
    */
-  getMedicalProfileByQr(qrToken: string, type?: string): Observable<any> {
-    return this.http.post(`${this.apiUrl}/get-medical-profile`, { token: qrToken, type });
+  getMedicalProfileByQr(qrToken: string, type?: string, userId?: string | number | null): Observable<any> {
+    const body: any = { token: qrToken, type };
+    if (userId !== undefined && userId !== null && userId !== '') {
+      body.user_id = userId;
+    }
+    return this.http.post(`${this.apiUrl}/get-medical-profile`, body);
   }
 
   /**
@@ -73,6 +91,7 @@ export class ServicioMedicoService {
       if (filters.medico) params.push(`medico=${filters.medico}`);
       if (filters.search) params.push(`search=${filters.search}`);
       if (filters.patient_type) params.push(`patient_type=${filters.patient_type}`);
+      if (filters.user_id) params.push(`user_id=${filters.user_id}`);
       if (filters.limit) params.push(`limit=${filters.limit}`);
     }
 
@@ -218,8 +237,9 @@ export class ServicioMedicoService {
   // Anexos A, B y C para Colaboradores
   // ═══════════════════════════════════════════════════════════════════════════
 
-  getPvmeEvaluations(token: string): Observable<any> {
-    return this.http.get(`${this.apiUrl}/pvme?token=${encodeURIComponent(token)}`);
+  getPvmeEvaluations(token: string, userId?: string | number | null): Observable<any> {
+    const uidParam = userId ? `&user_id=${encodeURIComponent(String(userId))}` : '';
+    return this.http.get(`${this.apiUrl}/pvme?token=${encodeURIComponent(token)}${uidParam}`);
   }
 
   savePvmeEvaluation(payload: any): Observable<any> {
@@ -230,8 +250,11 @@ export class ServicioMedicoService {
     return this.http.delete(`${this.apiUrl}/pvme/${id}`);
   }
 
-  getPvmeConfig(token?: string): Observable<any> {
-    const qs = token ? `?token=${encodeURIComponent(token)}` : '';
+  getPvmeConfig(token?: string, userId?: string | number | null): Observable<any> {
+    const params: string[] = [];
+    if (token) params.push(`token=${encodeURIComponent(token)}`);
+    if (userId) params.push(`user_id=${encodeURIComponent(String(userId))}`);
+    const qs = params.length > 0 ? `?${params.join('&')}` : '';
     return this.http.get(`${this.apiUrl}/pvme-config${qs}`);
   }
 

@@ -1,6 +1,7 @@
 import { Component, Input, Output, EventEmitter, OnInit, OnChanges, OnDestroy, SimpleChanges, ChangeDetectorRef, HostListener } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { AutosizeDirective } from '../../../../directives/autosize.directive';
 import { finalize } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { ServicioMedicoService } from '../../../../services/servicio-medico';
@@ -49,7 +50,7 @@ export interface ExploracionRegionRow {
 @Component({
   selector: 'app-servicio-medico-pvme',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AutosizeDirective],
   templateUrl: './servicio-medico-pvme.html',
   styleUrl: './servicio-medico-pvme.scss'
 })
@@ -225,7 +226,8 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
 
   loadPvmeConfig(): void {
     if (!this.token) return;
-    this.servicioMedico.getPvmeConfig(this.token).subscribe({
+    const empUid = this.medicalProfile?.id || this.medicalProfile?.patient_id;
+    this.servicioMedico.getPvmeConfig(this.token, empUid).subscribe({
       next: (res: any) => {
         if (res?.success && res?.data) {
           this.puestosCatalogo = Array.isArray(res.data.puestos) ? res.data.puestos : [];
@@ -452,7 +454,8 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
   loadEvaluations(): void {
     if (!this.token) return;
     this.isLoading = true;
-    this.servicioMedico.getPvmeEvaluations(this.token)
+    const empUid = this.medicalProfile?.id || this.medicalProfile?.patient_id;
+    this.servicioMedico.getPvmeEvaluations(this.token, empUid)
       .pipe(finalize(() => {
         this.isLoading = false;
         this.cdr.detectChanges();
@@ -1054,6 +1057,13 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
         ...item.anexo_c,
         capturado: typeof item.anexo_c.capturado === 'boolean' ? item.anexo_c.capturado : undefined
       };
+      // Si Anexo C ya trae puesto/área/nivel de riesgo capturados y Anexo A aún no fue capturado, alinear Anexo A
+      if (this.anexoA.capturado !== true) {
+        if (this.nonEmpty(this.anexoC.puesto)) this.anexoA.puesto = this.anexoC.puesto;
+        if (this.nonEmpty(this.anexoC.area)) this.anexoA.area = this.anexoC.area;
+        const cRisk = this.normalizeNivelRiesgoCode(this.anexoC.nivel_riesgo);
+        if (cRisk) this.anexoA.nivel_riesgo = cRisk;
+      }
     } else {
       this.anexoC.capturado = undefined;
     }
@@ -1126,7 +1136,8 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
     if (!this.anexoA.limite_determinado_kg || this.anexoA.condicion_gestacion === 'gestacion' || this.anexoA.condicion_gestacion === 'posparto') {
       this.anexoA.limite_determinado_kg = this.anexoA.limite_nominal_kg;
     }
-    this.sincronizarAnexoAconAnexoC();
+    this.anexoC.limite_masa_kg = this.anexoA.limite_determinado_kg || this.anexoA.limite_nominal_kg || 25;
+    this.sincronizarAnexoAconAnexoC(false);
   }
 
   onCondicionGestacionChange(): void {
@@ -1173,12 +1184,23 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
     return this.regionesPositivas12m.length > 0 || (this.anexoB?.regiones || []).some((r: NordicRegionRow) => r.molestia_7d === 'Si');
   }
 
-  sincronizarAnexoAconAnexoC(): void {
-    this.anexoC.no_empleado = this.anexoA.no_empleado;
-    this.anexoC.trabajador = this.anexoA.nombre;
-    this.anexoC.turno = this.anexoA.turno;
-    this.anexoC.puesto = this.anexoA.puesto;
-    this.anexoC.area = this.anexoA.area;
+  private normalizeNivelRiesgoCode(raw: any): string {
+    const s = String(raw || '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[\s-]+/g, '_');
+    if (!s) return '';
+    if (s.includes('muy_alto') || s === 'muyalto') return 'muy_alto';
+    if (s.includes('alto')) return 'alto';
+    if (s.includes('medio') || s.includes('moderado')) return 'medio';
+    if (s.includes('bajo')) return 'bajo';
+    if (s.includes('fuera') || s.includes('sin_exposicion') || s.includes('sin_riesgo')) return 'fuera';
+    return '';
+  }
+
+  private formatNivelRiesgoLabel(code: string, fallback?: string): string {
     const mapRiesgo: Record<string, string> = {
       fuera: 'Fuera de exposición',
       muy_alto: 'Muy alto',
@@ -1186,10 +1208,101 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
       medio: 'Medio',
       bajo: 'Bajo'
     };
-    this.anexoC.nivel_riesgo = mapRiesgo[this.anexoA.nivel_riesgo] || this.anexoA.nivel_riesgo;
-    this.anexoC.limite_masa_kg = this.anexoA.limite_determinado_kg || this.anexoA.limite_nominal_kg || 25;
-    if (this.anexoA.fecha_proxima_valoracion) {
+    return mapRiesgo[code] || fallback || code;
+  }
+
+  sincronizarAnexoAconAnexoC(overwriteExisting: boolean = true): void {
+    const mapRiesgo: Record<string, string> = {
+      fuera: 'Fuera de exposición',
+      muy_alto: 'Muy alto',
+      alto: 'Alto',
+      medio: 'Medio',
+      bajo: 'Bajo'
+    };
+
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.no_empleado)) {
+      if (this.nonEmpty(this.anexoA.no_empleado)) this.anexoC.no_empleado = this.anexoA.no_empleado;
+    }
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.trabajador)) {
+      if (this.nonEmpty(this.anexoA.nombre)) this.anexoC.trabajador = this.anexoA.nombre;
+    }
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.turno)) {
+      if (this.nonEmpty(this.anexoA.turno)) this.anexoC.turno = this.anexoA.turno;
+    }
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.puesto)) {
+      if (this.nonEmpty(this.anexoA.puesto)) this.anexoC.puesto = this.anexoA.puesto;
+    }
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.area)) {
+      if (this.nonEmpty(this.anexoA.area)) this.anexoC.area = this.anexoA.area;
+    }
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.nivel_riesgo)) {
+      if (this.nonEmpty(this.anexoA.nivel_riesgo)) {
+        this.anexoC.nivel_riesgo = mapRiesgo[this.anexoA.nivel_riesgo] || this.anexoA.nivel_riesgo;
+      }
+    }
+    if (overwriteExisting || !this.nonEmpty(this.anexoC.limite_masa_kg)) {
+      this.anexoC.limite_masa_kg = this.anexoA.limite_determinado_kg || this.anexoA.limite_nominal_kg || 25;
+    }
+    if (this.anexoA.fecha_proxima_valoracion && (overwriteExisting || !this.nonEmpty(this.anexoC.siguiente_valoracion_fecha))) {
       this.anexoC.siguiente_valoracion_fecha = this.anexoA.fecha_proxima_valoracion;
+    }
+  }
+
+  sincronizarAnexoCconAnexoA(): void {
+    if (this.nonEmpty(this.anexoC.no_empleado)) {
+      this.anexoA.no_empleado = this.anexoC.no_empleado;
+      this.anexoB.no_empleado = this.anexoC.no_empleado;
+    }
+    if (this.nonEmpty(this.anexoC.trabajador)) {
+      this.anexoA.nombre = this.anexoC.trabajador;
+      this.anexoB.nombre = this.anexoC.trabajador;
+    }
+    if (this.nonEmpty(this.anexoC.turno)) {
+      this.anexoA.turno = this.anexoC.turno;
+      this.empleadoPvmeConfig.turno = this.anexoC.turno;
+    }
+    if (this.nonEmpty(this.anexoC.puesto)) {
+      this.anexoA.puesto = this.anexoC.puesto;
+      this.empleadoPvmeConfig.puesto = this.anexoC.puesto;
+    }
+    if (this.nonEmpty(this.anexoC.area)) {
+      this.anexoA.area = this.anexoC.area;
+      this.empleadoPvmeConfig.area = this.anexoC.area;
+    }
+    const riesgoCode = this.normalizeNivelRiesgoCode(this.anexoC.nivel_riesgo);
+    if (riesgoCode) {
+      this.anexoA.nivel_riesgo = riesgoCode;
+      this.empleadoPvmeConfig.nivel_riesgo = riesgoCode;
+    }
+    if (this.nonEmpty(this.anexoC.limite_masa_kg)) {
+      this.anexoA.limite_determinado_kg = Number(this.anexoC.limite_masa_kg);
+    }
+    if (this.nonEmpty(this.anexoC.siguiente_valoracion_fecha)) {
+      this.anexoA.fecha_proxima_valoracion = this.anexoC.siguiente_valoracion_fecha;
+    }
+    if (this.nonEmpty(this.anexoC.masa_mayor_puesto_kg)) {
+      this.empleadoPvmeConfig.masa_mayor_puesto = this.anexoC.masa_mayor_puesto_kg;
+    }
+    if (this.nonEmpty(this.anexoC.situacion_frente_limite)) {
+      this.empleadoPvmeConfig.situacion_frente_limite = this.anexoC.situacion_frente_limite;
+    }
+    if (this.nonEmpty(this.anexoC.actividad_1)) {
+      this.empleadoPvmeConfig.actividad_1 = this.anexoC.actividad_1;
+    }
+    if (this.nonEmpty(this.anexoC.actividad_2)) {
+      this.empleadoPvmeConfig.actividad_2 = this.anexoC.actividad_2;
+    }
+    if (this.nonEmpty(this.anexoC.actividad_3)) {
+      this.empleadoPvmeConfig.actividad_3 = this.anexoC.actividad_3;
+    }
+    if (this.nonEmpty(this.anexoC.que_manipula)) {
+      this.empleadoPvmeConfig.que_manipula = this.anexoC.que_manipula;
+    }
+    if (this.nonEmpty(this.anexoC.tipo_esfuerzo)) {
+      this.empleadoPvmeConfig.tipo_esfuerzo = this.anexoC.tipo_esfuerzo;
+    }
+    if (this.nonEmpty(this.anexoC.ayuda_mecanica_corresponde)) {
+      this.empleadoPvmeConfig.ayuda_mecanica_corresponde = this.anexoC.ayuda_mecanica_corresponde;
     }
   }
 
@@ -1334,7 +1447,21 @@ export class ServicioMedicoPvmeComponent implements OnInit, OnChanges, OnDestroy
 
   guardarValoracion(nuevoEstado?: 'borrador' | 'tamizaje_completado' | 'bloque1_completado' | 'cerrada_firmada'): void {
     this.markAnexoCapturado(this.activeAnexo);
-    this.sincronizarAnexoAconAnexoC();
+    if (this.activeAnexo === 'anexo_c') {
+      this.sincronizarAnexoCconAnexoA();
+    } else if (this.activeAnexo === 'anexo_a') {
+      this.sincronizarAnexoAconAnexoC(true);
+    } else {
+      if (this.nonEmpty(this.anexoB.no_empleado)) {
+        this.anexoA.no_empleado = this.anexoB.no_empleado;
+        if (!this.nonEmpty(this.anexoC.no_empleado)) this.anexoC.no_empleado = this.anexoB.no_empleado;
+      }
+      if (this.nonEmpty(this.anexoB.nombre)) {
+        this.anexoA.nombre = this.anexoB.nombre;
+        if (!this.nonEmpty(this.anexoC.trabajador)) this.anexoC.trabajador = this.anexoB.nombre;
+      }
+      this.sincronizarAnexoAconAnexoC(false);
+    }
     const targetEstado = nuevoEstado || this.currentEstado || 'borrador';
 
     // Validación normativa si se intenta cerrar y firmar como Médica Designada

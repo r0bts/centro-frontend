@@ -8,7 +8,6 @@ import { Html5Qrcode } from 'html5-qrcode';
 import { ContentMenu } from '../../../content-menu/content-menu';
 import { AuthService } from '../../../../services/auth.service';
 import { ServicioMedicoService } from '../../../../services/servicio-medico';
-import { MembresiaService } from '../../../../services/membresia.service';
 import { UserService } from '../../../../services/user.service';
 
 export type SpotlightMode = 'socio' | 'colaborador' | 'externo';
@@ -76,7 +75,6 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
     private router: Router,
     private authService: AuthService,
     private servicioMedico: ServicioMedicoService,
-    private membresiaService: MembresiaService,
     private userService: UserService,
     private cdr: ChangeDetectorRef
   ) {}
@@ -280,11 +278,11 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
   get spotlightPlaceholder(): string {
     switch (this.spotlightMode) {
       case 'socio':
-        return 'Buscar Socio por número de acción, nombre, apellido o correo...';
+        return 'Buscar Socio por nombre completo, número de socio o membresía...';
       case 'colaborador':
-        return 'Buscar Colaborador por nombre, apellido, correo o número de empleado...';
+        return 'Buscar Colaborador por nombre completo o número de empleado...';
       case 'externo':
-        return 'Buscar Externo / Curso de Verano por nombre, teléfono o token QR...';
+        return 'Buscar Externo / Curso de Verano por nombre completo o código QR...';
     }
   }
 
@@ -325,9 +323,9 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
               catchError(() => of({ success: false, data: [] }))
             );
           } else if (this.spotlightMode === 'socio') {
-            return this.membresiaService.buscar(clean).pipe(catchError(() => of(null)));
+            return this.servicioMedico.searchSocios(clean, 35).pipe(catchError(() => of(null)));
           } else {
-            return this.userService.getAllUsers(35, 1, clean).pipe(catchError(() => of([])));
+            return this.userService.getAllUsers(35, 1, clean, false, true).pipe(catchError(() => of([])));
           }
         })
       )
@@ -342,15 +340,21 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
 
         if (this.spotlightMode === 'socio') {
           const socios = res?.success && res?.data?.socios ? res.data.socios : [];
-          this.unifiedResults = socios.map((s: any) => ({
-            id: s.id,
-            token: String(s.id),
-            name: s.nombreCompleto || 'Socio',
-            subtitle: `Acción #${s.numeroHumano || s.id} · ${s.parentesco || 'Socio'}`,
-            email: s.email || '',
-            badge: `Acción #${s.numeroHumano || s.id}`,
-            type: 'socio' as SpotlightMode
-          }));
+          this.unifiedResults = socios.map((s: any) => {
+            const numSocio = s.numero_humano || s.numeroHumano || s.id;
+            const numMem = s.numero_membresia || s.numeroMembresia || '';
+            const nombre = s.nombre_completo || s.nombreCompleto || 'Socio';
+            const memPart = numMem ? ` · Membresía #${numMem}` : '';
+            return {
+              id: s.id,
+              token: String(s.id),
+              name: nombre,
+              subtitle: `Socio #${numSocio}${memPart} · ${s.parentesco || 'Socio'}`,
+              email: s.email || '',
+              badge: `Socio #${numSocio}`,
+              type: 'socio' as SpotlightMode
+            };
+          });
         } else if (this.spotlightMode === 'colaborador') {
           const users = Array.isArray(res) ? res : [];
           this.unifiedResults = users.map((emp: any) => {
@@ -408,7 +412,7 @@ export class ServicioMedicoDashboard implements OnInit, OnDestroy {
       });
     } else if (item.type === 'colaborador') {
       this.router.navigate(['/servicio-medico/expediente', item.token], {
-        queryParams: { source: 'dashboard', type: 'empleado' }
+        queryParams: { source: 'dashboard', type: 'empleado', uid: item.id }
       });
     } else {
       this.router.navigate(['/servicio-medico/expediente', item.token], {

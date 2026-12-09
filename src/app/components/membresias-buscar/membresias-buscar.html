@@ -7,16 +7,61 @@
 
     <!-- ── BARRA DE BÚSQUEDA ─────────────────────────────────────────── -->
     <div class="search-bar">
-      <div class="search-wrap">
+      <div class="search-wrap" #searchWrap>
         <input
           id="q"
           type="text"
-          placeholder="Número de membresía o nombre del titular…"
+          placeholder="Número de membresía, número de socio o nombre…"
           [(ngModel)]="query"
           (ngModelChange)="onQueryChange()"
-          (keyup.enter)="buscar()"
+          (focus)="onInputFocus()"
+          (keydown)="onKeydown($event)"
           autocomplete="off"
+          role="combobox"
+          [attr.aria-expanded]="dropdownOpen"
+          aria-autocomplete="list"
+          aria-controls="membresia-sugerencias-list"
         />
+
+        @if (dropdownOpen) {
+          <div class="suggestions-dropdown" id="membresia-sugerencias-list" role="listbox">
+            @if (buscandoSugerencias) {
+              <div class="suggestion-status">Buscando coincidencias…</div>
+            } @else if (sugerencias.length === 0) {
+              <div class="suggestion-status">Sin coincidencias para "{{ query.trim() }}"</div>
+            } @else {
+              @for (opt of sugerencias; track opt.id; let i = $index) {
+                <button
+                  type="button"
+                  class="suggestion-item"
+                  [class.active]="i === activeIndex"
+                  role="option"
+                  [attr.aria-selected]="i === activeIndex"
+                  (mouseenter)="activeIndex = i"
+                  (mousedown)="$event.preventDefault(); seleccionarSugerencia(opt)"
+                >
+                  <div class="suggestion-top">
+                    <div class="suggestion-left">
+                      <span class="suggestion-num">#{{ opt.numeroHumano }}</span>
+                      <span class="suggestion-titular">{{ opt.nombreTitular }}</span>
+                      @if (opt.esExacta) {
+                        <span class="suggestion-exact">Exacta</span>
+                      }
+                    </div>
+                    <span class="badge" [ngClass]="badgeEstadoClass(opt.estado)">
+                      {{ opt.estado || '—' }}
+                    </span>
+                  </div>
+                  @if (opt.coincidencia) {
+                    <div class="suggestion-match">
+                      Coincidencia en integrante: {{ opt.coincidencia }}
+                    </div>
+                  }
+                </button>
+              }
+            }
+          </div>
+        }
       </div>
       <button class="btn-search" (click)="buscar()">
         Buscar

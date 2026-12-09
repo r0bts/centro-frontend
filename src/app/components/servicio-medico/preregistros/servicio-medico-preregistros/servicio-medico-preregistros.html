@@ -55,7 +55,7 @@
         <i class="bi bi-search text-muted"></i>
         <input
           type="text"
-          placeholder="Filtrar por nombre, correo o acción..."
+          placeholder="Filtrar por nombre o número de socio / empleado..."
           [(ngModel)]="searchQuery" />
         <button *ngIf="searchQuery" type="button" class="btn-clear" (click)="searchQuery = ''">
           <i class="bi bi-x"></i>
@@ -214,7 +214,7 @@
       <!-- CASO A: SOCIO O COLABORADOR EXISTENTE -->
       <div *ngIf="genTipo === 'socio' || genTipo === 'empleado'" class="mb-3">
         <label class="form-label small fw-bold text-secondary">
-          Buscar {{ genTipo === 'socio' ? 'Socio (por número de acción o nombre)' : 'Colaborador (por nómina o nombre)' }}
+          Buscar {{ genTipo === 'socio' ? 'Socio (por nombre completo, número de socio o membresía)' : 'Colaborador (por nombre completo o número de empleado)' }}
         </label>
 
         <div *ngIf="!selectedEntity" class="position-relative">
@@ -223,7 +223,7 @@
             <input
               type="text"
               class="form-control"
-              [placeholder]="genTipo === 'socio' ? 'Ej. 4101401 o nombre del socio...' : 'Ej. 1045 o nombre del colaborador...'"
+              [placeholder]="genTipo === 'socio' ? 'Ej. 4101401, membresía o nombre completo del socio...' : 'Ej. 1543 o nombre completo del colaborador...'"
               [ngModel]="entitySearchTerm"
               (ngModelChange)="onEntitySearchChange($event)" />
           </div>
@@ -492,7 +492,7 @@
           <input
             type="text"
             class="form-control form-control-sm"
-            [placeholder]="linkTargetType === 'socio' ? 'Buscar Socio por acción, nombre o correo...' : 'Buscar Colaborador por nombre, número de empleado o correo...'"
+            [placeholder]="linkTargetType === 'socio' ? 'Buscar Socio por nombre completo, número de socio o membresía...' : 'Buscar Colaborador por nombre completo o número de empleado...'"
             [ngModel]="linkSearchTerm"
             (ngModelChange)="onLinkSearchChange($event)" />
           <div class="sm-dropdown-results mt-1" *ngIf="linkResults.length > 0">

@@ -593,13 +593,13 @@
             <i class="bi" [ngClass]="spotlightMode === 'socio' ? 'bi-file-earmark-person' : (spotlightMode === 'colaborador' ? 'bi-person-workspace' : 'bi-qr-code-scan')"></i>
           </div>
           <div class="sm-spot-hint-text" *ngIf="spotlightMode === 'socio'">
-            Escribe el <strong>número de acción</strong>, <strong>nombre</strong>, <strong>apellido</strong> o <strong>correo</strong> del socio, o escanea su carnet digital.
+            Escribe el <strong>nombre completo</strong> (nombres o apellidos), <strong>número de socio</strong> o <strong>número de membresía</strong>, o escanea su carnet digital.
           </div>
           <div class="sm-spot-hint-text" *ngIf="spotlightMode === 'colaborador'">
-            Escribe cualquier <strong>nombre</strong>, <strong>apellido</strong>, <strong>correo</strong> o <strong>número de empleado</strong> para abrir su expediente.
+            Escribe el <strong>nombre completo</strong> (nombres o apellidos) o <strong>número de empleado</strong> para abrir su expediente.
           </div>
           <div class="sm-spot-hint-text" *ngIf="spotlightMode === 'externo'">
-            Escanea el <strong>código QR</strong> del visitante / Curso de Verano o busca por nombre en el directorio de externos.
+            Escanea el <strong>código QR</strong> del visitante / Curso de Verano o busca por <strong>nombre completo</strong> en el directorio de externos.
           </div>
         </div>
 

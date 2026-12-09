@@ -90,26 +90,52 @@
         <div class="col-12" *ngIf="isPreviewExpanded(card.key)">
           <div class="card preview-panel shadow-sm">
             <div class="card-body">
-              <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                <div>
-                  <div class="text-muted small">Vista previa del catálogo</div>
-                  <h5 class="mb-0">{{ getCatalogTitle(card.key) }}</h5>
-                </div>
-                <div class="d-flex align-items-center gap-2">
-                  <button
-                    class="btn btn-sm btn-outline-secondary"
-                    type="button"
-                    (click)="reloadCatalogPreview(card.key)"
-                    [disabled]="getPreviewState(card.key).isLoading">
-                    Recargar
-                  </button>
-                  <button class="btn btn-sm btn-outline-danger" type="button" (click)="toggleCatalogPreview(card.key)">
-                    Cerrar
-                  </button>
-                </div>
-              </div>
-
               <ng-container *ngIf="getPreviewState(card.key) as previewState">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                  <div>
+                    <div class="text-muted small">Vista previa del catálogo</div>
+                    <h5 class="mb-0">{{ getCatalogTitle(card.key) }}</h5>
+                  </div>
+                  <div class="d-flex align-items-center flex-wrap gap-2">
+                    <div class="input-group input-group-sm" style="width: 280px; max-width: 100%;">
+                      <input
+                        type="text"
+                        class="form-control"
+                        placeholder="Buscar en {{ getCatalogTitle(card.key) }}..."
+                        [(ngModel)]="previewState.searchQuery"
+                        (keyup.enter)="searchCatalogPreview(card.key)"
+                        [disabled]="previewState.isLoading"
+                      />
+                      <button
+                        class="btn btn-primary"
+                        type="button"
+                        (click)="searchCatalogPreview(card.key)"
+                        [disabled]="previewState.isLoading">
+                        Buscar
+                      </button>
+                      <button
+                        *ngIf="previewState.searchQuery"
+                        class="btn btn-outline-secondary"
+                        type="button"
+                        title="Limpiar búsqueda"
+                        (click)="clearCatalogPreviewSearch(card.key)"
+                        [disabled]="previewState.isLoading">
+                        ✕
+                      </button>
+                    </div>
+                    <button
+                      class="btn btn-sm btn-outline-secondary"
+                      type="button"
+                      (click)="reloadCatalogPreview(card.key)"
+                      [disabled]="previewState.isLoading">
+                      Recargar
+                    </button>
+                    <button class="btn btn-sm btn-outline-danger" type="button" (click)="toggleCatalogPreview(card.key)">
+                      Cerrar
+                    </button>
+                  </div>
+                </div>
+
                 <div *ngIf="previewState.isLoading" class="text-center py-5 preview-loading preview-loading-large">
                   <div class="spinner-border text-primary mb-2" role="status"></div>
                   <div class="small text-muted">Cargando catálogo...</div>
@@ -142,7 +168,23 @@
 
                   <div class="d-flex justify-content-between align-items-center mt-3 small text-muted flex-wrap gap-2">
                     <span>Total: {{ previewState.total }} registros</span>
-                    <span>Página {{ previewState.page }} · Límite {{ previewState.limit }}</span>
+                    <div class="d-flex align-items-center gap-2">
+                      <button
+                        class="btn btn-sm btn-outline-secondary py-0 px-2"
+                        type="button"
+                        (click)="changeCatalogPreviewPage(card.key, previewState.page - 1)"
+                        [disabled]="previewState.page <= 1 || previewState.isLoading">
+                        Anterior
+                      </button>
+                      <span>Página {{ previewState.page }} · Límite {{ previewState.limit }}</span>
+                      <button
+                        class="btn btn-sm btn-outline-secondary py-0 px-2"
+                        type="button"
+                        (click)="changeCatalogPreviewPage(card.key, previewState.page + 1)"
+                        [disabled]="previewState.page * previewState.limit >= previewState.total || previewState.isLoading">
+                        Siguiente
+                      </button>
+                    </div>
                     <span *ngIf="previewState.loadedAt">Actualizado {{ previewState.loadedAt | date:'short' }}</span>
                   </div>
                 </ng-container>

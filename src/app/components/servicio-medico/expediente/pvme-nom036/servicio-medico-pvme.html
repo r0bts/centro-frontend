@@ -310,7 +310,7 @@
               type="button"
               class="nav-link btn-sm py-1 px-3 d-flex align-items-center gap-2"
               [class.active]="activeAnexo === 'anexo_c'"
-              (click)="sincronizarAnexoAconAnexoC(); activeAnexo = 'anexo_c'">
+              (click)="sincronizarAnexoAconAnexoC(false); activeAnexo = 'anexo_c'">
               <span><strong>Anexo C</strong> · Información de Riesgos</span>
               <i *ngIf="getLiveAnexoStatus('anexo_c') === 'firmado'" class="bi bi-check-circle-fill text-success" title="Firmado"></i>
               <i *ngIf="getLiveAnexoStatus('anexo_c') === 'por_firmar'" class="bi bi-pen-fill text-warning" title="Por firmar"></i>
@@ -321,7 +321,7 @@
               type="button"
               class="nav-link btn-sm py-1 px-3 d-flex align-items-center gap-2"
               [class.active]="activeAnexo === 'anexo_a'"
-              (click)="activeAnexo = 'anexo_a'">
+              (click)="activeAnexo === 'anexo_c' && sincronizarAnexoCconAnexoA(); activeAnexo = 'anexo_a'">
               <span><strong>Anexo A</strong> · Cédula Médica</span>
               <i *ngIf="getLiveAnexoStatus('anexo_a') === 'firmado'" class="bi bi-check-circle-fill text-success" title="Firmado"></i>
               <i *ngIf="getLiveAnexoStatus('anexo_a') === 'por_firmar'" class="bi bi-pen-fill text-warning" title="Por firmar"></i>
@@ -483,13 +483,23 @@
               <tr>
                 <td class="cell-label" style="width: 38%;">¿Atribuye la molestia a alguna actividad de su trabajo? ¿A cuál?</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoB.atribuye_actividad" placeholder="Especifique si atribuye la molestia a alguna tarea y cuál">
+                  <textarea
+                    class="form-control form-control-sm pvme-autosize-field"
+                    appAutosize
+                    rows="1"
+                    [(ngModel)]="anexoB.atribuye_actividad"
+                    placeholder="Especifique si atribuye la molestia a alguna tarea y cuál"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">¿Ha recibido tratamiento por esta molestia?</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoB.ha_recibido_tratamiento" placeholder="Especifique si ha recibido atención médica, medicamentos o fisioterapia">
+                  <textarea
+                    class="form-control form-control-sm pvme-autosize-field"
+                    appAutosize
+                    rows="1"
+                    [(ngModel)]="anexoB.ha_recibido_tratamiento"
+                    placeholder="Especifique si ha recibido atención médica, medicamentos o fisioterapia"></textarea>
                 </td>
               </tr>
             </tbody>
@@ -757,19 +767,19 @@
               <tr>
                 <td class="cell-label" style="width: 34%;">Puestos previos con manejo de cargas</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoA.puestos_previos_cargas">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoA.puestos_previos_cargas"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Antecedentes patológicos relevantes (columna, articulares, reumáticos, quirúrgicos)</td>
                 <td>
-                  <textarea class="form-control form-control-sm" rows="2" [(ngModel)]="anexoA.antecedentes_patologicos_relevantes"></textarea>
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="2" [(ngModel)]="anexoA.antecedentes_patologicos_relevantes"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Incapacidades previas por causa musculoesquelética</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoA.incapacidades_previas_me">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoA.incapacidades_previas_me"></textarea>
                 </td>
               </tr>
               <tr>
@@ -1071,7 +1081,7 @@
                       <input type="number" min="0" max="10" class="form-control form-control-sm" style="width: 64px;" [ngModel]="getManiobraCaptura(m.id).dolor" (ngModelChange)="setManiobraDolor(m, $event)">
                     </div>
                     <div class="col">
-                      <input type="text" class="form-control form-control-sm" [(ngModel)]="getManiobraCaptura(m.id).observaciones" placeholder="Observaciones de la maniobra...">
+                      <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="getManiobraCaptura(m.id).observaciones" placeholder="Observaciones de la maniobra..."></textarea>
                     </div>
                   </div>
                 </div>
@@ -1113,7 +1123,7 @@
                   <div *ngIf="getAlteracionesRegionTexto(exp.key) as altTxt" class="small text-danger mb-1">
                     <i class="bi bi-exclamation-circle me-1"></i>{{ altTxt }}
                   </div>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="exp.observaciones" placeholder="Observaciones adicionales de la región...">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="exp.observaciones" placeholder="Observaciones adicionales de la región..."></textarea>
                 </td>
               </tr>
             </tbody>
@@ -1145,7 +1155,7 @@
                 <td class="cell-label">Límite que determina esta valoración</td>
                 <td>
                   <div class="input-group input-group-sm">
-                    <input type="number" class="form-control fw-bold border-primary" [(ngModel)]="anexoA.limite_determinado_kg" (ngModelChange)="sincronizarAnexoAconAnexoC()">
+                    <input type="number" class="form-control fw-bold border-primary" [(ngModel)]="anexoA.limite_determinado_kg" (ngModelChange)="anexoC.limite_masa_kg = anexoA.limite_determinado_kg || anexoA.limite_nominal_kg || 25">
                     <span class="input-group-text">kg</span>
                   </div>
                 </td>
@@ -1156,7 +1166,7 @@
               <tr>
                 <td class="cell-label">Razón del ajuste</td>
                 <td colspan="2">
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoA.razon_ajuste" placeholder="Asentar la razón clínica si el límite determinado es distinto al nominal">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoA.razon_ajuste" placeholder="Asentar la razón clínica si el límite determinado es distinto al nominal"></textarea>
                 </td>
               </tr>
             </tbody>
@@ -1197,25 +1207,25 @@
               <tr>
                 <td class="cell-label" style="width: 34%;">Recomendaciones al puesto</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoA.recomendaciones_puesto">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoA.recomendaciones_puesto"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Restricciones vinculantes (peso, frecuencia, maniobra)</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoA.restricciones_vinculantes">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoA.restricciones_vinculantes"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Periodo de recuperación, si procede (numeral 9.5)</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoA.periodo_recuperacion">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoA.periodo_recuperacion"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Fecha de próxima valoración</td>
                 <td>
-                  <input type="date" class="form-control form-control-sm" style="max-width: 200px;" [(ngModel)]="anexoA.fecha_proxima_valoracion" (ngModelChange)="sincronizarAnexoAconAnexoC()">
+                  <input type="date" class="form-control form-control-sm" style="max-width: 200px;" [(ngModel)]="anexoA.fecha_proxima_valoracion" (ngModelChange)="anexoC.siguiente_valoracion_fecha = anexoA.fecha_proxima_valoracion">
                 </td>
               </tr>
             </tbody>
@@ -1364,7 +1374,7 @@
 
           <div class="d-flex justify-content-between align-items-center mt-3 pt-3 border-top">
             <span class="small text-muted">Documento clínico · expediente del trabajador · regla SMD-PVME-17</span>
-            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4 fw-semibold" (click)="sincronizarAnexoAconAnexoC(); activeAnexo = 'anexo_c'">
+            <button type="button" class="btn btn-dark btn-sm rounded-pill px-4 fw-semibold" (click)="sincronizarAnexoAconAnexoC(true); activeAnexo = 'anexo_c'">
               Continuar a Anexo C (Información de Riesgos) <i class="bi bi-arrow-right ms-1"></i>
             </button>
           </div>
@@ -1449,13 +1459,13 @@
               <tr>
                 <td class="cell-label">Masa mayor que se maneja en su puesto</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.masa_mayor_puesto_kg" placeholder="Ej. Garrafón 20 kg / Costal 25 kg">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.masa_mayor_puesto_kg" placeholder="Ej. Garrafón 20 kg / Costal 25 kg"></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Situación de su puesto frente a su límite</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.situacion_frente_limite">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.situacion_frente_limite"></textarea>
                 </td>
               </tr>
             </tbody>
@@ -1464,17 +1474,17 @@
           <!-- 2 Las actividades de su puesto que implican manejo de cargas -->
           <div class="pvme-apartado-heading">2 Las actividades de su puesto que implican manejo de cargas</div>
           <div class="d-flex flex-column gap-2 mb-2">
-            <div class="d-flex align-items-center gap-2">
-              <span>●</span>
-              <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.actividad_1" placeholder="Actividad 1 de manejo manual de cargas">
+            <div class="d-flex align-items-start gap-2">
+              <span class="mt-2">●</span>
+              <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.actividad_1" placeholder="Actividad 1 de manejo manual de cargas"></textarea>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              <span>●</span>
-              <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.actividad_2" placeholder="Actividad 2 de manejo manual de cargas">
+            <div class="d-flex align-items-start gap-2">
+              <span class="mt-2">●</span>
+              <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.actividad_2" placeholder="Actividad 2 de manejo manual de cargas"></textarea>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              <span>●</span>
-              <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.actividad_3" placeholder="Actividad 3 de manejo manual de cargas">
+            <div class="d-flex align-items-start gap-2">
+              <span class="mt-2">●</span>
+              <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.actividad_3" placeholder="Actividad 3 de manejo manual de cargas"></textarea>
             </div>
           </div>
 
@@ -1483,13 +1493,13 @@
               <tr>
                 <td class="cell-label" style="width: 34%;">Qué manipula</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.que_manipula" placeholder="Cajas, mobiliario, insumos...">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.que_manipula" placeholder="Cajas, mobiliario, insumos..."></textarea>
                 </td>
               </tr>
               <tr>
                 <td class="cell-label">Tipo de esfuerzo</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.tipo_esfuerzo">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.tipo_esfuerzo"></textarea>
                 </td>
               </tr>
             </tbody>
@@ -1535,7 +1545,7 @@
               <tr>
                 <td class="cell-label">La que le corresponde usar a usted</td>
                 <td>
-                  <input type="text" class="form-control form-control-sm" [(ngModel)]="anexoC.ayuda_mecanica_corresponde">
+                  <textarea class="form-control form-control-sm pvme-autosize-field" appAutosize rows="1" [(ngModel)]="anexoC.ayuda_mecanica_corresponde"></textarea>
                 </td>
               </tr>
             </tbody>
