@@ -8,6 +8,7 @@ import { NgSelectModule } from '@ng-select/ng-select';
 import { environment } from '../../../../environments/environment';
 import {
   ClinicItem,
+  ClinicCycleItem,
   ClinicActividad,
   ClinicInstructor,
   ClinicLocation,
@@ -121,24 +122,55 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   // ── Modales / Estado de Cupones de Excepción (Sobrecupo QR) ─────────────────
   showCouponModal = signal<boolean>(false);
   isSavingCoupon = signal<boolean>(false);
+  couponsList = signal<ClinicCouponItem[]>([]);
+  isLoadingCoupons = signal<boolean>(false);
+  busyCouponId = signal<number | null>(null);
   couponStudentName = '';
   couponSocioId: number | null = null;
+  couponSourceEnrollmentId: number | null = null;
+  couponEmail = '';
   couponTargetClinicId: number | null = null;
   couponReason = '';
   couponSelectedDates = signal<string[]>([]);
   calendarDays = signal<{ day: number; dateStr: string; isAvailable: boolean; isCurrentMonth: boolean }[]>([]);
   calendarMonthLabel = signal<string>('');
+  calendarYear = signal<number>(new Date().getFullYear());
+  calendarMonth = signal<number>(new Date().getMonth());
 
   // ── Modal de Código QR ─────────────────────────────────────────────────────
   showQrModal = signal<boolean>(false);
   qrData = signal<{ qrUrl: string; token: string; title: string; subtitle: string } | null>(null);
 
-  // ── Modal y Estado de Renovación de Clínica (RN-11, RN-12) ───────────────────
+  // ── Modal y Estado de Renovación de Clínica y Separadores de Ciclo (RN-11, RN-12) ─
   showRenewModal = signal<boolean>(false);
   isRenewing = signal<boolean>(false);
   clinicToRenew = signal<ClinicItem | null>(null);
-  cyclesList = signal<any[]>([]);
+  cyclesList = signal<ClinicCycleItem[]>([]);
   selectedEnrollmentCycle = signal<string>('current');
+  duplicateClinicMatch = signal<ClinicItem | null>(null);
+
+  // Ciclo actualmente seleccionado en la vista de Inscritos ("separador de carpeta")
+  selectedCycleInfo = computed<ClinicCycleItem | null>(() => {
+    const cycles = this.cyclesList();
+    const sel = this.selectedEnrollmentCycle();
+    const clinic = this.selectedClinic();
+    if (!clinic || sel === 'all') {
+      return null;
+    }
+    const targetNum = sel === 'current'
+      ? Number(clinic.current_cycle || 1)
+      : Number(sel);
+    return cycles.find(cy => Number(cy.cycle_number) === targetNum) || null;
+  });
+
+  // Indica si el usuario está viendo el periodo/ciclo vigente (donde sí se permite inscribir)
+  isViewingCurrentCycle = computed<boolean>(() => {
+    const sel = this.selectedEnrollmentCycle();
+    if (sel === 'current') return true;
+    if (sel === 'all') return false;
+    const clinic = this.selectedClinic();
+    return Number(sel) === Number(clinic?.current_cycle || 1);
+  });
 
   // Computed que determina si hay algún modal abierto en la vista
   hasAnyModalOpen = computed(() => {
@@ -216,20 +248,33 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     };
   });
 
-  // KPIs de la vista de Inscritos (lee total_amount real)
+  // KPIs de la vista de Inscritos (dinámicos según el Ciclo seleccionado en los separadores)
   inscritosKpis = computed(() => {
     const list = this.enrollmentsList();
     const clinic = this.selectedClinic();
-    const max = clinic?.max_capacity || 0;
+    const cycleInfo = this.selectedCycleInfo();
+    const sel = this.selectedEnrollmentCycle();
+
+    // Si estamos viendo "Todos los ciclos", sumar la capacidad de todos los ciclos registrados
+    const max = sel === 'all'
+      ? (this.cyclesList().reduce((sum, cy) => sum + Number(cy.max_capacity || 0), 0) || (clinic?.max_capacity || 0))
+      : Number(cycleInfo?.max_capacity ?? clinic?.max_capacity ?? 0);
+
+    const precioCiclo = Number(cycleInfo?.price ?? clinic?.price ?? 0);
     const activos = list.filter(e => e.payment_status !== 'cancelled' && e.status !== 'cancelled');
     const totalRecaudado = activos
       .filter(e => e.payment_status === 'paid' || e.status === 'paid')
       .reduce((sum, e) => sum + Number(e.total_amount ?? e.amount_paid ?? 0), 0);
-    const totalCupones = activos.filter(e => !!e.coupon_code).length;
+
+    const activeCoupons = this.couponsList().filter(cp => cp.status !== 'cancelled');
+    const totalCupones = activeCoupons.length > 0
+      ? activeCoupons.length
+      : activos.filter(e => !!e.coupon_code).length;
 
     return {
       total: activos.length,
       capacidad: max,
+      precioCiclo,
       recaudacion: totalRecaudado,
       cupones: totalCupones
     };
@@ -324,6 +369,31 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     };
     this.clinicForm.get('start_time')?.valueChanges.subscribe(() => calcDuration());
     this.clinicForm.get('end_time')?.valueChanges.subscribe(() => calcDuration());
+
+    // Detección preventiva en vivo de clínicas duplicadas al crear
+    const checkDuplicate = () => {
+      if (this.isEditing()) {
+        this.duplicateClinicMatch.set(null);
+        return;
+      }
+      const rawName = String(this.clinicForm.get('name')?.value || '').trim().toLowerCase();
+      const actId = Number(this.clinicForm.get('activity_id')?.value || 0);
+      const locId = Number(this.clinicForm.get('location_id')?.value || 0);
+      if (rawName.length < 3) {
+        this.duplicateClinicMatch.set(null);
+        return;
+      }
+      const found = this.clinics().find(c => {
+        const sameName = (c.name || '').trim().toLowerCase() === rawName;
+        const sameAct = !actId || Number(c.activity_id) === actId;
+        const sameLoc = !locId || Number(c.location_id) === locId;
+        return sameName && sameAct && sameLoc;
+      }) || null;
+      this.duplicateClinicMatch.set(found);
+    };
+    this.clinicForm.get('name')?.valueChanges.subscribe(() => checkDuplicate());
+    this.clinicForm.get('activity_id')?.valueChanges.subscribe(() => checkDuplicate());
+    this.clinicForm.get('location_id')?.valueChanges.subscribe(() => checkDuplicate());
   }
 
   // ── Cargar Catálogos para Selects ──────────────────────────────────────────
@@ -456,6 +526,7 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.isEditing.set(false);
     this.selectedClinic.set(null);
     this.isOngoingSelected.set(false);
+    this.duplicateClinicMatch.set(null);
 
     // Asegurar que los controles estén habilitados
     this.clinicForm.get('location_id')?.enable();
@@ -553,6 +624,7 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   openEditModal(clinic: ClinicItem): void {
     this.isEditing.set(true);
     this.selectedClinic.set(clinic);
+    this.duplicateClinicMatch.set(null);
 
     // Parsear días para el selector de píldoras
     const daysArr = this.parseDaysFromText(clinic.days_of_week || '');
@@ -601,10 +673,30 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
 
   closeFormModal(): void {
     this.showFormModal.set(false);
+    this.duplicateClinicMatch.set(null);
+  }
+
+  // Cierra el modal de creación y abre directamente la reactivación de la clínica existente
+  reactivateExistingClinicFromDuplicate(existing?: ClinicItem | null): void {
+    const target = existing || this.duplicateClinicMatch();
+    if (!target) return;
+    const formVal = this.clinicForm.getRawValue();
+    this.showFormModal.set(false);
+    this.duplicateClinicMatch.set(null);
+    this.openRenewModal(target);
+    // Si el usuario ya había capturado nuevas fechas en el formulario, prellenarlas en la renovación
+    if (formVal.start_date && formVal.end_date && formVal.start_date > target.start_date) {
+      this.renewForm.patchValue({
+        start_date: formVal.start_date,
+        end_date: formVal.end_date,
+        price: formVal.price ?? target.price,
+        max_capacity: formVal.max_capacity ?? target.max_capacity
+      });
+    }
   }
 
   // ── CRUD: Guardar Clínica (Create o Update) ────────────────────────────────
-  saveClinic(): void {
+  saveClinic(forceCreate: boolean = false): void {
     if (this.clinicForm.invalid) {
       this.clinicForm.markAllAsTouched();
       return;
@@ -612,12 +704,15 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
 
     this.isSaving.set(true);
     // getRawValue() incluye campos deshabilitados (location_id, area_id, instructor_id)
-    const formVal = this.clinicForm.getRawValue();
+    const formVal = {
+      ...this.clinicForm.getRawValue(),
+      ...(forceCreate ? { force_create: true } : {})
+    };
 
     if (this.isEditing() && this.selectedClinic()) {
       const clinicId = this.selectedClinic()!.id;
       this.http.put<{ success: boolean; message: string; data: ClinicItem }>(`${this.apiUrl}/${clinicId}`, formVal).subscribe({
-        next: (res) => {
+        next: () => {
           this.isSaving.set(false);
           this.showFormModal.set(false);
           this.triggerSuccess('Clínica actualizada exitosamente');
@@ -630,14 +725,20 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
       });
     } else {
       this.http.post<{ success: boolean; message: string; data: ClinicItem }>(this.apiUrl, formVal).subscribe({
-        next: (res) => {
+        next: () => {
           this.isSaving.set(false);
           this.showFormModal.set(false);
+          this.duplicateClinicMatch.set(null);
           this.triggerSuccess('Clínica creada exitosamente');
           this.loadClinics();
         },
         error: (err) => {
           this.isSaving.set(false);
+          if (err.status === 409 && err.error?.existing_clinic) {
+            const existing: ClinicItem = err.error.existing_clinic;
+            this.duplicateClinicMatch.set(existing);
+            return;
+          }
           alert(err.error?.message || 'Error al crear la clínica');
         }
       });
@@ -1014,19 +1115,110 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.scanSimulationResult.set(null);
   }
 
-  // Compatibilidad con botones previos
-  irAInscritos(clinic: ClinicItem): void {
+  // Navegación a la vista de Inscritos con soporte opcional para abrir un ciclo específico ("separador de carpeta")
+  irAInscritos(clinic: ClinicItem, targetCycle?: string | number): void {
     this.selectedClinic.set(clinic);
     this.currentView.set('inscritos');
-    this.selectedEnrollmentCycle.set('current');
+    const currentCycleNum = Number(clinic.current_cycle || 1);
+    const cycleVal = (targetCycle !== undefined && targetCycle !== null)
+      ? (Number(targetCycle) === currentCycleNum ? 'current' : String(targetCycle))
+      : 'current';
+    this.selectedEnrollmentCycle.set(cycleVal);
     this.enrollmentSearchTerm.set('');
     this.enrollmentStatusFilter.set('');
-    this.loadEnrollments(clinic.id, 'current');
+    this.loadEnrollments(clinic.id, cycleVal);
     this.loadCycles(clinic.id);
+    this.loadCoupons(clinic.id);
+  }
+
+  // Selector rápido para cambiar de Clínica sin regresar al listado principal
+  onSwitchSelectedClinic(clinicId: number | string): void {
+    const idNum = Number(clinicId);
+    const found = this.clinics().find(c => Number(c.id) === idNum);
+    if (found) {
+      this.irAInscritos(found, 'current');
+    }
+  }
+
+  // Verifica si una pestaña de ciclo está activa en la barra de separadores
+  isCycleTabActive(cycleNumber: number): boolean {
+    const sel = this.selectedEnrollmentCycle();
+    if (sel === 'all') return false;
+    if (sel === 'current') {
+      return Number(cycleNumber) === Number(this.selectedClinic()?.current_cycle || 1);
+    }
+    return Number(sel) === Number(cycleNumber);
+  }
+
+  // Seleccionar una pestaña de ciclo específica
+  selectCycleTab(cycleNumber: number | 'all'): void {
+    if (cycleNumber === 'all') {
+      this.onEnrollmentCycleChange('all');
+      return;
+    }
+    const currentNum = Number(this.selectedClinic()?.current_cycle || 1);
+    const val = Number(cycleNumber) === currentNum ? 'current' : String(cycleNumber);
+    this.onEnrollmentCycleChange(val);
+  }
+
+  // Navegar al ciclo anterior o siguiente con flechas ◀ / ▶
+  stepEnrollmentCycle(direction: 'older' | 'newer'): void {
+    const cycles = this.cyclesList(); // ordenados de mayor a menor cycle_number
+    if (cycles.length <= 1) return;
+    const sel = this.selectedEnrollmentCycle();
+    const currentNum = sel === 'current' || sel === 'all'
+      ? Number(this.selectedClinic()?.current_cycle || cycles[0].cycle_number)
+      : Number(sel);
+    const idx = cycles.findIndex(c => Number(c.cycle_number) === currentNum);
+    if (idx === -1) return;
+    // cycles[0] = más reciente, cycles[length-1] = Ciclo 1 más antiguo
+    const nextIdx = direction === 'older' ? idx + 1 : idx - 1;
+    if (nextIdx >= 0 && nextIdx < cycles.length) {
+      this.selectCycleTab(cycles[nextIdx].cycle_number);
+    }
+  }
+
+  canStepCycle(direction: 'older' | 'newer'): boolean {
+    const cycles = this.cyclesList();
+    if (cycles.length <= 1 || this.selectedEnrollmentCycle() === 'all') return false;
+    const sel = this.selectedEnrollmentCycle();
+    const currentNum = sel === 'current'
+      ? Number(this.selectedClinic()?.current_cycle || cycles[0].cycle_number)
+      : Number(sel);
+    const idx = cycles.findIndex(c => Number(c.cycle_number) === currentNum);
+    if (idx === -1) return false;
+    return direction === 'older' ? (idx + 1 < cycles.length) : (idx - 1 >= 0);
+  }
+
+  // Desde la tabla de Historial de Ciclos en el Modal Operativo, saltar directo a los inscritos de ese ciclo
+  viewCycleEnrollmentsFromModal(cycleNumber: number): void {
+    const clinic = this.selectedClinic();
+    if (!clinic) return;
+    this.closeSubstitutionModal();
+    this.irAInscritos(clinic, cycleNumber);
+  }
+
+  // Etiqueta corta de mes/periodo para cada pestaña de ciclo (ej. "Mar 2027")
+  formatCyclePeriodShort(startDate?: string, endDate?: string): string {
+    if (!startDate) return '';
+    const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+    const sParts = startDate.substring(0, 10).split('-');
+    if (sParts.length < 3) return startDate;
+    const sYear = sParts[0];
+    const sMonth = months[parseInt(sParts[1], 10) - 1] || sParts[1];
+    if (!endDate) return `${sMonth} ${sYear}`;
+    const eParts = endDate.substring(0, 10).split('-');
+    if (eParts.length < 3) return `${sMonth} ${sYear}`;
+    const eMonth = months[parseInt(eParts[1], 10) - 1] || eParts[1];
+    const eYear = eParts[0];
+    if (sMonth === eMonth && sYear === eYear) {
+      return `${sMonth} ${sYear}`;
+    }
+    return sYear === eYear ? `${sMonth}–${eMonth} ${sYear}` : `${sMonth} ${sYear}–${eMonth} ${eYear}`;
   }
 
   loadCycles(clinicId: number): void {
-    this.http.get<{ success: boolean; data: any[] }>(`${this.apiUrl}/${clinicId}/cycles`)
+    this.http.get<{ success: boolean; data: ClinicCycleItem[] }>(`${this.apiUrl}/${clinicId}/cycles`)
       .subscribe({
         next: res => {
           if (res.success && res.data) {
@@ -1063,6 +1255,17 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
       });
   }
 
+  // Recargar inscritos + contadores por ciclo tras guardar una nueva inscripción desde el wizard
+  onWizardEnrollmentSaved(): void {
+    const clinic = this.selectedClinic();
+    if (clinic) {
+      this.selectedEnrollmentCycle.set('current');
+      this.loadEnrollments(clinic.id, 'current');
+      this.loadCycles(clinic.id);
+    }
+    this.loadClinics();
+  }
+
   // ── Gestión de Renovación de Clínica (Unificada en Modal Operativo) ───────────
   openRenewModal(clinic: ClinicItem): void {
     this.openSubstitutionModal(clinic, 'renovacion');
@@ -1089,13 +1292,15 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
         next: res => {
           this.isRenewing.set(false);
           if (res.success) {
-            this.triggerSuccess(res.message || 'Clínica renovada exitosamente para el nuevo periodo');
+            this.triggerSuccess(res.message || 'Clínica reactivada exitosamente para el nuevo periodo (sin duplicar en listado)');
             const updatedClinic = res.data?.clinic || res.data;
             if (updatedClinic && updatedClinic.id) {
-              this.selectedClinic.set({ ...clinic, ...updatedClinic });
-              this.initRenewForm({ ...clinic, ...updatedClinic });
+              const merged = { ...clinic, ...updatedClinic };
+              this.selectedClinic.set(merged);
+              this.initRenewForm(merged);
             }
             this.closeRenewModal();
+            this.closeSubstitutionModal();
             this.loadCycles(clinic.id);
             this.loadChangeLogs(clinic.id);
             this.loadClinics();
@@ -1115,6 +1320,9 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   }
 
   openAddStudentModal(): void {
+    if (!this.isViewingCurrentCycle()) {
+      this.selectCycleTab(Number(this.selectedClinic()?.current_cycle || 1));
+    }
     this.searchSocioQuery = '';
     this.searchedSocios.set([]);
     this.selectedStudentPayload = null;
@@ -1231,6 +1439,7 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
             }
             if (this.selectedClinic()) {
               this.loadEnrollments(this.selectedClinic()!.id, this.selectedEnrollmentCycle());
+              this.loadCycles(this.selectedClinic()!.id);
             }
             this.loadClinics();
           } else {
@@ -1318,6 +1527,7 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
             this.loadCurrentEnrollments();
           } else if (this.selectedClinic()) {
             this.loadEnrollments(this.selectedClinic()!.id, this.selectedEnrollmentCycle());
+            this.loadCycles(this.selectedClinic()!.id);
           }
           this.loadClinics();
         } else {
@@ -1385,8 +1595,24 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // CUPONES DE EXCEPCIÓN / REASIGNACIÓN (SOBRECUPO QR)
+  // CUPONES DE EXCEPCIÓN / REASIGNACIÓN (SOBRECUPO QR — ETAPA 4)
   // ═══════════════════════════════════════════════════════════════════════════
+
+  loadCoupons(clinicId: number): void {
+    this.isLoadingCoupons.set(true);
+    this.http.get<{ success: boolean; data: ClinicCouponItem[] }>(`${this.apiUrl}/${clinicId}/cupones`)
+      .subscribe({
+        next: res => {
+          this.isLoadingCoupons.set(false);
+          if (res.success && res.data) {
+            this.couponsList.set(res.data);
+          }
+        },
+        error: () => {
+          this.isLoadingCoupons.set(false);
+        }
+      });
+  }
 
   openCouponModal(enr?: ClinicEnrollmentItem): void {
     const clinic = this.selectedClinic();
@@ -1394,38 +1620,79 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
 
     this.couponStudentName = enr ? enr.full_name : '';
     this.couponSocioId = enr?.socio_id || null;
+    this.couponSourceEnrollmentId = enr ? enr.id : null;
+    this.couponEmail = enr?.contact_email || '';
     this.couponTargetClinicId = clinic.id;
     this.couponReason = '';
     this.couponSelectedDates.set([]);
 
-    this.buildCalendarForClinic(clinic);
+    this.buildCalendarForClinic(clinic, true);
     this.showCouponModal.set(true);
+  }
+
+  onCouponTargetClinicChange(targetId: number | string): void {
+    const idNum = Number(targetId);
+    this.couponTargetClinicId = idNum;
+    const target = this.clinics().find(c => Number(c.id) === idNum) || this.selectedClinic();
+    if (target) {
+      this.couponSelectedDates.set([]);
+      this.buildCalendarForClinic(target, true);
+    }
+  }
+
+  stepCouponCalendarMonth(delta: number): void {
+    let m = this.calendarMonth() + delta;
+    let y = this.calendarYear();
+    if (m < 0) {
+      m = 11;
+      y--;
+    } else if (m > 11) {
+      m = 0;
+      y++;
+    }
+    this.calendarYear.set(y);
+    this.calendarMonth.set(m);
+    const target = this.clinics().find(c => Number(c.id) === Number(this.couponTargetClinicId)) || this.selectedClinic();
+    if (target) {
+      this.renderCalendarGrid(target, y, m);
+    }
   }
 
   closeCouponModal(): void {
     this.showCouponModal.set(false);
   }
 
-  private buildCalendarForClinic(clinic: ClinicItem): void {
-    const start = new Date(clinic.start_date + 'T00:00:00');
-    const year = start.getFullYear() || new Date().getFullYear();
-    const month = start.getMonth() || new Date().getMonth();
+  private buildCalendarForClinic(clinic: ClinicItem, preselectDefault: boolean = true): void {
+    const todayStr = new Date().toISOString().substring(0, 10);
+    const refDateStr = (clinic.start_date && clinic.start_date > todayStr) ? clinic.start_date : todayStr;
+    const refDate = new Date(refDateStr + 'T00:00:00');
+    const year = refDate.getFullYear() || new Date().getFullYear();
+    const month = !isNaN(refDate.getMonth()) ? refDate.getMonth() : new Date().getMonth();
 
+    this.calendarYear.set(year);
+    this.calendarMonth.set(month);
+    this.renderCalendarGrid(clinic, year, month);
+
+    if (preselectDefault) {
+      const defDate = (todayStr >= clinic.start_date && todayStr <= clinic.end_date)
+        ? todayStr
+        : (clinic.start_date || todayStr);
+      this.couponSelectedDates.set([defDate]);
+    }
+  }
+
+  private renderCalendarGrid(clinic: ClinicItem, year: number, month: number): void {
     const monthNames = [
       'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
       'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
     ];
     this.calendarMonthLabel.set(`${monthNames[month]} ${year}`);
 
-    // Días del mes
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const firstDayIndex = new Date(year, month, 1).getDay(); // 0 es domingo
-    // Ajustar a Lunes=0 ... Domingo=6
+    const firstDayIndex = new Date(year, month, 1).getDay();
     const offset = (firstDayIndex + 6) % 7;
 
     const daysList: { day: number; dateStr: string; isAvailable: boolean; isCurrentMonth: boolean }[] = [];
-
-    // Offset celdas vacías
     for (let i = 0; i < offset; i++) {
       daysList.push({ day: 0, dateStr: '', isAvailable: false, isCurrentMonth: false });
     }
@@ -1437,22 +1704,16 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
       const dayPad = d < 10 ? '0' + d : String(d);
       const mPad = (month + 1) < 10 ? '0' + (month + 1) : String(month + 1);
       const dateStr = `${year}-${mPad}-${dayPad}`;
-
       const isInside = dateStr >= cStartStr && dateStr <= cEndStr;
       daysList.push({
         day: d,
-        dateStr: dateStr,
+        dateStr,
         isAvailable: isInside,
         isCurrentMonth: true
       });
     }
 
     this.calendarDays.set(daysList);
-
-    // Preseleccionar por defecto la primera fecha de la clínica o hoy
-    if (clinic.start_date) {
-      this.couponSelectedDates.set([clinic.start_date]);
-    }
   }
 
   toggleCouponDate(dateStr: string): void {
@@ -1472,10 +1733,19 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.couponSelectedDates.set(current);
   }
 
+  seleccionarHoy(): void {
+    const todayStr = new Date().toISOString().substring(0, 10);
+    const current = this.couponSelectedDates();
+    if (!current.includes(todayStr)) {
+      this.couponSelectedDates.set([...current, todayStr].sort());
+    }
+  }
+
   seleccionarSemanaCompleta(): void {
     const availables = this.calendarDays().filter(d => d.isAvailable && d.dateStr).map(d => d.dateStr);
-    // Tomar los primeros 5 días hábiles disponibles
-    const subset = availables.slice(0, 5);
+    const subset = availables.length > 0
+      ? availables.slice(0, 5)
+      : this.calendarDays().filter(d => d.isCurrentMonth && d.dateStr).slice(0, 5).map(d => d.dateStr);
     this.couponSelectedDates.set(subset);
   }
 
@@ -1504,16 +1774,19 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
 
     this.isSavingCoupon.set(true);
 
-    const datesList = this.couponSelectedDates();
-    const sortedDates = [...datesList].sort();
-    const validUntil = sortedDates[sortedDates.length - 1];
+    const datesList = [...this.couponSelectedDates()].sort();
+    const validUntil = datesList[datesList.length - 1];
+    const targetClinic = this.clinics().find(c => Number(c.id) === Number(this.couponTargetClinicId)) || clinic;
 
     const payload = {
       source_clinic_id: clinic.id,
-      target_clinic_id: this.couponTargetClinicId || clinic.id,
+      target_clinic_id: Number(this.couponTargetClinicId) || clinic.id,
+      source_enrollment_id: this.couponSourceEnrollmentId,
       socio_id: this.couponSocioId,
+      email: this.couponEmail.trim() || undefined,
       student_name: this.couponStudentName.trim(),
-      reason: `${this.couponReason.trim()} [Días autorizados: ${datesList.join(', ')}]`,
+      reason: this.couponReason.trim(),
+      authorized_dates: datesList,
       validity_type: datesList.length === 1 ? 'single_session' : 'specific_dates',
       valid_until: validUntil
     };
@@ -1525,13 +1798,16 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
           if (res.success) {
             this.triggerSuccess(res.message || 'Cupón de sobrecupo emitido con éxito');
             this.closeCouponModal();
-            // Abrir el modal QR para mostrar el cupón generado
+            this.loadCoupons(clinic.id);
             if (res.data) {
+              const linkedNote = res.data.master_qr_linked
+                ? ' (También vinculado automáticamente a su QR Maestro)'
+                : '';
               this.qrData.set({
                 qrUrl: res.data.qr_url || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(res.data.coupon_code)}`,
                 token: res.data.coupon_code,
                 title: `Cupón Sobrecupo: ${res.data.student_name}`,
-                subtitle: `Autorizado en ${clinic.name} · Días: ${datesList.join(', ')}`
+                subtitle: `Destino: ${targetClinic.name} · Días: ${datesList.join(', ')}${linkedNote}`
               });
               this.showQrModal.set(true);
             }
@@ -1542,6 +1818,46 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
         error: err => {
           this.isSavingCoupon.set(false);
           this.triggerError(err.error?.message || 'Error al emitir el cupón');
+        }
+      });
+  }
+
+  viewCouponQr(cp: ClinicCouponItem): void {
+    const qrUrl = cp.qr_url || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(cp.coupon_code)}`;
+    const dates = (cp.clinic_coupon_sessions || []).map(s => s.authorized_date).join(', ');
+    const targetName = cp.target_clinic?.name || this.selectedClinic()?.name || 'Clínica';
+    const linked = cp.source_enrollment?.qr_token ? ' · Vinculado a QR Maestro' : '';
+    this.qrData.set({
+      qrUrl,
+      token: cp.coupon_code,
+      title: `Cupón: ${cp.student_name}`,
+      subtitle: `${targetName}${dates ? ' · Fechas: ' + dates : ''}${linked}`
+    });
+    this.showQrModal.set(true);
+  }
+
+  cancelCoupon(cp: ClinicCouponItem): void {
+    if (!confirm(`¿Cancelar el cupón ${cp.coupon_code} de ${cp.student_name}? Ya no podrá utilizarse en el escáner QR.`)) {
+      return;
+    }
+    const clinic = this.selectedClinic();
+    this.busyCouponId.set(cp.id);
+    this.http.post<{ success: boolean; message: string }>(`${this.apiUrl}/cupones/${cp.id}/cancel`, {})
+      .subscribe({
+        next: res => {
+          this.busyCouponId.set(null);
+          if (res.success) {
+            this.triggerSuccess(res.message || 'Cupón cancelado correctamente');
+            if (clinic) {
+              this.loadCoupons(clinic.id);
+            }
+          } else {
+            this.triggerError(res.message || 'No fue posible cancelar el cupón');
+          }
+        },
+        error: err => {
+          this.busyCouponId.set(null);
+          this.triggerError(err.error?.message || 'Error al cancelar el cupón');
         }
       });
   }

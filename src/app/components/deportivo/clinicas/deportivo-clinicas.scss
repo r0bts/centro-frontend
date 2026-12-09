@@ -540,3 +540,80 @@
 .modal-dialog {
   overscroll-behavior: contain;
 }
+
+// ── Separadores de Carpeta por Periodo / Ciclo Mensual (C1, C2, C3...) ─────────
+.cycle-tabs-bar {
+  background: #ffffff;
+  border-color: #e2e8f0 !important;
+}
+
+.cycle-separator-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+
+  .cycle-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #94a3b8;
+    display: inline-block;
+
+    &.dot-current {
+      background: #16a34a;
+      box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.2);
+    }
+  }
+
+  .cycle-period-label {
+    color: #64748b;
+    font-weight: 500;
+  }
+
+  .cycle-count-pill {
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 2px 7px;
+  }
+
+  &:hover:not(.active) {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1e3a8a;
+  }
+
+  &.active {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(29, 78, 216, 0.25);
+
+    .cycle-period-label {
+      color: #dbeafe;
+    }
+
+    .cycle-count-pill {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .cycle-dot {
+      background: #ffffff;
+
+      &.dot-current {
+        background: #4ade80;
+        box-shadow: 0 0 0 2px rgba(74, 222, 128, 0.35);
+      }
+    }
+  }
+}
+

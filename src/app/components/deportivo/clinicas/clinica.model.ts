@@ -74,15 +74,22 @@ export interface ClinicCycleItem {
   id: number;
   clinic_id: number;
   cycle_number: number;
+  name?: string;
   start_date: string;
   end_date: string;
   price: string | number;
   max_capacity: number;
   total_enrolled: number;
-  status: 'draft' | 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
-  created_by: number;
-  created_at: string;
-  updated_at: string;
+  active_enrolled_count?: number;
+  paid_count?: number;
+  pending_count?: number;
+  cancelled_count?: number;
+  paid_amount?: number;
+  is_current_cycle?: boolean;
+  status: 'draft' | 'upcoming' | 'ongoing' | 'completed' | 'cancelled' | 'active';
+  created_by?: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ClinicItem {
@@ -177,6 +184,15 @@ export interface CurrentEnrollmentsSummary {
   total_pending_amount: number;
 }
 
+export interface ClinicCouponSessionItem {
+  id: number;
+  coupon_id: number;
+  session_id?: number | null;
+  authorized_date: string;
+  is_redeemed: boolean | number;
+  redeemed_at?: string | null;
+}
+
 export interface ClinicCouponItem {
   id: number;
   coupon_code: string;
@@ -191,8 +207,14 @@ export interface ClinicCouponItem {
   status: 'issued' | 'redeemed' | 'expired' | 'cancelled';
   issued_at: string;
   valid_until?: string | null;
+  redeemed_at?: string | null;
   qr_url?: string;
-  target_clinic?: ClinicItem;
+  total_sessions?: number;
+  redeemed_sessions?: number;
+  clinic_coupon_sessions?: ClinicCouponSessionItem[];
+  source_clinic?: { id: number; name: string; current_cycle?: number };
+  target_clinic?: { id: number; name: string; current_cycle?: number };
+  source_enrollment?: { id: number; full_name: string; qr_token: string; contact_email?: string; cycle_number?: number };
 }
 
 export interface ClinicCausaCambio {

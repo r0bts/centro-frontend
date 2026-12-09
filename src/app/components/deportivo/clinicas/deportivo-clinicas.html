@@ -259,11 +259,18 @@
 
                 <!-- Periodo y Agenda -->
                 <td>
-                  <div class="d-flex align-items-center gap-1">
+                  <div class="d-flex align-items-center gap-1 flex-wrap">
                     <span class="small fw-semibold text-dark">{{ c.start_date }} <span class="text-muted fw-normal">al</span> {{ c.end_date }}</span>
-                    <span *ngIf="c.current_cycle && c.current_cycle > 1" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-1.5 py-0" style="font-size: 0.65rem;" title="Ciclo mensual activo">
-                      C{{ c.current_cycle }}
-                    </span>
+                    <button
+                      type="button"
+                      class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-0.5 border-0"
+                      style="font-size: 0.66rem; cursor: pointer;"
+                      title="Ver todos los periodos e inscripciones de esta clínica"
+                      (click)="irAInscritos(c)"
+                    >
+                      <i class="bi bi-layers-fill me-0.5"></i>Ciclo {{ c.current_cycle || 1 }}
+                      <span *ngIf="c.clinic_cycles && c.clinic_cycles.length > 1"> · {{ c.clinic_cycles.length }} periodos</span>
+                    </button>
                   </div>
                   <div *ngIf="c.days_of_week" class="text-primary fw-medium" style="font-size: 0.72rem;">
                     <i class="bi bi-calendar3 me-1"></i>{{ c.days_of_week }}
@@ -297,16 +304,25 @@
                 <!-- Acciones (Botones de Tabla) -->
                 <td class="text-center">
                   <div class="d-flex justify-content-center gap-1">
-                    <!-- 1. Ir a Vista Completa de Inscripciones / Alumnos -->
+                    <!-- 1. Ir a Vista Completa de Inscripciones / Separadores por Ciclo -->
                     <button
                       class="btn-table-action btn-enroll"
-                      title="Ver Padrón de Inscritos"
+                      title="Ver Inscritos y Navegar por Periodos (Ciclos)"
                       (click)="irAInscritos(c)"
                     >
                       <i class="bi bi-people-fill"></i>
                     </button>
 
-                    <!-- 2. Ir a Vista Completa de Check-in / Escáner QR -->
+                    <!-- 2. Reactivar / Nuevo Periodo Mensual (sin duplicar la clínica en el listado) -->
+                    <button
+                      class="btn-table-action btn-renew"
+                      title="Reactivar Clínica para Nuevo Periodo (Avanzar a Ciclo C{{ (c.current_cycle || 1) + 1 }} sin duplicar en listado)"
+                      (click)="openRenewModal(c)"
+                    >
+                      <i class="bi bi-arrow-repeat"></i>
+                    </button>
+
+                    <!-- 3. Ir a Vista Completa de Check-in / Escáner QR -->
                     <button
                       class="btn-table-action btn-qr"
                       title="Validador de Acceso / Escáner QR"
@@ -315,10 +331,10 @@
                       <i class="bi bi-qr-code-scan"></i>
                     </button>
 
-                    <!-- 3. Gestión Operativa: Sustituciones, Contingencias y Renovación de Periodo -->
+                    <!-- 4. Gestión Operativa: Sustituciones, Contingencias y Bitácora -->
                     <button
                       class="btn-table-action btn-sub"
-                      title="Gestión Operativa: Sustituciones y Renovación de Ciclo"
+                      title="Gestión Operativa: Sustituciones, Ciclos y Log de Cambios"
                       (click)="openSubstitutionModal(c)"
                     >
                       <i class="bi bi-person-fill-gear"></i>
@@ -628,40 +644,82 @@
   </div>
 
   <!-- ════════════════════════════════════════════════════════════════════════════ -->
-  <!-- VISTA 2: INSCRITOS DE LA CLÍNICA (Fiel al diseño de Event-Attendees-Page)    -->
+  <!-- VISTA 2: INSCRITOS DE LA CLÍNICA ("CARPETA CON SEPARADORES POR PERIODO")    -->
   <!-- ════════════════════════════════════════════════════════════════════════════ -->
   <div *ngIf="currentView() === 'inscritos'" class="view-section">
 
-    <!-- Header con botón Volver al listado -->
-    <div class="page-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-      <div class="d-flex align-items-center gap-3">
+    <!-- Header con botón Volver al listado y Selector Rápido de Clínica -->
+    <div class="page-header d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3 flex-wrap">
         <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" (click)="irAListado()">
           <i class="bi bi-arrow-left me-1"></i> Volver a Clínicas
         </button>
         <div>
-          <h4 class="mb-0 fw-bold d-flex align-items-center gap-2 flex-wrap">
-            <span><i class="bi bi-people-fill me-2 text-primary"></i>Inscritos al Paquete</span>
-            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" style="font-size: 0.72rem;">
-              Ciclo Activo: C{{ selectedClinic()?.current_cycle || 1 }}
-            </span>
-          </h4>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h4 class="mb-0 fw-bold d-flex align-items-center gap-2 flex-wrap">
+              <span><i class="bi bi-folder2-open me-2 text-primary"></i>{{ selectedClinic()?.name || 'Inscritos al Paquete' }}</span>
+            </h4>
+            <!-- Selector rápido para brincar entre clínicas sin regresar al listado -->
+            <div class="d-flex align-items-center bg-white border rounded-pill px-2 py-0.5 shadow-sm" *ngIf="clinics().length > 1">
+              <i class="bi bi-arrow-left-right text-primary me-1" style="font-size: 0.72rem;"></i>
+              <select
+                class="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-semibold text-secondary"
+                style="font-size: 0.75rem; cursor: pointer; max-width: 240px;"
+                title="Cambiar rápidamente a otra clínica"
+                [ngModel]="selectedClinic()?.id"
+                (ngModelChange)="onSwitchSelectedClinic($event)"
+              >
+                <option *ngFor="let cl of clinics()" [ngValue]="cl.id">
+                  {{ cl.name }} (C{{ cl.current_cycle || 1 }})
+                </option>
+              </select>
+            </div>
+          </div>
           <small class="text-muted">
-            {{ selectedClinic()?.name }} · {{ selectedClinic()?.location?.name || 'Sede' }} ({{ selectedClinic()?.area?.name || 'Área Base' }})
-            <span *ngIf="selectedClinic()?.start_date"> · {{ selectedClinic()?.start_date }} al {{ selectedClinic()?.end_date }}</span>
+            {{ selectedClinic()?.actividade?.nombre || 'Deporte' }} · {{ selectedClinic()?.location?.name || 'Sede' }} ({{ selectedClinic()?.area?.name || 'Área Base' }})
+            <span *ngIf="selectedCycleInfo() as cyInfo">
+              · Periodo seleccionado: <strong class="text-dark">Ciclo {{ cyInfo.cycle_number }} ({{ cyInfo.start_date }} al {{ cyInfo.end_date }})</strong>
+              · Paquete: <strong class="text-dark">${{ formatPrice(cyInfo.price) }} MXN</strong>
+            </span>
+            <span *ngIf="!selectedCycleInfo() && selectedEnrollmentCycle() === 'all'">
+              · <strong class="text-dark">Vista consolidada de todos los ciclos históricos</strong>
+            </span>
           </small>
         </div>
       </div>
       <div class="d-flex gap-2 flex-wrap align-items-center">
-        <span class="badge border px-3 py-2 small" [class]="getStatusBadgeClass(selectedClinic()?.status || '')">
-          <i class="bi bi-circle-fill me-1" style="font-size: .45rem;"></i>
-          {{ getStatusLabel(selectedClinic()?.status || '') }}
-        </span>
-        <!-- Botón Emitir Cupón (Excepción con Sobrecupo) -->
-        <button class="btn btn-sm btn-warning d-flex align-items-center gap-1 fw-semibold text-dark shadow-sm px-3" (click)="openCouponModal()">
+        <!-- Botón directo para abrir el siguiente periodo mensual desde aquí -->
+        <button
+          *ngIf="selectedClinic()"
+          class="btn btn-sm btn-outline-info d-flex align-items-center gap-1 fw-semibold px-3"
+          title="Abrir un nuevo periodo mensual en esta misma clínica sin duplicarla"
+          (click)="openRenewModal(selectedClinic()!)"
+        >
+          <i class="bi bi-arrow-repeat"></i> Reactivar Nuevo Periodo
+        </button>
+        <!-- Botón Emitir Cupón (Excepción con Sobrecupo - solo en ciclo activo) -->
+        <button
+          *ngIf="isViewingCurrentCycle()"
+          class="btn btn-sm btn-warning d-flex align-items-center gap-1 fw-semibold text-dark shadow-sm px-3"
+          (click)="openCouponModal()"
+        >
           <i class="bi bi-ticket-perforated-fill"></i> Emitir Cupón (Sobrecupo)
         </button>
-        <button class="btn btn-sm btn-success d-flex align-items-center gap-1 shadow-sm px-3" (click)="openAddStudentModal()">
-          <i class="bi bi-person-plus-fill"></i> Nueva inscripción
+        <!-- Nueva inscripción habilitada en Ciclo Vigente -->
+        <button
+          *ngIf="isViewingCurrentCycle()"
+          class="btn btn-sm btn-success d-flex align-items-center gap-1 shadow-sm px-3"
+          (click)="openAddStudentModal()"
+        >
+          <i class="bi bi-person-plus-fill"></i> Nueva inscripción (C{{ selectedClinic()?.current_cycle || 1 }})
+        </button>
+        <!-- Si está viendo un ciclo histórico o todos, botón para saltar al ciclo vigente -->
+        <button
+          *ngIf="!isViewingCurrentCycle()"
+          class="btn btn-sm btn-outline-success d-flex align-items-center gap-1 px-3 fw-semibold"
+          (click)="selectCycleTab(selectedClinic()?.current_cycle || 1)"
+        >
+          <i class="bi bi-arrow-return-right"></i> Ir al Ciclo Vigente (C{{ selectedClinic()?.current_cycle || 1 }}) para Inscribir
         </button>
         <button class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-sm px-3" (click)="irACheckin()">
           <i class="bi bi-qr-code-scan"></i> Escanear QR
@@ -669,27 +727,130 @@
       </div>
     </div>
 
-    <!-- KPI Strip de la vista de Inscritos -->
+    <!-- ── BARRA VISUAL DE SEPARADORES POR PERIODO / CICLO (C1, C2, C3...) ──────── -->
+    <div class="cycle-tabs-bar bg-white border rounded-3 p-2.5 mb-3 shadow-sm">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div class="d-flex align-items-center gap-1.5 flex-wrap">
+          <span class="text-secondary fw-bold small me-1 d-flex align-items-center gap-1">
+            <i class="bi bi-layers-fill text-primary"></i> Periodos:
+          </span>
+
+          <!-- Flecha Ciclo más reciente (◀) -->
+          <button
+            *ngIf="cyclesList().length > 1"
+            type="button"
+            class="btn btn-sm btn-light border px-2 py-1"
+            title="Ir a un ciclo más reciente"
+            [disabled]="!canStepCycle('newer')"
+            (click)="stepEnrollmentCycle('newer')"
+          >
+            <i class="bi bi-chevron-left"></i>
+          </button>
+
+          <!-- Pestañas por cada Ciclo registrado (del más reciente al Ciclo 1) -->
+          <button
+            *ngFor="let cy of cyclesList()"
+            type="button"
+            class="cycle-separator-tab"
+            [class.active]="isCycleTabActive(cy.cycle_number)"
+            [class.is-current]="cy.is_current_cycle || cy.cycle_number === selectedClinic()?.current_cycle"
+            (click)="selectCycleTab(cy.cycle_number)"
+          >
+            <div class="d-flex align-items-center gap-1.5">
+              <span
+                class="cycle-dot"
+                [class.dot-current]="cy.is_current_cycle || cy.cycle_number === selectedClinic()?.current_cycle"
+              ></span>
+              <span class="fw-bold">Ciclo {{ cy.cycle_number }}</span>
+              <span class="cycle-period-label">· {{ formatCyclePeriodShort(cy.start_date, cy.end_date) }}</span>
+              <span class="badge rounded-pill cycle-count-pill">
+                {{ cy.active_enrolled_count ?? cy.total_enrolled }}/{{ cy.max_capacity }}
+              </span>
+              <span
+                *ngIf="cy.is_current_cycle || cy.cycle_number === selectedClinic()?.current_cycle"
+                class="badge bg-success-subtle text-success border border-success-subtle rounded-pill"
+                style="font-size: 0.62rem;"
+              >
+                Vigente
+              </span>
+            </div>
+          </button>
+
+          <!-- Flecha Ciclo anterior (▶) -->
+          <button
+            *ngIf="cyclesList().length > 1"
+            type="button"
+            class="btn btn-sm btn-light border px-2 py-1"
+            title="Ir a un ciclo anterior (histórico)"
+            [disabled]="!canStepCycle('older')"
+            (click)="stepEnrollmentCycle('older')"
+          >
+            <i class="bi bi-chevron-right"></i>
+          </button>
+        </div>
+
+        <!-- Opción secundaria: Ver todos los ciclos mezclados para búsqueda histórica global en esta clínica -->
+        <div class="d-flex align-items-center gap-2" *ngIf="cyclesList().length > 1">
+          <button
+            type="button"
+            class="btn btn-sm rounded-pill px-3"
+            [class.btn-dark]="selectedEnrollmentCycle() === 'all'"
+            [class.btn-outline-secondary]="selectedEnrollmentCycle() !== 'all'"
+            style="font-size: 0.75rem;"
+            (click)="selectCycleTab('all')"
+          >
+            <i class="bi bi-collection me-1"></i>Todos los periodos ({{ cyclesList().length }})
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Banner de Solo Consulta cuando se navega a un periodo histórico cerrado -->
+    <div *ngIf="!isViewingCurrentCycle()" class="alert alert-secondary py-2 px-3 small mb-3 d-flex align-items-center justify-content-between flex-wrap gap-2 border">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-archive-fill text-secondary fs-6"></i>
+        <span *ngIf="selectedEnrollmentCycle() !== 'all'">
+          Estás consultando el padrón histórico del <strong>Ciclo {{ selectedEnrollmentCycle() }}</strong>
+          <span *ngIf="selectedCycleInfo() as cy">({{ cy.start_date }} al {{ cy.end_date }})</span>.
+          Las nuevas inscripciones solo se registran en el ciclo vigente (<strong>C{{ selectedClinic()?.current_cycle || 1 }}</strong>).
+        </span>
+        <span *ngIf="selectedEnrollmentCycle() === 'all'">
+          Estás consultando el <strong>histórico acumulado de todos los periodos</strong> de esta clínica. Selecciona una pestaña arriba para ver cada mes por separado.
+        </span>
+      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-primary rounded-pill px-3 py-0.5"
+        style="font-size: 0.74rem;"
+        (click)="selectCycleTab(selectedClinic()?.current_cycle || 1)"
+      >
+        Volver al Ciclo Vigente (C{{ selectedClinic()?.current_cycle || 1 }})
+      </button>
+    </div>
+
+    <!-- KPI Strip de la vista de Inscritos (refleja exactamente el Ciclo seleccionado) -->
     <div class="kpi-strip">
       <div class="kpi-card kpi-blue">
         <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
         <div class="kpi-body">
           <span class="kpi-value">{{ inscritosKpis().total }}</span>
-          <span class="kpi-label">Inscritos Activos</span>
+          <span class="kpi-label">
+            {{ selectedEnrollmentCycle() === 'all' ? 'Inscritos (Todos los Ciclos)' : ('Inscritos Ciclo ' + (selectedCycleInfo()?.cycle_number || selectedClinic()?.current_cycle || 1)) }}
+          </span>
         </div>
       </div>
       <div class="kpi-card kpi-teal">
         <div class="kpi-icon"><i class="bi bi-person-check"></i></div>
         <div class="kpi-body">
           <span class="kpi-value">{{ inscritosKpis().capacidad }}</span>
-          <span class="kpi-label">Capacidad Máx</span>
+          <span class="kpi-label">Capacidad del Periodo</span>
         </div>
       </div>
       <div class="kpi-card kpi-green">
         <div class="kpi-icon"><i class="bi bi-cash-stack"></i></div>
         <div class="kpi-body">
           <span class="kpi-value">${{ formatPrice(inscritosKpis().recaudacion) }}</span>
-          <span class="kpi-label">Recaudación Pagada</span>
+          <span class="kpi-label">Recaudación del Periodo</span>
         </div>
       </div>
       <div class="kpi-card kpi-yellow">
@@ -706,34 +867,26 @@
       <div class="card-header bg-white border-bottom py-3 px-3">
         <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
           <div>
-            <h5 class="card-title mb-0 fw-semibold" style="font-size: 0.95rem;">
-              <i class="bi bi-list-check me-2 text-primary"></i>Padrón de Alumnos (Inscripción Indivisible)
+            <h5 class="card-title mb-0 fw-semibold d-flex align-items-center gap-2 flex-wrap" style="font-size: 0.95rem;">
+              <span><i class="bi bi-list-check me-2 text-primary"></i>Padrón de Alumnos</span>
+              <span *ngIf="selectedCycleInfo() as cy" class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill" style="font-size: 0.72rem;">
+                Ciclo {{ cy.cycle_number }} · {{ cy.start_date }} al {{ cy.end_date }}
+              </span>
+              <span *ngIf="selectedEnrollmentCycle() === 'all'" class="badge bg-dark text-white rounded-pill" style="font-size: 0.72rem;">
+                Todos los Periodos
+              </span>
             </h5>
             <small class="text-muted">
               * El alumno adquiere todo el paquete del ciclo; las inasistencias individuales no se reprograman (RN-01, RN-03).
             </small>
           </div>
           <div class="d-flex align-items-center gap-2 flex-wrap">
-            <!-- Selector de Periodo / Ciclo Mensual (RN-12) -->
-            <div class="d-flex align-items-center gap-1.5 bg-light border rounded px-2 py-1">
-              <i class="bi bi-calendar-range text-secondary" style="font-size: 0.8rem;"></i>
-              <span class="text-muted fw-semibold" style="font-size: 0.76rem;">Ciclo:</span>
-              <select
-                class="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-bold text-dark"
-                style="font-size: 0.78rem; cursor: pointer; width: auto;"
-                [value]="selectedEnrollmentCycle()"
-                (change)="onEnrollmentCycleChange($any($event.target).value)"
-              >
-                <option value="current">Ciclo Activo (C{{ selectedClinic()?.current_cycle || 1 }})</option>
-                <option value="all">Ver Todo el Histórico</option>
-                <option *ngFor="let cy of cyclesList()" [value]="cy.cycle_number">
-                  Ciclo {{ cy.cycle_number }} ({{ cy.start_date }} - {{ cy.end_date }})
-                </option>
-              </select>
-            </div>
-
-            <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="selectedClinic() && loadEnrollments(selectedClinic()!.id, selectedEnrollmentCycle())" title="Recargar lista">
-              <i class="bi bi-arrow-clockwise"></i>
+            <button
+              class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1"
+              (click)="selectedClinic() && loadEnrollments(selectedClinic()!.id, selectedEnrollmentCycle()); selectedClinic() && loadCycles(selectedClinic()!.id)"
+              title="Recargar padrón del ciclo"
+            >
+              <i class="bi bi-arrow-clockwise"></i> Actualizar
             </button>
           </div>
         </div>
@@ -746,7 +899,7 @@
               <input
                 type="text"
                 class="form-control border-start-0 ps-0"
-                placeholder="Filtrar por socio, membresía, referencia o #Orden NetSuite..."
+                placeholder="Filtrar en este periodo por socio, membresía, referencia o #Orden NetSuite..."
                 [ngModel]="enrollmentSearchTerm()"
                 (ngModelChange)="enrollmentSearchTerm.set($event)"
               />
@@ -780,11 +933,16 @@
         <div *ngIf="!isLoadingEnrollments() && filteredEnrollmentsList().length === 0" class="text-center py-5">
           <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
           <h6 class="fw-semibold text-dark">
-            {{ enrollmentsList().length === 0 ? 'Aún no hay alumnos inscritos en este ciclo' : 'No se encontraron alumnos con ese filtro' }}
+            {{ enrollmentsList().length === 0 ? 'No hay alumnos inscritos en este periodo' : 'No se encontraron alumnos con ese filtro' }}
           </h6>
-          <p class="text-muted small mb-3" *ngIf="enrollmentsList().length === 0">Registra al primer socio usando el botón "Nueva inscripción".</p>
-          <button *ngIf="enrollmentsList().length === 0" class="btn btn-sm btn-primary px-3" (click)="openAddStudentModal()">
-            <i class="bi bi-person-plus-fill me-1"></i> Inscribir Alumno
+          <p class="text-muted small mb-3" *ngIf="enrollmentsList().length === 0 && isViewingCurrentCycle()">
+            Registra al primer socio del Ciclo {{ selectedClinic()?.current_cycle || 1 }} usando el botón "Nueva inscripción".
+          </p>
+          <p class="text-muted small mb-3" *ngIf="enrollmentsList().length === 0 && !isViewingCurrentCycle()">
+            Este periodo histórico cerró sin alumnos registrados.
+          </p>
+          <button *ngIf="enrollmentsList().length === 0 && isViewingCurrentCycle()" class="btn btn-sm btn-primary px-3" (click)="openAddStudentModal()">
+            <i class="bi bi-person-plus-fill me-1"></i> Inscribir Alumno en Ciclo {{ selectedClinic()?.current_cycle || 1 }}
           </button>
         </div>
 
@@ -959,6 +1117,148 @@
 
     </div>
 
+    <!-- ── CARD: TABLERO DE CUPONES DE EXCEPCIÓN Y SOBRECUPO (ETAPA 4) ─────────── -->
+    <div class="card shadow-sm border-0 mt-4">
+      <div class="card-header bg-white border-bottom py-3 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <h5 class="card-title mb-0 fw-semibold d-flex align-items-center gap-2" style="font-size: 0.95rem;">
+            <i class="bi bi-ticket-perforated-fill text-warning"></i>
+            <span>Cupones de Excepción, Reposición y Sobrecupo</span>
+            <span class="badge bg-warning-subtle text-dark border rounded-pill" style="font-size: 0.72rem;">
+              {{ couponsList().length }}
+            </span>
+          </h5>
+          <small class="text-muted">
+            Permisos manuales autorizados por Coordinación Deportiva. Si provienen de un socio inscrito, quedan vinculados automáticamente a su <strong>QR Maestro</strong> (RN-10).
+          </small>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <button
+            class="btn btn-sm btn-warning fw-semibold text-dark d-flex align-items-center gap-1"
+            (click)="openCouponModal()"
+          >
+            <i class="bi bi-plus-circle-fill"></i> Nuevo Cupón
+          </button>
+          <button
+            class="btn btn-sm btn-outline-secondary"
+            title="Recargar cupones"
+            (click)="selectedClinic() && loadCoupons(selectedClinic()!.id)"
+          >
+            <i class="bi bi-arrow-clockwise"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div *ngIf="isLoadingCoupons()" class="text-center py-4">
+          <div class="spinner-border spinner-border-sm text-warning" role="status"></div>
+          <span class="ms-2 small text-muted">Cargando cupones de excepción...</span>
+        </div>
+
+        <div *ngIf="!isLoadingCoupons() && couponsList().length === 0" class="text-center py-4 text-muted small">
+          <i class="bi bi-ticket-perforated fs-3 d-block mb-1 text-muted"></i>
+          No se han emitido cupones de excepción o sobrecupo para esta clínica.
+        </div>
+
+        <div *ngIf="!isLoadingCoupons() && couponsList().length > 0" class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0" style="font-size: 0.81rem;">
+            <thead class="table-light">
+              <tr style="font-size: 0.76rem;">
+                <th class="ps-3">Folio Cupón</th>
+                <th>Alumno / Beneficiario</th>
+                <th>Clínica Destino</th>
+                <th>Fechas Autorizadas (Sesiones)</th>
+                <th>Motivo</th>
+                <th>Estado</th>
+                <th class="text-center">QR / Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr *ngFor="let cp of couponsList()">
+                <td class="ps-3 py-2">
+                  <span class="badge bg-warning-subtle text-dark border font-monospace">{{ cp.coupon_code }}</span>
+                  <div *ngIf="cp.source_enrollment" class="text-success mt-0.5" style="font-size: 0.68rem;" title="El socio puede ingresar escaneando su mismo Pase QR Maestro">
+                    <i class="bi bi-link-45deg"></i> QR Maestro vinculado
+                  </div>
+                </td>
+                <td>
+                  <div class="fw-semibold text-dark">{{ cp.student_name }}</div>
+                  <div class="text-muted" style="font-size: 0.7rem;">
+                    Emitido: {{ cp.issued_at | date:'dd/MM/yyyy HH:mm' }}
+                  </div>
+                </td>
+                <td>
+                  <span class="fw-medium text-dark">{{ cp.target_clinic?.name || ('Clínica #' + cp.target_clinic_id) }}</span>
+                  <div *ngIf="cp.source_clinic_id !== cp.target_clinic_id && cp.source_clinic" class="text-muted" style="font-size: 0.69rem;">
+                    Origen: {{ cp.source_clinic.name }}
+                  </div>
+                </td>
+                <td>
+                  <div *ngIf="cp.clinic_coupon_sessions && cp.clinic_coupon_sessions.length > 0" class="d-flex flex-wrap gap-1">
+                    <span
+                      *ngFor="let cs of cp.clinic_coupon_sessions"
+                      class="badge border"
+                      [class.bg-success-subtle]="cs.is_redeemed"
+                      [class.text-success]="cs.is_redeemed"
+                      [class.text-decoration-line-through]="cs.is_redeemed"
+                      [class.bg-light]="!cs.is_redeemed"
+                      [class.text-dark]="!cs.is_redeemed"
+                      style="font-size: 0.68rem;"
+                      [title]="cs.is_redeemed ? 'Sesión ya consumida por escáner QR' : 'Sesión disponible'"
+                    >
+                      <i class="bi me-0.5" [class.bi-check2-all]="cs.is_redeemed" [class.bi-calendar-event]="!cs.is_redeemed"></i>{{ cs.authorized_date }}
+                    </span>
+                  </div>
+                  <span *ngIf="!cp.clinic_coupon_sessions || cp.clinic_coupon_sessions.length === 0" class="text-muted small">
+                    Hasta {{ cp.valid_until || '1 sesión' }}
+                  </span>
+                </td>
+                <td style="max-width: 240px;">
+                  <span class="text-muted small">{{ cp.reason }}</span>
+                </td>
+                <td>
+                  <span
+                    class="badge px-2 py-1 border"
+                    [class.bg-success-subtle]="cp.status === 'issued'"
+                    [class.text-success]="cp.status === 'issued'"
+                    [class.bg-secondary-subtle]="cp.status === 'redeemed'"
+                    [class.text-secondary]="cp.status === 'redeemed'"
+                    [class.bg-danger-subtle]="cp.status === 'cancelled' || cp.status === 'expired'"
+                    [class.text-danger]="cp.status === 'cancelled' || cp.status === 'expired'"
+                  >
+                    {{ cp.status === 'issued' ? 'Vigente' : (cp.status === 'redeemed' ? 'Quemado' : (cp.status === 'cancelled' ? 'Cancelado' : 'Expirado')) }}
+                    <span *ngIf="cp.total_sessions && cp.total_sessions > 1">
+                      ({{ cp.redeemed_sessions || 0 }}/{{ cp.total_sessions }})
+                    </span>
+                  </span>
+                </td>
+                <td class="text-center">
+                  <div class="d-flex justify-content-center gap-1">
+                    <button
+                      class="btn btn-outline-primary btn-sm py-0 px-2"
+                      title="Ver / Descargar QR del Cupón"
+                      (click)="viewCouponQr(cp)"
+                    >
+                      <i class="bi bi-qr-code"></i> QR
+                    </button>
+                    <button
+                      *ngIf="cp.status === 'issued'"
+                      class="btn btn-outline-danger btn-sm py-0 px-2"
+                      title="Cancelar cupón"
+                      [disabled]="busyCouponId() === cp.id"
+                      (click)="cancelCoupon(cp)"
+                    >
+                      <i class="bi bi-x-circle"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <!-- ════════════════════════════════════════════════════════════════════════════ -->
@@ -1107,6 +1407,30 @@
               <i class="bi bi-lock-fill fs-5 text-warning"></i>
               <div>
                 <strong>Clínica en Curso:</strong> Por reglas operativas y consistencia con las órdenes de NetSuite, no se permite modificar la sede, área, profesor ni fechas. Solo puedes actualizar el <strong>Estado Operativo</strong>.
+              </div>
+            </div>
+
+            <!-- Alerta Preventiva Anti-Duplicados: redirige a Reactivar Nuevo Periodo en la misma clínica -->
+            <div *ngIf="!isEditing() && duplicateClinicMatch() as dup" class="alert alert-info border-info py-2.5 px-3 small mb-3 shadow-sm">
+              <div class="d-flex align-items-start justify-content-between gap-2 flex-wrap">
+                <div class="d-flex align-items-start gap-2">
+                  <i class="bi bi-layers-half fs-5 text-info flex-shrink-0 mt-0.5"></i>
+                  <div>
+                    <div class="fw-bold text-dark">
+                      Ya existe "{{ dup.name }}" en el catálogo (Ciclo actual: C{{ dup.current_cycle || 1 }} · {{ dup.start_date }} al {{ dup.end_date }})
+                    </div>
+                    <div class="text-muted mt-0.5">
+                      Para activar un nuevo mes o periodo <strong>sin duplicar filas en el listado</strong>, reactiva la clínica existente. Sus inscripciones anteriores quedarán guardadas en su propia pestaña de periodo.
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-info text-white fw-semibold shadow-sm text-nowrap"
+                  (click)="reactivateExistingClinicFromDuplicate(dup)"
+                >
+                  <i class="bi bi-arrow-repeat me-1"></i>Reactivar Existente (Abrir C{{ (dup.current_cycle || 1) + 1 }})
+                </button>
               </div>
             </div>
 
@@ -1280,7 +1604,7 @@
                 <select class="form-select fw-semibold" formControlName="status">
                   <option value="upcoming">Próxima</option>
                   <option value="ongoing">En curso</option>
-                  <option value="finished">Finalizada</option>
+                  <option value="completed">Finalizada</option>
                   <option value="cancelled">Cancelada</option>
                 </select>
               </div>
@@ -1730,10 +2054,11 @@
                 <thead class="table-light">
                   <tr>
                     <th>Ciclo</th>
-                    <th>Nombre / Etiqueta</th>
                     <th>Periodo de Fechas</th>
+                    <th class="text-center">Cupo / Inscritos</th>
+                    <th class="text-end">Precio Paquete</th>
                     <th>Estado</th>
-                    <th>Fecha de Registro</th>
+                    <th class="text-end">Padrón</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1743,17 +2068,39 @@
                         Ciclo {{ cy.cycle_number }}
                       </span>
                       <span *ngIf="cy.cycle_number === selectedClinic()?.current_cycle" class="badge bg-success-subtle text-success border border-success-subtle ms-1" style="font-size: 0.68rem;">
-                        Activo
+                        Vigente
                       </span>
                     </td>
-                    <td class="fw-semibold text-dark">{{ cy.name || ('Ciclo ' + cy.cycle_number) }}</td>
                     <td>{{ cy.start_date }} al {{ cy.end_date }}</td>
-                    <td>
-                      <span class="badge" [class.bg-success-subtle]="cy.status === 'active' || cy.status === 'upcoming'" [class.text-success]="cy.status === 'active' || cy.status === 'upcoming'" [class.bg-light]="cy.status === 'completed'" [class.text-muted]="cy.status === 'completed'" [class.border]="true">
-                        {{ cy.status === 'active' ? 'Vigente' : (cy.status === 'completed' ? 'Archivado' : cy.status) }}
+                    <td class="text-center">
+                      <span class="badge bg-light text-dark border">
+                        {{ cy.active_enrolled_count ?? cy.total_enrolled }} / {{ cy.max_capacity }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ cy.created ? (cy.created | date:'shortDate') : '—' }}</td>
+                    <td class="text-end fw-semibold text-dark">
+                      ${{ formatPrice(cy.price) }}
+                    </td>
+                    <td>
+                      <span
+                        class="badge border"
+                        [class.bg-success-subtle]="cy.cycle_number === selectedClinic()?.current_cycle"
+                        [class.text-success]="cy.cycle_number === selectedClinic()?.current_cycle"
+                        [class.bg-light]="cy.cycle_number !== selectedClinic()?.current_cycle"
+                        [class.text-muted]="cy.cycle_number !== selectedClinic()?.current_cycle"
+                      >
+                        {{ cy.cycle_number === selectedClinic()?.current_cycle ? 'Vigente' : 'Archivado' }}
+                      </span>
+                    </td>
+                    <td class="text-end">
+                      <button
+                        type="button"
+                        class="btn btn-outline-primary btn-sm py-0 px-2"
+                        style="font-size: 0.72rem;"
+                        (click)="viewCycleEnrollmentsFromModal(cy.cycle_number)"
+                      >
+                        <i class="bi bi-people-fill me-1"></i>Ver inscritos ({{ cy.active_enrolled_count ?? cy.total_enrolled }})
+                      </button>
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -1906,7 +2253,7 @@
     *ngIf="showAddStudentModal() && selectedClinic()"
     [clinic]="selectedClinic()!"
     [existingEnrollments]="enrollmentsList()"
-    (inscripcionGuardada)="selectedClinic() && loadEnrollments(selectedClinic()!.id); loadClinics()"
+    (inscripcionGuardada)="onWizardEnrollmentSaved()"
     (cerrar)="closeAddStudentModal()"
   >
   </app-clinic-inscribir-wizard>
@@ -1982,27 +2329,47 @@
             </div>
           </div>
 
-          <!-- Alumno / Beneficiario y Clínica Destino -->
+          <!-- Alumno / Beneficiario, Correo y Clínica Destino -->
           <div class="row g-3 mb-3">
             <div class="col-md-6">
-              <label class="form-label fw-semibold small">Socio / Alumno Inscrito <span class="text-danger">*</span></label>
+              <label class="form-label fw-semibold small">Socio / Alumno Beneficiario <span class="text-danger">*</span></label>
               <input
                 type="text"
                 class="form-control"
                 placeholder="Nombre o Membresía del socio..."
                 [(ngModel)]="couponStudentName"
               />
-              <small class="text-muted" style="font-size: 0.72rem;">Socio al que se le compensa o autoriza la excepción.</small>
+              <small class="text-muted" style="font-size: 0.72rem;">
+                <span *ngIf="couponSourceEnrollmentId" class="text-success fw-semibold">
+                  <i class="bi bi-link-45deg"></i> Se vinculará automáticamente a su Pase QR Maestro.
+                </span>
+                <span *ngIf="!couponSourceEnrollmentId">Socio o prospecto (clase muestra / cortesía).</span>
+              </small>
             </div>
 
             <div class="col-md-6">
-              <label class="form-label fw-semibold small">Clínica Destino (Misma Disciplina) <span class="text-danger">*</span></label>
-              <select class="form-select" [(ngModel)]="couponTargetClinicId">
-                <option *ngFor="let c of clinics()" [value]="c.id">
-                  {{ c.name }} ({{ c.location?.name }}) - {{ c.instructor?.first_name }} {{ c.instructor?.last_name }}
+              <label class="form-label fw-semibold small">Correo para Notificación / Pase QR (Opcional)</label>
+              <input
+                type="email"
+                class="form-control"
+                placeholder="ejemplo@correo.com"
+                [(ngModel)]="couponEmail"
+              />
+              <small class="text-muted" style="font-size: 0.72rem;">Recibirá confirmación institucional con fechas y QR.</small>
+            </div>
+
+            <div class="col-12">
+              <label class="form-label fw-semibold small">Clínica Destino (Donde tomará la clase) <span class="text-danger">*</span></label>
+              <select
+                class="form-select"
+                [ngModel]="couponTargetClinicId"
+                (ngModelChange)="onCouponTargetClinicChange($event)"
+              >
+                <option *ngFor="let c of clinics()" [ngValue]="c.id">
+                  {{ c.name }} ({{ c.location?.name }} · Ciclo C{{ c.current_cycle || 1 }}: {{ c.start_date }} al {{ c.end_date }}) — {{ c.instructor?.first_name }} {{ c.instructor?.last_name }}
                 </option>
               </select>
-              <small class="text-muted" style="font-size: 0.72rem;">Puede reasignarse a otra clínica o mantenerse en la actual.</small>
+              <small class="text-muted" style="font-size: 0.72rem;">Puede reasignarse a otra clínica o mantenerse en la actual (con sobrecupo permitido).</small>
             </div>
           </div>
 
@@ -2010,7 +2377,7 @@
           <div class="p-3 bg-light rounded-3 border mb-3">
             <div class="d-flex justify-content-between align-items-center mb-2">
               <h6 class="fw-bold small mb-0 text-dark">
-                <i class="bi bi-calendar-check me-1 text-primary"></i>Selección de Días para el Cupón
+                <i class="bi bi-calendar-check me-1 text-primary"></i>Selección de Días Autorizados (`clinic_coupon_sessions`)
               </h6>
               <small class="text-muted fw-semibold">{{ calendarMonthLabel() }}</small>
             </div>
@@ -2030,19 +2397,30 @@
                 </div>
                 <i class="bi bi-calendar3 text-muted"></i>
               </div>
-              <small class="text-muted" style="font-size: 0.72rem;">* Puedes autorizar una sola sesión, días alternados o periodo completo.</small>
+              <small class="text-muted" style="font-size: 0.72rem;">* Cada fecha se consume individualmente al escanear el QR en cancha.</small>
             </div>
 
             <!-- Calendario Interactivo -->
             <div class="simple-calendar-card shadow-sm">
-              <div class="d-flex justify-content-between align-items-center mb-2 px-1">
-                <span class="small fw-bold text-dark">{{ calendarMonthLabel() }}</span>
-                <div class="d-flex gap-2 align-items-center">
+              <div class="d-flex justify-content-between align-items-center mb-2 px-1 flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-1">
+                  <button type="button" class="btn btn-sm btn-light border py-0 px-2" (click)="stepCouponCalendarMonth(-1)" title="Mes anterior">
+                    <i class="bi bi-chevron-left"></i>
+                  </button>
+                  <span class="small fw-bold text-dark px-1">{{ calendarMonthLabel() }}</span>
+                  <button type="button" class="btn btn-sm btn-light border py-0 px-2" (click)="stepCouponCalendarMonth(1)" title="Mes siguiente">
+                    <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+                <div class="d-flex gap-1.5 align-items-center flex-wrap">
                   <span class="badge bg-light text-secondary border small" style="font-size: 0.65rem;">
-                    <span class="d-inline-block rounded-circle bg-primary me-1" style="width: 6px; height: 6px;"></span>Sesión clínica
+                    <span class="d-inline-block rounded-circle bg-primary me-1" style="width: 6px; height: 6px;"></span>Periodo clínica
                   </span>
+                  <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" (click)="seleccionarHoy()">
+                    + Hoy
+                  </button>
                   <button type="button" class="btn btn-sm btn-light border py-0 px-2" style="font-size: 0.72rem;" (click)="seleccionarSemanaCompleta()">
-                    + Seleccionar Semana
+                    + Semana
                   </button>
                   <button type="button" class="btn btn-sm btn-light border py-0 px-2 text-danger" style="font-size: 0.72rem;" (click)="limpiarDiasSeleccionados()">
                     Limpiar

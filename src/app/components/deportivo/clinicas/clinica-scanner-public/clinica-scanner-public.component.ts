@@ -234,11 +234,12 @@ export class ClinicaScannerPublicComponent implements OnInit, OnDestroy {
 
         if (res.access_granted) {
           // Agregar a historial visual
+          const isCouponScan = res.type === 'coupon' || res.type === 'coupon_exception' || res.type === 'master_qr_coupon' || !!res.coupon_code;
           const newRec: AttendanceRecord = {
             attendee_name: res.student_name || 'Alumno',
             member_number: res.member_number,
-            checkin_time: res.checkin_time || new Date().toISOString(),
-            type: res.type,
+            checkin_time: new Date().toISOString(),
+            type: isCouponScan ? 'coupon' : 'regular',
             notes: res.reason,
           };
           this.history.update((h) => [newRec, ...h.filter(x => x.attendee_name !== newRec.attendee_name)]);
