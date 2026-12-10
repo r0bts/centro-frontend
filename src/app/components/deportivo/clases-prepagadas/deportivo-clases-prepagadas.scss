@@ -1,4 +1,4 @@
-.prepaid-page-wrapper {
+.clinicas-page-wrapper {
   padding: 1.5rem;
   background-color: #f8fafc;
   min-height: calc(100vh - 65px);
@@ -9,6 +9,7 @@
   padding-bottom: 1rem;
 }
 
+// ── KPI Strip (Replica exacta de Clínicas Deportivas / Eventos Institucionales) ──
 .kpi-strip {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -24,6 +25,12 @@
     padding: 16px 18px;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
     border: 1px solid #f1f5f9;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+
+    &:hover {
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      transform: translateY(-1px);
+    }
 
     .kpi-icon {
       width: 44px;
@@ -39,18 +46,32 @@
     .kpi-body {
       display: flex;
       flex-direction: column;
-      .kpi-value { font-size: 1.55rem; font-weight: 800; line-height: 1.1; color: #0f172a; }
-      .kpi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; margin-top: 2px; }
+
+      .kpi-value {
+        font-size: 1.55rem;
+        font-weight: 800;
+        line-height: 1.1;
+        color: #0f172a;
+      }
+
+      .kpi-label {
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #64748b;
+        margin-top: 2px;
+      }
     }
 
-    &.kpi-blue   { .kpi-icon { background: #eff6ff; color: #406eba; } }
-    &.kpi-green  { .kpi-icon { background: #f0fdf4; color: #43B581; } }
+    &.kpi-blue   { .kpi-icon { background: #eff6ff; color: #2563eb; } }
+    &.kpi-green  { .kpi-icon { background: #f0fdf4; color: #16a34a; } }
     &.kpi-yellow { .kpi-icon { background: #fefce8; color: #ca8a04; } }
     &.kpi-teal   { .kpi-icon { background: #f0fdfa; color: #0d9488; } }
   }
 }
 
-.item-avatar-icon {
+// ── Tabla Principal (Idéntica a Clínicas Deportivas) ─────────────────────────
+.clinica-avatar-icon {
   width: 38px;
   height: 38px;
   border-radius: 8px;
@@ -58,25 +79,127 @@
   align-items: center;
   justify-content: center;
   color: #ffffff;
-  font-size: 1.05rem;
+  font-size: 1.1rem;
   flex-shrink: 0;
 }
 
+.clinica-name {
+  font-weight: 600;
+  color: #0f172a;
+  line-height: 1.25;
+  font-size: 0.88rem;
+}
+
+.clinica-meta {
+  font-size: 0.75rem;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.att-avatar {
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+// ── Botones de Acción de Fila (Estilo Clínicas / Eventos) ────────────────────
 .btn-table-action {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 6px;
-  font-size: 0.85rem;
+  font-size: 0.88rem;
   color: #64748b;
   border: 1px solid #e2e8f0;
   background: #ffffff;
-  &:hover { background: #f1f5f9; color: #0f172a; }
+  transition: all 0.15s ease;
+
+  &:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+    border-color: #cbd5e1;
+  }
+
+  &.btn-sub:hover {
+    background: #f0fdf4;
+    color: #0d9488;
+    border-color: #99f6e4;
+  }
+
+  &.btn-edit:hover {
+    background: #eff6ff;
+    color: #2563eb;
+    border-color: #bfdbfe;
+  }
+
+  &.btn-enroll:hover {
+    background: #ecfdf5;
+    color: #059669;
+    border-color: #a7f3d0;
+  }
+
+  &.btn-qr:hover {
+    background: #f5f3ff;
+    color: #7c3aed;
+    border-color: #ddd6fe;
+  }
+
+  &.btn-delete:hover {
+    background: #fef2f2;
+    color: #dc2626;
+    border-color: #fecaca;
+  }
 }
 
+// ── ng-select Estilo Bootstrap Institucional ─────────────────────────────────
+::ng-deep .custom-sm-select.ng-select {
+  .ng-select-container {
+    min-height: 38px !important;
+    border-radius: 6px !important;
+    border: 1px solid #dee2e6 !important;
+    background-color: #ffffff !important;
+    box-shadow: none !important;
+    font-size: 0.875rem !important;
+  }
+  .ng-dropdown-panel {
+    border-radius: 6px !important;
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1) !important;
+    border: 1px solid #e2e8f0 !important;
+    font-size: 0.875rem !important;
+    z-index: 1065 !important;
+    .ng-option {
+      padding: 8px 12px !important;
+      &.ng-option-highlighted { background-color: #eff6ff !important; color: #1d4ed8 !important; }
+      &.ng-option-selected { background-color: #e0f2fe !important; font-weight: 600 !important; }
+    }
+  }
+}
+
+::ng-deep .filter-select.ng-select {
+  .ng-select-container {
+    min-height: 31px !important;
+    height: 31px !important;
+    border-radius: 6px !important;
+    border: 1px solid #dee2e6 !important;
+    background-color: #ffffff !important;
+    font-size: 0.8125rem !important;
+  }
+  .ng-dropdown-panel {
+    border-radius: 6px !important;
+    border: 1px solid #e2e8f0 !important;
+    font-size: 0.8125rem !important;
+    z-index: 1055 !important;
+    .ng-option { padding: 6px 10px !important; }
+  }
+}
+
+// ── Mapa Real de Lugares ─────────────────────────────────────────────────────
 .spot-grid {
   display: grid;
   gap: 8px;
@@ -92,10 +215,10 @@
   background: #f8fafc;
   transition: all 0.15s ease;
 
-  &.available { border-color: #43B581; background: #f0fdf4; color: #166534; }
-  &.reserved  { border-color: #94a3b8; background: #e2e8f0; color: #334155; }
-  &.attended  { border-color: #406eba; background: #eff6ff; color: #1e40af; }
+  &.available  { border-color: #43B581; background: #f0fdf4; color: #166534; }
+  &.reserved   { border-color: #94a3b8; background: #e2e8f0; color: #334155; }
+  &.attended   { border-color: #406eba; background: #eff6ff; color: #1e40af; }
   &.instructor { border-color: #f59e0b; background: #fefce8; color: #92400e; cursor: default; }
-  &.vacio     { border-style: dashed; opacity: 0.35; cursor: default; }
-  &.selected  { border-color: #406eba; box-shadow: 0 0 0 3px rgba(64, 110, 186, 0.25); }
+  &.vacio      { border-style: dashed; opacity: 0.35; cursor: default; }
+  &.selected   { border-color: #406eba; box-shadow: 0 0 0 3px rgba(64, 110, 186, 0.25); }
 }

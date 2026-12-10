@@ -1,179 +1,572 @@
-<div class="prepaid-page-wrapper">
-  <!-- Alertas -->
-  <div *ngIf="successMessage()" class="alert alert-success alert-dismissible fade show shadow-sm">
+<div class="clinicas-page-wrapper">
+
+  <!-- Alertas Globales de Feedback -->
+  <div *ngIf="successMessage()" class="alert alert-success alert-dismissible fade show shadow-sm" role="alert">
     <i class="bi bi-check-circle-fill me-2"></i>{{ successMessage() }}
     <button type="button" class="btn-close" (click)="successMessage.set(null)"></button>
   </div>
-  <div *ngIf="errorMessage()" class="alert alert-danger alert-dismissible fade show shadow-sm">
+
+  <div *ngIf="errorMessage()" class="alert alert-danger alert-dismissible fade show shadow-sm" role="alert">
     <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ errorMessage() }}
     <button type="button" class="btn-close" (click)="errorMessage.set(null)"></button>
   </div>
 
-  <!-- ══ VISTA 1: LISTADO DE PAQUETES ══ -->
-  <div *ngIf="currentView() === 'listado'">
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- VISTA 1: LISTADO PRINCIPAL (RÉPLICA EXACTA DE CLÍNICAS DEPORTIVAS)           -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="currentView() === 'listado'" class="view-section">
+
+    <!-- Encabezado de Página -->
     <div class="page-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
       <div>
         <h4 class="mb-0 fw-bold">
-          <i class="bi bi-ticket-perforated-fill me-2 text-primary"></i>Clases Prepagadas (Paquetes)
+          <i class="bi bi-ticket-perforated-fill me-2 text-primary"></i>Clases Prepagadas
         </h4>
-        <small class="text-muted">Gestión de clases prepagadas, horarios, inscripciones de socios y mapa de lugares</small>
+        <small class="text-muted">Gestión de paquetes prepagados por disciplina, selección de lugar en plano e inscripciones de socios</small>
       </div>
       <div class="d-flex gap-2">
-        <button class="btn btn-outline-secondary btn-sm" (click)="loadPackages()">
-          <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+        <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="loadPackages()">
+          <i class="bi bi-arrow-clockwise"></i>
+          <span class="d-none d-md-inline">Actualizar</span>
         </button>
-        <button class="btn btn-primary btn-sm shadow-sm" (click)="openCreateModal()">
-          <i class="bi bi-plus-lg me-1"></i>Nuevo paquete
+        <button class="btn btn-primary d-flex align-items-center gap-2 shadow-sm" (click)="openCreateModal()">
+          <i class="bi bi-plus-lg"></i>
+          <span>Nuevo paquete</span>
         </button>
       </div>
     </div>
 
-    <!-- KPI Strip -->
+    <!-- KPI Strip (4 tarjetas idénticas a Clínicas Deportivas) -->
     <div class="kpi-strip">
       <div class="kpi-card kpi-blue">
-        <div class="kpi-icon"><i class="bi bi-box-seam"></i></div>
+        <div class="kpi-icon"><i class="bi bi-ticket-perforated"></i></div>
         <div class="kpi-body">
           <span class="kpi-value">{{ kpis().total }}</span>
           <span class="kpi-label">Total Paquetes</span>
         </div>
       </div>
       <div class="kpi-card kpi-green">
-        <div class="kpi-icon"><i class="bi bi-check-circle"></i></div>
+        <div class="kpi-icon"><i class="bi bi-broadcast"></i></div>
         <div class="kpi-body">
           <span class="kpi-value">{{ kpis().activos }}</span>
-          <span class="kpi-label">Activos</span>
+          <span class="kpi-label">Paquetes Activos</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-yellow">
+        <div class="kpi-icon"><i class="bi bi-people"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ kpis().totalInscritos }}</span>
+          <span class="kpi-label">Socios Inscritos</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-teal">
+        <div class="kpi-icon"><i class="bi bi-grid-3x3-gap"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ kpis().totalLugares }}</span>
+          <span class="kpi-label">Lugares en Plano</span>
         </div>
       </div>
     </div>
 
-    <!-- Tabla Catálogo -->
+    <!-- Card con Tabla Principal -->
     <div class="card shadow-sm border-0">
-      <div class="card-header bg-white border-bottom py-3 px-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h5 class="card-title mb-0 fw-semibold" style="font-size: 0.95rem;">
-          <i class="bi bi-list-ul me-2 text-primary"></i>Catálogo de Clases Prepagadas
-        </h5>
-        <div class="input-group input-group-sm" style="max-width: 280px;">
-          <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-          <input
-            type="text"
-            class="form-control border-start-0 ps-0"
-            placeholder="Buscar paquete..."
-            [ngModel]="searchTerm()"
-            (ngModelChange)="searchTerm.set($event)"
-          />
+
+      <!-- Card Header: Búsqueda y Filtros Alineados (4 columnas como Clínicas) -->
+      <div class="card-header bg-white border-bottom py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <h5 class="card-title mb-0 fw-semibold" style="font-size: 0.95rem;">
+            <i class="bi bi-list-ul me-2 text-primary"></i>Catálogo de Clases Prepagadas
+          </h5>
+          <span class="text-muted small">
+            Mostrando {{ filteredPackages().length }} de {{ packages().length }} paquetes
+          </span>
+        </div>
+
+        <div class="row g-2 align-items-center">
+          <!-- Búsqueda texto -->
+          <div class="col-12 col-md-4">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white border-end-0 text-muted">
+                <i class="bi bi-search"></i>
+              </span>
+              <input
+                type="text"
+                class="form-control border-start-0 ps-0"
+                placeholder="Buscar paquete, profesor o área..."
+                [ngModel]="searchTerm()"
+                (ngModelChange)="searchTerm.set($event)"
+              />
+            </div>
+          </div>
+
+          <!-- Filtro de Disciplina con Búsqueda Integrada (ng-select) -->
+          <div class="col-6 col-md-3">
+            <ng-select
+              class="filter-select w-100"
+              [items]="actividades()"
+              bindLabel="nombre"
+              bindValue="id"
+              [searchable]="true"
+              [clearable]="true"
+              placeholder="Todas las disciplinas"
+              [ngModel]="selectedActivity()"
+              (ngModelChange)="selectedActivity.set($event || '')">
+            </ng-select>
+          </div>
+
+          <!-- Filtro de Sede -->
+          <div class="col-6 col-md-3">
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="selectedLocation()"
+              (ngModelChange)="selectedLocation.set($event)"
+            >
+              <option value="">Todas las sedes</option>
+              <option *ngFor="let loc of locations()" [value]="loc.id">{{ loc.name }}</option>
+            </select>
+          </div>
+
+          <!-- Filtro de Estado -->
+          <div class="col-12 col-md-2">
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="selectedStatus()"
+              (ngModelChange)="selectedStatus.set($event)"
+            >
+              <option value="">Todos los estados</option>
+              <option value="active">Activo</option>
+              <option value="inactive">Inactivo</option>
+            </select>
+          </div>
         </div>
       </div>
 
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light small text-uppercase text-muted">
-            <tr>
-              <th class="ps-3">Paquete / Actividad</th>
-              <th>Sede / Área</th>
-              <th>Horario</th>
-              <th>Vigencia</th>
-              <th>Precio / Clase</th>
-              <th class="text-end pe-3">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let p of filteredPackages()">
-              <td class="ps-3">
-                <div class="d-flex align-items-center gap-2">
-                  <div class="item-avatar-icon bg-primary"><i class="bi bi-activity"></i></div>
-                  <div>
-                    <div class="fw-semibold text-dark small">{{ p.name }}</div>
-                    <div class="text-muted" style="font-size: 0.75rem;">{{ p.actividade?.nombre || 'Actividad #' + p.activity_id }} · NS #{{ p.ns_item_id || 3345 }}</div>
+      <!-- Cuerpo de Tabla -->
+      <div class="card-body p-0">
+        <!-- Spinner -->
+        <div *ngIf="loading()" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="mt-2 text-muted small">Cargando catálogo de clases prepagadas...</p>
+        </div>
+
+        <!-- Sin Resultados -->
+        <div *ngIf="!loading() && filteredPackages().length === 0" class="text-center py-5">
+          <i class="bi bi-ticket-perforated fs-1 text-muted d-block mb-2"></i>
+          <h6 class="fw-semibold text-dark">No se encontraron paquetes</h6>
+          <p class="text-muted small mb-3">Intenta ajustando los filtros o registra un nuevo paquete de clases prepagadas.</p>
+          <button class="btn btn-sm btn-primary" (click)="openCreateModal()">
+            <i class="bi bi-plus-lg me-1"></i> Nuevo paquete
+          </button>
+        </div>
+
+        <!-- Tabla -->
+        <div *ngIf="!loading() && filteredPackages().length > 0" class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light sticky-top">
+              <tr style="font-size: 0.78rem;">
+                <th class="ps-3" style="min-width: 240px">Paquete & Disciplina</th>
+                <th style="min-width: 170px">Profesor / Instructor</th>
+                <th style="min-width: 140px">Sede & Área</th>
+                <th style="min-width: 150px">Agenda & Horario</th>
+                <th class="text-center" style="min-width: 110px">Lugares / Vigencia</th>
+                <th class="text-center" style="min-width: 120px">Precio / Clase</th>
+                <th style="min-width: 100px">Estado</th>
+                <th class="text-center" style="width: 165px">Acciones</th>
+              </tr>
+            </thead>
+            <tbody style="font-size: 0.83rem;">
+              <tr *ngFor="let p of filteredPackages()">
+                <!-- 1. Paquete & Disciplina -->
+                <td class="ps-3 py-2.5">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="clinica-avatar-icon" [style.background]="getActivityBg(p)">
+                      <i class="bi" [ngClass]="getActivityIcon(p)"></i>
+                    </div>
+                    <div>
+                      <div class="clinica-name">{{ p.name }}</div>
+                      <div class="clinica-meta">
+                        <span class="badge bg-light text-secondary border me-1" style="font-size: 0.68rem;">
+                          {{ p.actividade?.nombre || 'Disciplina #' + p.activity_id }}
+                        </span>
+                        <span class="text-muted" style="font-size: 0.70rem;">· NS #{{ p.ns_item_id || 3345 }}</span>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </td>
-              <td class="small">{{ p.location?.name || 'Sede #' + p.location_id }}<div class="text-muted" style="font-size:0.74rem;">{{ p.area?.name || 'Área #' + p.area_id }}</div></td>
-              <td class="small">{{ p.days_of_week }}<div class="text-muted" style="font-size:0.74rem;">{{ p.start_time }} – {{ p.end_time }}</div></td>
-              <td class="small">{{ p.validity_days }} días</td>
-              <td class="fw-semibold">${{ p.price_per_class }} MXN</td>
-              <td class="text-end pe-3">
-                <button class="btn btn-sm btn-primary me-1" (click)="openEnrollmentsView(p)">
-                  <i class="bi bi-people-fill me-1"></i>Inscribir
-                </button>
-                <button class="btn btn-sm btn-outline-secondary me-1" (click)="openSessionsView(p)">
-                  <i class="bi bi-grid-3x3-gap me-1"></i>Sesiones
-                </button>
-                <button class="btn-table-action text-danger" title="Eliminar" (click)="deletePackage(p)">
-                  <i class="bi bi-trash"></i>
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="filteredPackages().length === 0">
-              <td colspan="6" class="text-center text-muted py-4 small">No hay paquetes registrados aún. Crea el primero con "Nuevo paquete".</td>
-            </tr>
-          </tbody>
-        </table>
+                </td>
+
+                <!-- 2. Profesor / Instructor -->
+                <td>
+                  <div *ngIf="getInstructorFullName(p); else sinProfesor" class="d-flex align-items-center gap-2">
+                    <div class="att-avatar bg-primary text-white" style="width: 28px; height: 28px; font-size: 0.72rem;">
+                      {{ getInstructorInitials(p) }}
+                    </div>
+                    <div>
+                      <div class="fw-semibold text-dark small">{{ getInstructorFullName(p) }}</div>
+                      <div class="text-muted" style="font-size: 0.70rem;">Instructor Titular</div>
+                    </div>
+                  </div>
+                  <ng-template #sinProfesor>
+                    <span class="text-muted small"><i class="bi bi-person-dash me-1"></i>Por asignar</span>
+                  </ng-template>
+                </td>
+
+                <!-- 3. Sede & Área -->
+                <td>
+                  <div class="small fw-semibold text-dark">{{ p.location?.name || 'Sede #' + p.location_id }}</div>
+                  <div class="text-muted" style="font-size: 0.72rem;">{{ p.area?.name || 'Área #' + p.area_id }}</div>
+                </td>
+
+                <!-- 4. Agenda & Horario (Limpio, sin JSON crudo) -->
+                <td>
+                  <div class="text-primary fw-medium" style="font-size: 0.75rem;">
+                    <i class="bi bi-calendar3 me-1"></i>{{ formatDays(p.days_of_week) }}
+                  </div>
+                  <div class="text-muted" style="font-size: 0.72rem;">
+                    <i class="bi bi-clock me-1"></i>{{ formatTime(p.start_time) }} - {{ formatTime(p.end_time) }}
+                  </div>
+                </td>
+
+                <!-- 5. Lugares / Vigencia -->
+                <td class="text-center">
+                  <span class="badge bg-light text-dark border px-2 py-1">
+                    <i class="bi bi-grid-3x3-gap me-1 text-primary"></i>{{ p.spots_count || 0 }} lugares
+                  </span>
+                  <div class="text-muted mt-0.5" style="font-size: 0.68rem;">{{ p.validity_days }} días vigencia</div>
+                </td>
+
+                <!-- 6. Precio / Clase -->
+                <td class="text-center">
+                  <span class="fw-bold text-dark small">${{ formatPrice(p.price_per_class) }} MXN</span>
+                  <div class="text-muted" style="font-size: 0.68rem;">{{ p.enrolled_count || 0 }} inscritos</div>
+                </td>
+
+                <!-- 7. Estado -->
+                <td>
+                  <span
+                    class="badge border px-2 py-1 small"
+                    [ngClass]="p.is_active ? 'bg-success-subtle text-success border-success-subtle' : 'bg-secondary-subtle text-secondary border-secondary-subtle'"
+                  >
+                    <i class="bi bi-circle-fill me-1" style="font-size: .4rem;"></i>
+                    {{ p.is_active ? 'Activo' : 'Inactivo' }}
+                  </span>
+                </td>
+
+                <!-- 8. Acciones (Botones cuadrados idénticos a Clínicas) -->
+                <td class="text-center">
+                  <div class="d-flex justify-content-center gap-1">
+                    <button
+                      class="btn-table-action btn-enroll"
+                      title="Ver Socios Inscritos e Inscribir Socio"
+                      (click)="openEnrollmentsView(p)"
+                    >
+                      <i class="bi bi-people-fill"></i>
+                    </button>
+                    <button
+                      class="btn-table-action btn-sub"
+                      title="Programar Sesiones y Mapa de Lugares"
+                      (click)="openSessionsView(p)"
+                    >
+                      <i class="bi bi-grid-3x3-gap-fill"></i>
+                    </button>
+                    <button
+                      class="btn-table-action btn-edit"
+                      title="Editar Paquete"
+                      (click)="openEditModal(p)"
+                    >
+                      <i class="bi bi-pencil-fill"></i>
+                    </button>
+                    <button
+                      class="btn-table-action btn-delete"
+                      title="Eliminar Paquete"
+                      (click)="deletePackage(p)"
+                    >
+                      <i class="bi bi-trash3-fill"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- ══ VISTA 2: LISTADO DE INSCRITOS + BOTÓN INSCRIBIR SOCIO ══ -->
-  <div *ngIf="currentView() === 'inscritos' && selectedPackage() as pkg">
-    <div class="page-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
-      <div>
-        <button class="btn btn-sm btn-outline-secondary mb-1" (click)="currentView.set('listado')">
-          <i class="bi bi-arrow-left me-1"></i>Volver a Paquetes
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- VISTA 2: INSCRITOS DEL PAQUETE (RÉPLICA EXACTA DE CLÍNICAS DEPORTIVAS)       -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="currentView() === 'inscritos' && selectedPackage() as pkg" class="view-section">
+
+    <!-- Header con botón Volver rounded-pill y Selector Rápido de Paquete -->
+    <div class="page-header d-flex align-items-center justify-content-between mb-3 flex-wrap gap-2">
+      <div class="d-flex align-items-center gap-3 flex-wrap">
+        <button class="btn btn-sm btn-outline-secondary rounded-pill px-3" (click)="currentView.set('listado')">
+          <i class="bi bi-arrow-left me-1"></i> Volver a Paquetes
         </button>
-        <h4 class="mb-0 fw-bold">Inscritos — {{ pkg.name }}</h4>
-        <small class="text-muted">Precio por clase: ${{ pkg.price_per_class }} MXN · Vigencia: {{ pkg.validity_days }} días desde 1ª reserva</small>
+        <div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <h4 class="mb-0 fw-bold d-flex align-items-center gap-2 flex-wrap">
+              <span><i class="bi bi-folder2-open me-2 text-primary"></i>{{ pkg.name }}</span>
+            </h4>
+            <div class="d-flex align-items-center bg-white border rounded-pill px-2 py-0.5 shadow-sm" *ngIf="packages().length > 1">
+              <i class="bi bi-arrow-left-right text-primary me-1" style="font-size: 0.72rem;"></i>
+              <select
+                class="form-select form-select-sm border-0 bg-transparent py-0 ps-1 pe-4 fw-semibold text-secondary"
+                style="font-size: 0.75rem; cursor: pointer; max-width: 240px;"
+                title="Cambiar rápidamente a otro paquete"
+                [ngModel]="pkg.id"
+                (ngModelChange)="onSwitchSelectedPackage($event)"
+              >
+                <option *ngFor="let p of packages()" [ngValue]="p.id">{{ p.name }}</option>
+              </select>
+            </div>
+          </div>
+          <small class="text-muted">
+            {{ pkg.actividade?.nombre || 'Disciplina' }} · {{ pkg.location?.name || 'Sede' }} ({{ pkg.area?.name || 'Área' }})
+            · Precio por clase: <strong class="text-dark">${{ formatPrice(pkg.price_per_class) }} MXN</strong>
+            · Vigencia: <strong class="text-dark">{{ pkg.validity_days }} días desde la 1ª reserva</strong>
+          </small>
+        </div>
       </div>
-      <button class="btn btn-primary btn-sm shadow-sm" (click)="showEnrollModal.set(true)">
-        <i class="bi bi-person-plus-fill me-1"></i>Inscribir Socio
-      </button>
+
+      <div class="d-flex gap-2 flex-wrap align-items-center">
+        <button class="btn btn-sm btn-success d-flex align-items-center gap-1 shadow-sm px-3" (click)="showEnrollModal.set(true)">
+          <i class="bi bi-person-plus-fill"></i> Nueva inscripción
+        </button>
+        <button class="btn btn-sm btn-primary d-flex align-items-center gap-1 shadow-sm px-3" (click)="openSessionsView(pkg)">
+          <i class="bi bi-grid-3x3-gap-fill"></i> Sesiones y Lugares
+        </button>
+      </div>
     </div>
 
+    <!-- KPI Strip de la vista de Inscritos -->
+    <div class="kpi-strip">
+      <div class="kpi-card kpi-blue">
+        <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ inscritosKpis().total }}</span>
+          <span class="kpi-label">Socios Inscritos</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-teal">
+        <div class="kpi-icon"><i class="bi bi-ticket-perforated"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ inscritosKpis().clasesRestantes }} / {{ inscritosKpis().clasesTotales }}</span>
+          <span class="kpi-label">Clases Disponibles / Vendidas</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-green">
+        <div class="kpi-icon"><i class="bi bi-cash-stack"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">${{ formatPrice(inscritosKpis().recaudacion) }}</span>
+          <span class="kpi-label">Recaudación Pagada</span>
+        </div>
+      </div>
+      <div class="kpi-card kpi-yellow">
+        <div class="kpi-icon"><i class="bi bi-hourglass-split"></i></div>
+        <div class="kpi-body">
+          <span class="kpi-value">{{ inscritosKpis().pendientes }}</span>
+          <span class="kpi-label">Pendientes de Pago</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card con Padrón de Socios -->
     <div class="card shadow-sm border-0">
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-          <thead class="table-light small text-uppercase text-muted">
-            <tr>
-              <th class="ps-3">Socio / Membresía</th>
-              <th>Saldo</th>
-              <th>Vigencia</th>
-              <th>Total / Pago</th>
-              <th>Estatus</th>
-              <th class="text-end pe-3">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let e of enrollments()">
-              <td class="ps-3"><strong>Socio #{{ e.socio_id }}</strong><div class="text-muted small">Membresía: {{ e.membership_number || '—' }}</div></td>
-              <td><span class="badge bg-primary">{{ e.remaining_classes }} / {{ e.total_classes }} clases</span></td>
-              <td class="small">{{ e.expires_at ? (e.expires_at | date:'dd/MM/yyyy') : 'Inicia en 1ª reserva' }}</td>
-              <td class="small fw-semibold">${{ e.total_amount }} MXN<div class="text-muted">{{ e.payment_channel }}</div></td>
-              <td><span class="badge" [class.bg-success]="e.payment_status === 'paid'" [class.bg-warning]="e.payment_status !== 'paid'">{{ e.status }}</span></td>
-              <td class="text-end pe-3">
-                <button *ngIf="e.payment_status !== 'paid'" class="btn btn-sm btn-outline-success" (click)="confirmManualPayment(e)">
-                  Confirmar Pago
-                </button>
-              </td>
-            </tr>
-            <tr *ngIf="enrollments().length === 0">
-              <td colspan="6" class="text-center text-muted py-4 small">Aún no hay socios inscritos en este paquete.</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="card-header bg-white border-bottom py-3 px-3">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+          <div>
+            <h5 class="card-title mb-0 fw-semibold" style="font-size: 0.95rem;">
+              <i class="bi bi-list-check me-2 text-primary"></i>Padrón de Socios con Paquete
+            </h5>
+            <small class="text-muted">
+              * Cada paquete es personal e intransferible; la vigencia inicia en la primera clase reservada y las cancelaciones previas al inicio devuelven +1 clase.
+            </small>
+          </div>
+          <button class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" (click)="loadEnrollments(pkg.id)">
+            <i class="bi bi-arrow-clockwise"></i> Actualizar
+          </button>
+        </div>
+
+        <div class="row g-2 align-items-center">
+          <div class="col-12 col-md-8">
+            <div class="input-group input-group-sm">
+              <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+              <input
+                type="text"
+                class="form-control border-start-0 ps-0"
+                placeholder="Buscar socio por nombre, membresía o #SO NetSuite..."
+                [ngModel]="enrolledSearch()"
+                (ngModelChange)="enrolledSearch.set($event)"
+              />
+            </div>
+          </div>
+          <div class="col-12 col-md-4">
+            <select
+              class="form-select form-select-sm"
+              [ngModel]="enrolledPaymentFilter()"
+              (ngModelChange)="enrolledPaymentFilter.set($event)"
+            >
+              <option value="">Todos los estatus de pago</option>
+              <option value="paid">Pagado</option>
+              <option value="pending">Pendiente de pago</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        <div *ngIf="loadingEnrollments()" class="text-center py-5">
+          <div class="spinner-border text-primary" role="status"></div>
+          <p class="mt-2 text-muted small">Cargando padrón de socios...</p>
+        </div>
+
+        <div *ngIf="!loadingEnrollments() && filteredEnrollments().length === 0" class="text-center py-5">
+          <i class="bi bi-people fs-1 text-muted d-block mb-2"></i>
+          <h6 class="fw-semibold text-dark">Sin socios inscritos en este paquete</h6>
+          <p class="text-muted small mb-3">Inscribe a un socio o grupo familiar usando el buscador de membresías.</p>
+          <button class="btn btn-sm btn-success" (click)="showEnrollModal.set(true)">
+            <i class="bi bi-person-plus-fill me-1"></i> Nueva inscripción
+          </button>
+        </div>
+
+        <div *ngIf="!loadingEnrollments() && filteredEnrollments().length > 0" class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr style="font-size: 0.78rem;">
+                <th class="ps-3">Alumno / Socio</th>
+                <th>Membresía</th>
+                <th class="text-center">Saldo Disponible</th>
+                <th>Vigencia</th>
+                <th>Orden NetSuite</th>
+                <th>Estatus Pago</th>
+                <th>Método</th>
+                <th>Importe</th>
+                <th class="text-center">QR / Pago</th>
+                <th class="text-center pe-3">Acciones</th>
+              </tr>
+            </thead>
+            <tbody style="font-size: 0.82rem;">
+              <tr *ngFor="let e of filteredEnrollments()">
+                <td class="ps-3 py-2">
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="att-avatar bg-primary text-white" style="width: 30px; height: 30px; font-size: 0.72rem;">
+                      {{ getSocioInitials(e) }}
+                    </div>
+                    <div>
+                      <div class="fw-semibold text-dark">{{ e.full_name || ('Socio #' + e.socio_id) }}</div>
+                      <div class="text-muted" style="font-size: 0.70rem;">{{ e.email || ('ID #' + e.socio_id) }}</div>
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <span class="badge bg-light text-dark border">{{ e.entityid || e.membership_number || 'Socio' }}</span>
+                </td>
+                <td class="text-center">
+                  <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
+                    {{ e.remaining_classes }} / {{ e.total_classes }} clases
+                  </span>
+                </td>
+                <td class="small">
+                  <span *ngIf="e.expires_at" class="fw-semibold text-dark">{{ e.expires_at | date:'dd/MM/yyyy' }}</span>
+                  <span *ngIf="!e.expires_at" class="text-muted">Inicia en 1ª reserva ({{ e.validity_days }}d)</span>
+                </td>
+                <td>
+                  <span *ngIf="e.ns_sales_order_id" class="badge bg-info-subtle text-info-emphasis border border-info-subtle">
+                    #{{ e.ns_sales_order_id }}
+                  </span>
+                  <span *ngIf="!e.ns_sales_order_id" class="text-muted small">—</span>
+                </td>
+                <td>
+                  <span
+                    class="badge border px-2 py-1"
+                    [ngClass]="e.payment_status === 'paid' ? 'bg-success-subtle text-success border-success-subtle' : 'bg-warning-subtle text-warning-emphasis border-warning-subtle'"
+                  >
+                    {{ e.payment_status === 'paid' ? 'Pagado' : 'Pendiente' }}
+                  </span>
+                </td>
+                <td>
+                  <span class="small text-muted">{{ getPaymentChannelLabel(e.payment_channel) }}</span>
+                </td>
+                <td class="fw-semibold text-dark">${{ formatPrice(e.total_amount) }}</td>
+                <td class="text-center">
+                  <button
+                    *ngIf="e.payment_status === 'paid'"
+                    class="btn btn-outline-primary btn-sm py-0 px-2"
+                    title="Ver Pase QR Maestro"
+                    (click)="qrModalEnrollment.set(e)"
+                  >
+                    <i class="bi bi-qr-code"></i> QR
+                  </button>
+                  <div *ngIf="e.payment_status === 'pending'" class="d-flex justify-content-center gap-1">
+                    <a
+                      *ngIf="e.payment_url"
+                      [href]="e.payment_url"
+                      target="_blank"
+                      class="btn btn-outline-warning text-dark btn-sm py-0 px-2"
+                      title="Abrir enlace de pago Karlo Pay"
+                    >
+                      <i class="bi bi-credit-card"></i> Pagar
+                    </a>
+                    <button
+                      *ngIf="e.payment_url"
+                      class="btn btn-outline-secondary btn-sm py-0 px-1.5"
+                      title="Copiar enlace de pago"
+                      (click)="copyPaymentUrl(e.payment_url)"
+                    >
+                      <i class="bi bi-clipboard"></i>
+                    </button>
+                  </div>
+                </td>
+                <td class="text-center pe-3">
+                  <div class="d-flex justify-content-center gap-1">
+                    <button
+                      class="btn-table-action btn-edit"
+                      title="Ver Historial de Saldo (Ledger)"
+                      (click)="openLedgerModal(e)"
+                    >
+                      <i class="bi bi-clock-history"></i>
+                    </button>
+                    <button
+                      *ngIf="e.payment_status !== 'paid'"
+                      class="btn-table-action btn-enroll"
+                      title="Confirmar pago manualmente y activar paquete"
+                      (click)="confirmManualPayment(e)"
+                    >
+                      <i class="bi bi-check2-circle"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card-footer bg-white border-top py-2 px-3 d-flex justify-content-between align-items-center">
+        <span class="text-muted small">Mostrando {{ filteredEnrollments().length }} de {{ enrollments().length }} inscripciones</span>
       </div>
     </div>
   </div>
 
-  <!-- ══ VISTA 3: SESIONES Y MAPA REAL DE LUGARES ══ -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- VISTA 3: SESIONES Y MAPA REAL DE LUGARES                                     -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
   <div *ngIf="currentView() === 'sesiones' && selectedPackage() as pkg">
     <div class="page-header d-flex align-items-center justify-content-between mb-4 flex-wrap gap-2">
       <div>
-        <button class="btn btn-sm btn-outline-secondary mb-1" (click)="currentView.set('listado')">
-          <i class="bi bi-arrow-left me-1"></i>Volver a Paquetes
+        <button class="btn btn-sm btn-outline-secondary mb-2" (click)="currentView.set('listado')">
+          <i class="bi bi-arrow-left me-1"></i>Volver al Catálogo
         </button>
-        <h4 class="mb-0 fw-bold">Sesiones y Mapa de Lugares — {{ pkg.name }}</h4>
+        <h4 class="mb-0 fw-bold">
+          <i class="bi bi-grid-3x3-gap-fill me-2 text-primary"></i>Sesiones y Mapa de Lugares — {{ pkg.name }}
+        </h4>
       </div>
       <div class="d-flex gap-2 align-items-center">
         <input type="date" class="form-control form-control-sm" [ngModel]="newSessionDate()" (ngModelChange)="newSessionDate.set($event)" />
-        <button class="btn btn-primary btn-sm" (click)="createSession()"><i class="bi bi-calendar-plus me-1"></i>Programar</button>
+        <button class="btn btn-primary btn-sm text-nowrap" (click)="createSession()">
+          <i class="bi bi-calendar-plus me-1"></i>Programar Sesión
+        </button>
       </div>
     </div>
 
@@ -181,6 +574,9 @@
       <div class="col-md-4">
         <div class="card shadow-sm border-0 p-3">
           <h6 class="fw-bold mb-2">Sesiones Programadas</h6>
+          <div *ngIf="sessions().length === 0" class="text-muted small py-3 text-center">
+            Selecciona una fecha arriba y pulsa "Programar Sesión".
+          </div>
           <div class="list-group list-group-flush">
             <button
               *ngFor="let s of sessions()"
@@ -189,8 +585,8 @@
               [class.active]="selectedSession()?.id === s.id"
               (click)="selectSession(s)"
             >
-              <span>{{ s.session_date }} · {{ s.start_time }}</span>
-              <span class="badge bg-light text-dark">{{ s.booked_count }}/{{ s.max_capacity }}</span>
+              <span>{{ s.session_date }} · {{ formatTime(s.start_time) }}</span>
+              <span class="badge bg-light text-dark border">{{ s.booked_count }}/{{ s.max_capacity }}</span>
             </button>
           </div>
         </div>
@@ -220,7 +616,7 @@
               <option [ngValue]="null">Selecciona socio con saldo...</option>
               <option *ngFor="let e of enrollments()" [ngValue]="e.id">Socio #{{ e.socio_id }} ({{ e.remaining_classes }}/{{ e.total_classes }})</option>
             </select>
-            <button class="btn btn-primary btn-sm" (click)="reserveSpotManual()">Reservar (-1)</button>
+            <button class="btn btn-primary btn-sm text-nowrap" (click)="reserveSpotManual()">Reservar (-1)</button>
           </div>
           <div *ngIf="sp.reservation_id" class="d-flex gap-2">
             <button *ngIf="sp.status === 'reserved'" class="btn btn-success btn-sm" (click)="markAttendanceManual(sp.reservation_id!)">Marcar Asistencia</button>
@@ -231,149 +627,265 @@
     </div>
   </div>
 
-  <!-- ══ MODAL NUEVO PAQUETE ══ -->
-  <div *ngIf="showCreateModal()" class="modal d-block" style="background: rgba(15,23,42,.55);">
-    <div class="modal-dialog modal-lg">
-      <div class="modal-content">
-        <div class="modal-header bg-light">
-          <h6 class="modal-title fw-bold">Nuevo Paquete de Clases Prepagadas</h6>
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL CREAR / EDITAR PAQUETE (DISEÑO IDÉNTICO A CLÍNICAS DEPORTIVAS)         -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="showCreateModal()" class="modal fade show d-block" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 1050;">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" style="max-width: 780px;">
+      <div class="modal-content shadow-lg border-0 rounded-4">
+
+        <div class="modal-header border-bottom py-3 px-4 bg-light">
+          <div class="d-flex align-items-center gap-2">
+            <div class="bg-primary text-white p-2 rounded-3 d-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+              <i class="bi" [class.bi-plus-lg]="!isEditing()" [class.bi-pencil-fill]="isEditing()"></i>
+            </div>
+            <div>
+              <h5 class="modal-title fw-bold text-dark mb-0">
+                {{ isEditing() ? 'Editar Paquete de Clases Prepagadas' : 'Nuevo Paquete de Clases Prepagadas' }}
+              </h5>
+              <small class="text-muted">El socio elige el número de clases al inscribirse y reserva su lugar por sesión</small>
+            </div>
+          </div>
           <button type="button" class="btn-close" (click)="showCreateModal.set(false)"></button>
         </div>
-        <div class="modal-body">
-          <div class="row g-2 mb-3">
+
+        <div class="modal-body p-4">
+          <!-- Alerta de validación visible dentro del modal -->
+          <div *ngIf="modalError()" class="alert alert-danger py-2 px-3 small mb-3 d-flex align-items-center gap-2">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <div>{{ modalError() }}</div>
+          </div>
+
+          <div class="row g-3 mb-3">
+            <!-- Actividad Base con Buscador Integrado (ng-select) -->
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">Nombre del Paquete *</label>
-              <input type="text" class="form-control form-control-sm" [ngModel]="formName()" (ngModelChange)="formName.set($event)" placeholder="Ej. Pilates Reformer" />
+              <label class="form-label fw-semibold small">Actividad Base (Disciplina) <span class="text-danger">*</span></label>
+              <ng-select
+                class="custom-sm-select w-100"
+                [items]="actividades()"
+                bindLabel="nombre"
+                bindValue="id"
+                [searchable]="true"
+                [clearable]="false"
+                placeholder="Selecciona o busca disciplina..."
+                [ngModel]="formActivityId()"
+                (ngModelChange)="onActivityChange($event)">
+              </ng-select>
+              <div class="form-text small" style="font-size: 0.72rem;">Filtra automáticamente a los profesores asignados a la actividad.</div>
             </div>
+
+            <!-- Profesor Titular -->
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">Actividad / Disciplina *</label>
-              <select class="form-select form-select-sm" [ngModel]="formActivityId()" (ngModelChange)="formActivityId.set($event)">
-                <option [ngValue]="null">Selecciona una actividad...</option>
-                <option *ngFor="let a of actividades()" [ngValue]="a.id">{{ a.nombre }}</option>
-              </select>
+              <label class="form-label fw-semibold small">Profesor Titular Asignado</label>
+              <ng-select
+                class="custom-sm-select w-100"
+                [items]="filteredInstructors()"
+                bindLabel="displayName"
+                bindValue="id"
+                [searchable]="true"
+                [clearable]="true"
+                placeholder="Sin profesor asignado en esta actividad"
+                [ngModel]="formInstructorId()"
+                (ngModelChange)="formInstructorId.set($event)">
+              </ng-select>
+              <div class="form-text small" style="font-size: 0.72rem;">
+                {{ filteredInstructors().length }} profesor(es) vinculado(s) a esta disciplina.
+              </div>
             </div>
+          </div>
+
+          <!-- Nombre del Paquete -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Nombre del Paquete <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              class="form-control"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              placeholder="Ej. Pilates Reformer Matutino"
+              maxlength="150"
+            />
+          </div>
+
+          <!-- Sede, Área y Lugares Auto-llenados -->
+          <div class="row g-3 mb-3">
             <div class="col-md-4">
-              <label class="form-label small fw-semibold">Sede *</label>
-              <select class="form-select form-select-sm" [ngModel]="formLocationId()" (ngModelChange)="formLocationId.set($event)">
-                <option [ngValue]="null">Selecciona sede...</option>
+              <label class="form-label fw-semibold small">Sede <span class="text-danger">*</span></label>
+              <select class="form-select" [ngModel]="formLocationId()" (ngModelChange)="onLocationChange($event)">
+                <option [ngValue]="null" disabled>Selecciona sede...</option>
                 <option *ngFor="let l of locations()" [ngValue]="l.id">{{ l.name }}</option>
               </select>
             </div>
-            <div class="col-md-4">
-              <label class="form-label small fw-semibold">Área / Salón *</label>
-              <select class="form-select form-select-sm" [ngModel]="formAreaId()" (ngModelChange)="formAreaId.set($event)">
-                <option [ngValue]="null">Selecciona área...</option>
+
+            <div class="col-md-5">
+              <label class="form-label fw-semibold small">Área / Salón <span class="text-danger">*</span></label>
+              <select class="form-select" [ngModel]="formAreaId()" (ngModelChange)="formAreaId.set($event)">
+                <option [ngValue]="null" disabled>Selecciona área...</option>
                 <option *ngFor="let ar of filteredAreas()" [ngValue]="ar.id">
                   {{ ar.name }} {{ ar.has_layout ? '(' + ar.spots + ' lugares)' : '' }}
                 </option>
               </select>
             </div>
-            <div class="col-md-4">
-              <label class="form-label small fw-semibold">Profesor Titular</label>
-              <select class="form-select form-select-sm" [ngModel]="formInstructorId()" (ngModelChange)="formInstructorId.set($event)">
-                <option [ngValue]="null">Sin asignar / Seleccionar...</option>
-                <option *ngFor="let inst of filteredInstructors()" [ngValue]="inst.id">
-                  {{ inst.first_name }} {{ inst.last_name }}
-                </option>
-              </select>
+
+            <div class="col-md-3">
+              <label class="form-label fw-semibold small">Lugares del Área</label>
+              <input
+                type="text"
+                class="form-control bg-light fw-semibold text-primary"
+                [value]="selectedAreaInfo() ? (selectedAreaInfo()!.spots + ' lugares') : '0 lugares'"
+                readonly
+              />
             </div>
+
             <div class="col-12" *ngIf="selectedAreaInfo() as areaInfo">
-              <div class="small px-2 py-1 rounded bg-light border text-muted">
-                <i class="bi bi-grid-3x3-gap text-primary me-1"></i>
-                Plano del área <strong>{{ areaInfo.name }}</strong>:
-                <strong class="text-dark">{{ areaInfo.spots }} lugares disponibles</strong>
-                <span *ngIf="areaInfo.spot_labels?.length"> ({{ areaInfo.spot_labels.slice(0, 8).join(', ') }}{{ areaInfo.spot_labels.length > 8 ? '...' : '' }})</span>
+              <div class="small px-3 py-2 rounded-3 bg-light border text-muted">
+                <i class="bi bi-grid-3x3-gap-fill text-primary me-1"></i>
+                Plano de <strong>{{ areaInfo.name }}</strong>:
+                <strong class="text-dark">{{ areaInfo.spots }} lugares configurados</strong>
+                <span *ngIf="areaInfo.spot_labels?.length"> ({{ areaInfo.spot_labels.slice(0, 10).join(', ') }}{{ areaInfo.spot_labels.length > 10 ? '...' : '' }})</span>
               </div>
             </div>
           </div>
 
-          <div class="row g-2 mb-3">
-            <div class="col-md-3">
-              <label class="form-label small fw-semibold">Hora Inicio *</label>
-              <input type="time" class="form-control form-control-sm" [ngModel]="formStartTime()" (ngModelChange)="formStartTime.set($event)" />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-semibold">Hora Fin *</label>
-              <input type="time" class="form-control form-control-sm" [ngModel]="formEndTime()" (ngModelChange)="formEndTime.set($event)" />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-semibold">Vigencia (días) *</label>
-              <input type="number" class="form-control form-control-sm" [ngModel]="formValidityDays()" (ngModelChange)="formValidityDays.set($event)" />
-            </div>
-            <div class="col-md-3">
-              <label class="form-label small fw-semibold">Precio / Clase ($) *</label>
-              <input type="number" class="form-control form-control-sm" [ngModel]="formPricePerClass()" (ngModelChange)="formPricePerClass.set($event)" />
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label class="form-label small fw-semibold d-block">Días de la semana *</label>
-            <div class="d-flex flex-wrap gap-1">
+          <!-- Días y Horarios -->
+          <div class="border rounded-3 p-3 bg-light mb-3">
+            <label class="form-label fw-semibold small d-block mb-2">
+              <i class="bi bi-calendar-week text-primary me-1"></i>Días de Impartición <span class="text-danger">*</span>
+            </label>
+            <div class="d-flex flex-wrap gap-1 mb-3">
               <button
                 *ngFor="let d of allDays"
                 type="button"
-                class="btn btn-sm"
+                class="btn btn-sm px-3"
                 [class.btn-primary]="selectedDays().includes(d)"
                 [class.btn-outline-secondary]="!selectedDays().includes(d)"
                 (click)="toggleDay(d)"
               >{{ d }}</button>
             </div>
+
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Hora Inicio <span class="text-danger">*</span></label>
+                <input type="time" class="form-control" [ngModel]="formStartTime()" (ngModelChange)="formStartTime.set($event)" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Hora Fin <span class="text-danger">*</span></label>
+                <input type="time" class="form-control" [ngModel]="formEndTime()" (ngModelChange)="formEndTime.set($event)" />
+              </div>
+            </div>
           </div>
 
-          <div class="small text-muted">Item NetSuite fijo: <strong>Clínica Deportiva (#3345)</strong> · El socio elige el número de clases al inscribirse.</div>
+          <!-- Vigencia, Precio e Item NetSuite -->
+          <div class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Vigencia (días) <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" min="1" [ngModel]="formValidityDays()" (ngModelChange)="formValidityDays.set($event)" />
+              <div class="form-text small" style="font-size: 0.70rem;">Corre desde la 1ª reserva.</div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Precio por Clase ($) <span class="text-danger">*</span></label>
+              <input type="number" class="form-control" min="0" step="0.01" [ngModel]="formPricePerClass()" (ngModelChange)="formPricePerClass.set($event)" />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label fw-semibold small">Artículo NetSuite</label>
+              <input type="text" class="form-control bg-light text-muted" value="Clínica Deportiva (#3345)" readonly />
+            </div>
+          </div>
         </div>
-        <div class="modal-footer">
-          <button class="btn btn-light btn-sm" (click)="showCreateModal.set(false)">Cancelar</button>
-          <button class="btn btn-primary btn-sm" (click)="savePackage()">Guardar Paquete</button>
+
+        <div class="modal-footer border-top py-3 px-4 bg-light">
+          <button type="button" class="btn btn-outline-secondary" (click)="showCreateModal.set(false)">Cancelar</button>
+          <button type="button" class="btn btn-primary px-4" [disabled]="saving()" (click)="savePackage()">
+            <span *ngIf="saving()" class="spinner-border spinner-border-sm me-1"></span>
+            <i *ngIf="!saving()" class="bi bi-check-lg me-1"></i>
+            {{ isEditing() ? 'Guardar Cambios' : 'Guardar Paquete' }}
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- WIZARD MULTI-PASO DE 4 PASOS: INSCRIBIR SOCIO Y FAMILIA (IDÉNTICO A CLÍNICAS) -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <app-prepaid-inscribir-wizard
+    *ngIf="showEnrollModal() && selectedPackage()"
+    [pkg]="selectedPackage()!"
+    [existingEnrollments]="enrollments()"
+    (inscripcionGuardada)="onWizardEnrollmentSaved()"
+    (cerrar)="showEnrollModal.set(false)"
+  ></app-prepaid-inscribir-wizard>
+
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL PASE QR MAESTRO DEL SOCIO                                              -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="qrModalEnrollment() as qrEnr" class="modal fade show d-block" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 400px;">
+      <div class="modal-content shadow-lg border-0 rounded-4 overflow-hidden">
+        <div class="modal-header border-0 py-3 px-4 bg-primary text-white">
+          <h6 class="modal-title fw-bold mb-0"><i class="bi bi-qr-code me-2"></i>Pase QR Maestro</h6>
+          <button type="button" class="btn-close btn-close-white" (click)="qrModalEnrollment.set(null)"></button>
+        </div>
+        <div class="modal-body p-4 text-center">
+          <div class="fw-bold text-dark">{{ qrEnr.full_name || ('Socio #' + qrEnr.socio_id) }}</div>
+          <div class="text-muted small mb-3">{{ selectedPackage()?.name }} · Saldo: {{ qrEnr.remaining_classes }}/{{ qrEnr.total_classes }}</div>
+          <img
+            class="border rounded-3 p-2 bg-white shadow-sm mb-2"
+            [src]="'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + qrEnr.qr_token"
+            alt="QR Socio"
+            width="200"
+            height="200"
+          />
+          <div class="small text-muted text-break mt-2"><code>{{ qrEnr.qr_token }}</code></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ══ MODAL INSCRIBIR SOCIO ══ -->
-  <div *ngIf="showEnrollModal()" class="modal d-block" style="background: rgba(15,23,42,.55);">
-    <div class="modal-dialog">
-      <div class="modal-content">
-        <div class="modal-header bg-light">
-          <h6 class="modal-title fw-bold">Inscribir Socio al Paquete</h6>
-          <button type="button" class="btn-close" (click)="showEnrollModal.set(false)"></button>
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <!-- MODAL BITÁCORA / HISTORIAL DE SALDO (LEDGER)                                 -->
+  <!-- ════════════════════════════════════════════════════════════════════════════ -->
+  <div *ngIf="ledgerModalEnrollment() as ledEnr" class="modal fade show d-block" tabindex="-1" style="background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(4px); z-index: 1060;">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content shadow-lg border-0 rounded-4">
+        <div class="modal-header border-bottom py-3 px-4 bg-light">
+          <div>
+            <h6 class="modal-title fw-bold mb-0"><i class="bi bi-clock-history text-primary me-2"></i>Historial de Saldo — {{ ledEnr.full_name || ('Socio #' + ledEnr.socio_id) }}</h6>
+            <small class="text-muted">Saldo actual: {{ ledEnr.remaining_classes }} de {{ ledEnr.total_classes }} clases</small>
+          </div>
+          <button type="button" class="btn-close" (click)="ledgerModalEnrollment.set(null)"></button>
         </div>
-        <div class="modal-body">
-          <div class="row g-2 mb-2">
-            <div class="col-6">
-              <label class="form-label small fw-semibold">Socio ID *</label>
-              <input type="number" class="form-control form-control-sm" [ngModel]="enrollSocioId()" (ngModelChange)="enrollSocioId.set($event)" />
-            </div>
-            <div class="col-6">
-              <label class="form-label small fw-semibold">No. Membresía</label>
-              <input type="text" class="form-control form-control-sm" [ngModel]="enrollMembership()" (ngModelChange)="enrollMembership.set($event)" />
-            </div>
+        <div class="modal-body p-0">
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr style="font-size: 0.78rem;">
+                  <th class="ps-3">Fecha</th>
+                  <th>Movimiento</th>
+                  <th class="text-center">Variación</th>
+                  <th class="text-center">Saldo Resultante</th>
+                  <th class="pe-3">Detalle</th>
+                </tr>
+              </thead>
+              <tbody style="font-size: 0.82rem;">
+                <tr *ngFor="let item of ledgerItems()">
+                  <td class="ps-3 text-muted">{{ item.created_at | date:'dd/MM/yyyy HH:mm' }}</td>
+                  <td class="fw-semibold">{{ item.movement_type }}</td>
+                  <td class="text-center">
+                    <span class="badge" [ngClass]="item.delta > 0 ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'">
+                      {{ item.delta > 0 ? '+' + item.delta : item.delta }}
+                    </span>
+                  </td>
+                  <td class="text-center fw-bold">{{ item.balance_after }}</td>
+                  <td class="pe-3 text-muted">{{ item.notes || '—' }}</td>
+                </tr>
+                <tr *ngIf="ledgerItems().length === 0">
+                  <td colspan="5" class="text-center text-muted py-4 small">Sin movimientos registrados.</td>
+                </tr>
+              </tbody>
+            </table>
           </div>
-          <div class="mb-2">
-            <label class="form-label small fw-semibold">Nombre Completo</label>
-            <input type="text" class="form-control form-control-sm" [ngModel]="enrollFullName()" (ngModelChange)="enrollFullName.set($event)" placeholder="Ej. Sofía Haddad" />
-          </div>
-          <div class="mb-2">
-            <label class="form-label small fw-semibold">Correo del Socio</label>
-            <input type="email" class="form-control form-control-sm" [ngModel]="enrollEmail()" (ngModelChange)="enrollEmail.set($event)" placeholder="socio@ejemplo.com" />
-          </div>
-          <div class="row g-2">
-            <div class="col-6">
-              <label class="form-label small fw-semibold">No. de Clases *</label>
-              <input type="number" class="form-control form-control-sm" [ngModel]="enrollTotalClasses()" (ngModelChange)="enrollTotalClasses.set($event)" min="1" />
-            </div>
-            <div class="col-6">
-              <label class="form-label small fw-semibold">Canal de Pago</label>
-              <select class="form-select form-select-sm" [ngModel]="enrollChannel()" (ngModelChange)="enrollChannel.set($event)">
-                <option value="manual_admin">Alta Manual (Sistema)</option>
-                <option value="karlopay">Karlo Pay (Correo)</option>
-              </select>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-light btn-sm" (click)="showEnrollModal.set(false)">Cancelar</button>
-          <button class="btn btn-primary btn-sm" (click)="submitEnrollment()">Confirmar Inscripción</button>
         </div>
       </div>
     </div>

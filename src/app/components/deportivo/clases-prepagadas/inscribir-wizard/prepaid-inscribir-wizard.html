@@ -1,0 +1,345 @@
+<div class="wz-overlay" (click)="cerrarModal()"></div>
+<div class="wz-modal" (click)="$event.stopPropagation()">
+
+  <!-- Cabecera -->
+  <div class="wz-header">
+    <div class="wz-header__left">
+      <div class="wz-header__icon"><i class="bi bi-person-plus-fill"></i></div>
+      <div>
+        <span class="wz-header__title">Inscripción de Socios al Paquete</span>
+        <span class="wz-course-chip">{{ pkg.name }} · ${{ pkg.price_per_class | number:'1.2-2' }} / clase</span>
+      </div>
+    </div>
+    <button class="wz-close" aria-label="Cerrar" (click)="cerrarModal()">
+      <i class="bi bi-x-lg"></i>
+    </button>
+  </div>
+
+  <!-- Indicador de 4 pasos (Idéntico a Clínicas) -->
+  <div class="wz-steps">
+    <div class="wz-step"
+         [class.wz-step--active]="paso() === 'search'"
+         [class.wz-step--done]="paso() === 'family' || paso() === 'confirm' || paso() === 'done'">
+      <div class="wz-step__bubble">
+        @if (paso() === 'family' || paso() === 'confirm' || paso() === 'done') { <i class="bi bi-check-lg"></i> } @else { 1 }
+      </div>
+      <span class="wz-step__label">Buscar Socio</span>
+    </div>
+    <div class="wz-step-track" [class.wz-step-track--done]="paso() === 'family' || paso() === 'confirm' || paso() === 'done'"></div>
+
+    <div class="wz-step"
+         [class.wz-step--active]="paso() === 'family'"
+         [class.wz-step--done]="paso() === 'confirm' || paso() === 'done'">
+      <div class="wz-step__bubble">
+        @if (paso() === 'confirm' || paso() === 'done') { <i class="bi bi-check-lg"></i> } @else { 2 }
+      </div>
+      <span class="wz-step__label">Familia</span>
+    </div>
+    <div class="wz-step-track" [class.wz-step-track--done]="paso() === 'confirm' || paso() === 'done'"></div>
+
+    <div class="wz-step"
+         [class.wz-step--active]="paso() === 'confirm'"
+         [class.wz-step--done]="paso() === 'done'">
+      <div class="wz-step__bubble">
+        @if (paso() === 'done') { <i class="bi bi-check-lg"></i> } @else { 3 }
+      </div>
+      <span class="wz-step__label">Confirmar</span>
+    </div>
+    <div class="wz-step-track" [class.wz-step-track--done]="paso() === 'done'"></div>
+
+    <div class="wz-step" [class.wz-step--active]="paso() === 'done'">
+      <div class="wz-step__bubble">4</div>
+      <span class="wz-step__label">Listo</span>
+    </div>
+  </div>
+
+  <!-- Alerta -->
+  <div *ngIf="alertMessage()" class="px-4 pt-3 pb-0">
+    <div class="alert alert-dismissible fade show mb-0"
+         [class.alert-danger]="alertMessage()?.type === 'error'"
+         [class.alert-warning]="alertMessage()?.type === 'warning'"
+         [class.alert-success]="alertMessage()?.type === 'success'"
+         [class.alert-info]="alertMessage()?.type === 'info'">
+      <strong>{{ alertMessage()?.title }}:</strong> {{ alertMessage()?.text }}
+      <button type="button" class="btn-close" (click)="alertMessage.set(null)"></button>
+    </div>
+  </div>
+
+  <!-- Cuerpo del Wizard -->
+  <div class="wz-body">
+
+    <!-- ══════════════════════════ PASO 1: BUSCAR SOCIO ══════════════════════════ -->
+    <div *ngIf="paso() === 'search'">
+      <div class="wz-step-header">
+        <div class="wz-section-title">
+          <i class="bi bi-search"></i> Buscar Socio del Club
+        </div>
+      </div>
+      <p class="wz-hint">
+        Busca por número de acción/membresía o apellidos. Al seleccionar al socio se desglosará automáticamente su grupo familiar para elegir a quiénes inscribir y cuántas clases adquirirá cada uno.
+      </p>
+
+      <div class="wz-search-field">
+        <i class="bi bi-search"></i>
+        <input
+          type="text"
+          placeholder="Ej. 10423, CL000010 o apellidos..."
+          [ngModel]="searchTerm()"
+          (ngModelChange)="onSearchInput($event)"
+          autofocus
+        />
+        <div *ngIf="buscando()" class="wz-search-spinner"></div>
+      </div>
+
+      <div *ngIf="resultados().length > 0" class="wz-results">
+        <div
+          *ngFor="let r of resultados()"
+          class="wz-result-card"
+          (click)="seleccionarSocio(r)"
+        >
+          <div class="wz-result-card__avatar">{{ cleanDisplayName(r.fullname).charAt(0) }}</div>
+          <div class="wz-result-card__info">
+            <span class="wz-result-card__name">{{ cleanDisplayName(r.fullname) }}</span>
+            <span class="wz-result-card__meta">
+              No. Membresía: {{ r.entityid }}
+              <span *ngIf="r.family && r.family.length > 1" class="ms-1 text-primary">
+                · <i class="bi bi-people-fill"></i> {{ r.family.length }} en membresía
+              </span>
+            </span>
+          </div>
+          <i class="bi bi-chevron-right wz-result-card__arrow"></i>
+        </div>
+      </div>
+
+      <div *ngIf="searchTerm().length >= 2 && !buscando() && resultados().length === 0" class="wz-no-results">
+        <i class="bi bi-person-x"></i>
+        <p>No se encontraron socios activos con "{{ searchTerm() }}"</p>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════ PASO 2: FAMILIA & NO. DE CLASES ═══════════════ -->
+    <div *ngIf="paso() === 'family'">
+      <div class="wz-step-header">
+        <button class="wz-back-btn" (click)="volver()"><i class="bi bi-arrow-left"></i></button>
+        <div class="wz-section-title">
+          <i class="bi bi-people-fill"></i> Seleccionar Socios y Cantidad de Clases
+        </div>
+      </div>
+      <p class="wz-hint">
+        Marca los miembros de la familia que adquirirán su paquete (personal e intransferible, vigencia de {{ pkg.validity_days }} días desde su 1ª reserva) e indica cuántas clases tomará cada uno.
+      </p>
+
+      <div class="wz-family-grid">
+        <div
+          *ngFor="let m of pendingMembers()"
+          class="wz-family-card"
+          [class.wz-card-selected]="m.selected"
+          [class.wz-card-enrolled]="m.alreadyEnrolled"
+        >
+          <div class="wz-card-header" (click)="toggleMiembro(m)">
+            <div class="d-flex align-items-center gap-2">
+              <input
+                class="form-check-input wz-check"
+                type="checkbox"
+                [checked]="m.selected"
+                [disabled]="m.alreadyEnrolled"
+                (change)="toggleMiembro(m)"
+                (click)="$event.stopPropagation()"
+              />
+              <div class="flex-grow-1">
+                <div class="fw-semibold lh-sm text-dark">{{ m.fullname }}</div>
+                <div class="text-muted" style="font-size:0.75rem">No. {{ m.entityid }}</div>
+              </div>
+              <span *ngIf="!m.alreadyEnrolled && m.selected" class="fw-bold text-primary">
+                ${{ (m.totalClasses * m.unitPrice) | number:'1.2-2' }} MXN
+              </span>
+            </div>
+
+            <div class="d-flex gap-1 mt-1 ms-4 align-items-center flex-wrap">
+              <span class="wz-chip wz-chip--blue">{{ m.parentesco }}</span>
+              <span *ngIf="m.is_titular" class="wz-chip" style="background:#1e293b;color:#fff">
+                <i class="bi bi-star-fill me-1"></i>Titular de la cuenta
+              </span>
+              <span *ngIf="m.alreadyEnrolled" class="wz-chip wz-chip--green">
+                <i class="bi bi-check-circle-fill me-1"></i>Ya cuenta con paquete activo
+              </span>
+            </div>
+
+            <!-- Selector de Número de Clases por Socio -->
+            <div *ngIf="m.selected && !m.alreadyEnrolled" class="ms-4 mt-2 pt-1 d-flex align-items-center gap-2 flex-wrap" (click)="$event.stopPropagation()">
+              <span class="small fw-semibold text-secondary">No. de Clases:</span>
+              <div class="input-group input-group-sm" style="width: 140px;">
+                <button class="btn btn-outline-secondary" type="button" (click)="setMemberClasses(m, m.totalClasses - 1)">-</button>
+                <input
+                  type="number"
+                  class="form-control text-center fw-bold"
+                  min="1"
+                  max="100"
+                  [ngModel]="m.totalClasses"
+                  (ngModelChange)="setMemberClasses(m, $event)"
+                />
+                <button class="btn btn-outline-secondary" type="button" (click)="setMemberClasses(m, m.totalClasses + 1)">+</button>
+              </div>
+              <div class="d-flex gap-1">
+                <button type="button" class="btn btn-sm py-0 px-2" [class.btn-primary]="m.totalClasses === 5" [class.btn-outline-secondary]="m.totalClasses !== 5" style="font-size:0.72rem;" (click)="setMemberClasses(m, 5)">5</button>
+                <button type="button" class="btn btn-sm py-0 px-2" [class.btn-primary]="m.totalClasses === 10" [class.btn-outline-secondary]="m.totalClasses !== 10" style="font-size:0.72rem;" (click)="setMemberClasses(m, 10)">10</button>
+                <button type="button" class="btn btn-sm py-0 px-2" [class.btn-primary]="m.totalClasses === 15" [class.btn-outline-secondary]="m.totalClasses !== 15" style="font-size:0.72rem;" (click)="setMemberClasses(m, 15)">15</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wz-running-total mt-3">
+        <span class="text-muted">Socios: <strong>{{ miembrosActivos().length }}</strong> · Clases totales: <strong>{{ totalClasesSeleccionadas() }}</strong></span>
+        <span class="fw-bold fs-5 text-dark">Total: ${{ totalPaquete() | number:'1.2-2' }} MXN</span>
+      </div>
+
+      <div class="wz-footer">
+        <button class="wz-btn wz-btn--ghost" (click)="volver()">
+          <i class="bi bi-arrow-left"></i> Cambiar Socio
+        </button>
+        <button class="wz-btn wz-btn--primary" [disabled]="miembrosActivos().length === 0" (click)="avanzarAConfirm()">
+          Continuar a Confirmación <i class="bi bi-arrow-right"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════ PASO 3: CONFIRMAR & PAGO ════════════════════════ -->
+    <div *ngIf="paso() === 'confirm'">
+      <div class="wz-step-header">
+        <button class="wz-back-btn" [disabled]="guardando()" (click)="volver()">
+          <i class="bi bi-arrow-left"></i>
+        </button>
+        <div class="wz-section-title">
+          <i class="bi bi-clipboard-check"></i> Resumen de Inscripción & Facturación
+        </div>
+      </div>
+      <p class="wz-hint">Revisa el padrón de socios, sus clases seleccionadas y el método de cobro.</p>
+
+      <div class="table-responsive mb-3">
+        <table class="table table-sm table-bordered align-middle">
+          <thead class="table-light">
+            <tr style="font-size: 0.8rem;">
+              <th>Alumno / Socio</th>
+              <th>Parentesco</th>
+              <th class="text-center">Clases</th>
+              <th class="text-end">Importe</th>
+            </tr>
+          </thead>
+          <tbody style="font-size: 0.85rem;">
+            <tr *ngFor="let m of miembrosActivos()">
+              <td>
+                <div class="fw-semibold text-dark">{{ m.fullname }}</div>
+                <div class="text-muted small">No. {{ m.entityid }}</div>
+              </td>
+              <td><span class="wz-chip wz-chip--blue">{{ m.parentesco }}</span></td>
+              <td class="text-center">
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ m.totalClasses }} clases</span>
+              </td>
+              <td class="text-end fw-semibold text-dark">
+                ${{ (paymentMethod() === 'complimentary' ? 0 : (m.totalClasses * m.unitPrice)) | number:'1.2-2' }}
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr class="table-secondary fw-bold">
+              <td colspan="3" class="text-end">Total a pagar:</td>
+              <td class="text-end">${{ totalPaquete() | number:'1.2-2' }} MXN</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- Configuración de Cobro & NetSuite (Idéntica a Clínicas) -->
+      <div class="p-3 bg-light rounded-3 border mb-3">
+        <h6 class="fw-bold small text-dark mb-2">
+          <i class="bi bi-credit-card me-1 text-primary"></i>Configuración de Cobro & NetSuite (Artículo #3345 Clínica Deportiva)
+        </h6>
+
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Canal / Método de Pago</label>
+            <select class="form-select form-select-sm" [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)">
+              <option value="karlo_pay">Karlo Pay (Enlace por Correo & Pasarela)</option>
+              <option value="cash_register">Efectivo en Caja / Recepción (Pago Inmediato)</option>
+              <option value="pos_terminal">Tarjeta en Terminal Física (Pago Inmediato)</option>
+              <option value="bank_transfer">Transferencia Bancaria / SPEI (Pendiente)</option>
+              <option value="complimentary">Cortesía / Exento ($0 MXN)</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Correo de Contacto (NetSuite / Pase QR)</label>
+            <input type="email" class="form-control form-control-sm" [ngModel]="billingEmail()" (ngModelChange)="billingEmail.set($event)" placeholder="socio@correo.com" />
+          </div>
+        </div>
+
+        <div class="form-check form-switch mt-2" *ngIf="paymentMethod() === 'karlo_pay'">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="chkPrepaidSendLink"
+            [ngModel]="sendPaymentLink()"
+            (ngModelChange)="sendPaymentLink.set($event)"
+          />
+          <label class="form-check-label small fw-semibold text-dark" for="chkPrepaidSendLink">
+            Generar orden en NetSuite y enviar enlace de pago Karlo Pay inmediatamente al socio
+          </label>
+        </div>
+      </div>
+
+      <div class="wz-footer">
+        <button class="wz-btn wz-btn--ghost" [disabled]="guardando()" (click)="volver()">
+          <i class="bi bi-arrow-left"></i> Modificar Socios
+        </button>
+        <button class="wz-btn wz-btn--success" [disabled]="guardando()" (click)="confirmarInscripcion()">
+          <span *ngIf="guardando()" class="spinner-border spinner-border-sm me-1"></span>
+          Confirmar e Inscribir
+        </button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════ PASO 4: ÉXITO ══════════════════════════════════ -->
+    <div *ngIf="paso() === 'done'" class="wz-done">
+      <div class="wz-done__icon wz-done__icon--success">
+        <i class="bi bi-check-lg"></i>
+      </div>
+      <div class="wz-done__title">¡Inscripción Registrada!</div>
+      <p class="wz-done__subtitle">
+        Paquete(s) registrado(s) en <strong>{{ pkg.name }}</strong>
+      </p>
+
+      <div class="d-flex justify-content-center gap-2 flex-wrap mb-3">
+        <span *ngIf="nsSoId()" class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-2 fs-6">
+          <i class="bi bi-receipt me-1"></i> Orden NetSuite: #{{ nsSoId() }}
+        </span>
+        <span *ngIf="nsSoError()" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 small">
+          <i class="bi bi-exclamation-triangle me-1"></i> NetSuite: {{ nsSoError() }}
+        </span>
+      </div>
+
+      <div *ngIf="checkoutPaymentUrl()" class="alert alert-warning text-start small mb-3 p-3 rounded-3 border">
+        <div class="fw-bold text-dark mb-1">
+          <i class="bi bi-credit-card-2-front me-1 text-warning-emphasis"></i>Enlace de Pago Karlo Pay Generado (Pendiente de Pago)
+        </div>
+        <div class="text-muted mb-2" style="font-size: 0.78rem;">
+          {{ emailSent() ? 'Se envió el enlace al correo ' + billingEmail() + '.' : 'Comparte este enlace seguro con el socio para liquidar su paquete:' }}
+        </div>
+        <div class="input-group input-group-sm">
+          <input type="text" class="form-control bg-white" [value]="checkoutPaymentUrl()" readonly />
+          <button class="btn btn-outline-dark" type="button" (click)="copiarEnlace(checkoutPaymentUrl()!)">
+            <i class="bi" [class.bi-check2]="linkCopied()" [class.bi-clipboard]="!linkCopied()"></i>
+            {{ linkCopied() ? 'Copiado' : 'Copiar' }}
+          </button>
+        </div>
+      </div>
+
+      <div class="wz-footer justify-content-center border-0 pt-0">
+        <button class="wz-btn wz-btn--primary px-4" (click)="cerrarModal()">
+          Ver Padrón de Inscritos
+        </button>
+      </div>
+    </div>
+
+  </div>
+</div>

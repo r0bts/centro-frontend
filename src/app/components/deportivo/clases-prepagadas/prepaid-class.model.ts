@@ -14,6 +14,8 @@ export interface PrepaidPackage {
   sale_type_id?: number | null;
   ns_item_id?: number | null;
   is_active: boolean | number;
+  spots_count?: number;
+  enrolled_count?: number;
   actividade?: { id: number; nombre: string; color?: string; icono?: string };
   location?: { id: number; name: string };
   area?: { id: number; name: string };
@@ -54,6 +56,10 @@ export interface UserPrepaidPackage {
   package_id: number;
   activity_id: number;
   socio_id: number;
+  full_name?: string;
+  entityid?: string;
+  email?: string;
+  phone?: string;
   membership_number?: string | null;
   total_classes: number;
   remaining_classes: number;

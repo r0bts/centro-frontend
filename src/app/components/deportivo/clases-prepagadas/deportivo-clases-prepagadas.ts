@@ -2,18 +2,21 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { NgSelectModule } from '@ng-select/ng-select';
 import { environment } from '../../../../environments/environment';
 import {
   AreaLayoutSpot,
   PrepaidClassSession,
+  PrepaidLedgerItem,
   PrepaidPackage,
   UserPrepaidPackage,
 } from './prepaid-class.model';
+import { PrepaidInscribirWizardComponent } from './inscribir-wizard/prepaid-inscribir-wizard';
 
 @Component({
   selector: 'app-deportivo-clases-prepagadas',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, NgSelectModule, PrepaidInscribirWizardComponent],
   templateUrl: './deportivo-clases-prepagadas.html',
   styleUrls: ['./deportivo-clases-prepagadas.scss'],
 })
@@ -24,8 +27,11 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   // Vistas: 'listado' | 'inscritos' | 'sesiones'
   currentView = signal<'listado' | 'inscritos' | 'sesiones'>('listado');
   loading = signal(false);
+  loadingEnrollments = signal(false);
+  saving = signal(false);
   successMessage = signal<string | null>(null);
   errorMessage = signal<string | null>(null);
+  modalError = signal<string | null>(null);
 
   // Catálogos
   packages = signal<PrepaidPackage[]>([]);
@@ -33,7 +39,19 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   locations = signal<any[]>([]);
   areas = signal<any[]>([]);
   instructors = signal<any[]>([]);
+
+  // Filtros de listado (idénticos a Clínicas)
   searchTerm = signal('');
+  selectedActivity = signal<number | string>('');
+  selectedLocation = signal<number | string>('');
+  selectedStatus = signal<string>('');
+
+  // Filtros de Padrón de Inscritos (idénticos a Clínicas)
+  enrolledSearch = signal('');
+  enrolledPaymentFilter = signal<string>('');
+  qrModalEnrollment = signal<UserPrepaidPackage | null>(null);
+  ledgerModalEnrollment = signal<UserPrepaidPackage | null>(null);
+  ledgerItems = signal<PrepaidLedgerItem[]>([]);
 
   // Selección activa
   selectedPackage = signal<PrepaidPackage | null>(null);
@@ -44,9 +62,12 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   layoutColumns = signal<number>(5);
   selectedSpot = signal<AreaLayoutSpot | null>(null);
 
-  // Modal Nuevo Paquete
+  // Modal Crear / Editar Paquete
   showCreateModal = signal(false);
+  isEditing = signal(false);
+  editingId = signal<number | null>(null);
   formName = signal('');
+  formDescription = signal('');
   formActivityId = signal<number | null>(null);
   formLocationId = signal<number | null>(null);
   formAreaId = signal<number | null>(null);
@@ -55,32 +76,71 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   formEndTime = signal('10:00');
   formValidityDays = signal<number>(45);
   formPricePerClass = signal<number>(280);
+  formIsActive = signal<boolean>(true);
   selectedDays = signal<string[]>(['Lu', 'Mi', 'Vi']);
   readonly allDays = ['Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá', 'Do'];
 
-  // Modal Inscribir Socio (Wizard simplificado conectado al API real)
+  // Modal Wizard Inscribir Socio (4 pasos)
   showEnrollModal = signal(false);
-  enrollSocioId = signal<number>(10423);
-  enrollMembership = signal('10423');
-  enrollFullName = signal('');
-  enrollEmail = signal('');
-  enrollTotalClasses = signal<number>(10);
-  enrollChannel = signal<'karlopay' | 'manual_admin'>('manual_admin');
 
-  // Nueva sesión
+  // Nueva sesión y reserva manual
   newSessionDate = signal('');
-
-  // Reserva manual en mapa
   reserveUserPkgId = signal<number | null>(null);
+
+  filteredEnrollments = computed(() => {
+    const q = this.enrolledSearch().trim().toLowerCase();
+    const pf = this.enrolledPaymentFilter();
+    return this.enrollments().filter((e) => {
+      if (pf && e.payment_status !== pf) return false;
+      if (!q) return true;
+      return (
+        (e.full_name || '').toLowerCase().includes(q) ||
+        (e.entityid || '').toLowerCase().includes(q) ||
+        (e.membership_number || '').toLowerCase().includes(q) ||
+        (e.ns_sales_order_id || '').toLowerCase().includes(q) ||
+        String(e.socio_id).includes(q)
+      );
+    });
+  });
+
+  inscritosKpis = computed(() => {
+    const list = this.enrollments();
+    return {
+      total: list.length,
+      clasesRestantes: list.reduce((s, e) => s + Number(e.remaining_classes || 0), 0),
+      clasesTotales: list.reduce((s, e) => s + Number(e.total_classes || 0), 0),
+      recaudacion: list
+        .filter((e) => e.payment_status === 'paid')
+        .reduce((s, e) => s + Number(e.total_amount || 0), 0),
+      pendientes: list.filter((e) => e.payment_status === 'pending').length,
+    };
+  });
 
   filteredPackages = computed(() => {
     const q = this.searchTerm().trim().toLowerCase();
-    if (!q) return this.packages();
-    return this.packages().filter(
-      (p) =>
+    const actFilter = this.selectedActivity();
+    const locFilter = this.selectedLocation();
+    const stFilter = this.selectedStatus();
+
+    return this.packages().filter((p) => {
+      if (actFilter !== '' && actFilter !== null && Number(p.activity_id) !== Number(actFilter)) {
+        return false;
+      }
+      if (locFilter !== '' && locFilter !== null && Number(p.location_id) !== Number(locFilter)) {
+        return false;
+      }
+      if (stFilter === 'active' && !p.is_active) return false;
+      if (stFilter === 'inactive' && !!p.is_active) return false;
+
+      if (!q) return true;
+      const profName = this.getInstructorFullName(p).toLowerCase();
+      return (
         p.name.toLowerCase().includes(q) ||
-        (p.actividade?.nombre || '').toLowerCase().includes(q)
-    );
+        (p.actividade?.nombre || '').toLowerCase().includes(q) ||
+        (p.area?.name || '').toLowerCase().includes(q) ||
+        profName.includes(q)
+      );
+    });
   });
 
   kpis = computed(() => {
@@ -88,38 +148,57 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     return {
       total: list.length,
       activos: list.filter((p) => !!p.is_active).length,
-      inscritos: this.enrollments().length,
-      sesiones: this.sessions().length,
+      totalInscritos: list.reduce((acc, p) => acc + Number(p.enrolled_count || 0), 0),
+      totalLugares: list.reduce((acc, p) => acc + Number(p.spots_count || 0), 0),
     };
   });
 
-  // Cascada 1: Actividad -> Profesores asignados a esa actividad (fallback a todos si no tiene asignados)
+  // Lista enriquecida de profesores con campo displayName para ng-select
+  instructorsWithLabel = computed(() =>
+    this.instructors().map((u) => ({
+      ...u,
+      displayName: `${u.first_name || ''} ${u.last_name || ''}`.trim() || `Profesor #${u.id}`,
+    }))
+  );
+
+  // Cascada 1: Actividad -> Profesores asignados a esa actividad
   filteredInstructors = computed(() => {
     const actId = this.formActivityId();
-    const all = this.instructors();
-    if (!actId) return all;
+    const all = this.instructorsWithLabel();
+    if (!actId) return [];
     const act = this.actividades().find((a) => Number(a.id) === Number(actId));
     const ids: number[] = act?.profesor_ids || [];
-    if (!ids.length) return all;
-    const matched = all.filter((u) => ids.includes(Number(u.id)));
-    return matched.length ? matched : all;
+    if (!ids.length) return [];
+    return all.filter((u) => ids.includes(Number(u.id)));
   });
 
-  // Cascada 2: Location (Sede) -> Áreas asignadas a esa sede (fallback a todas si no hay mapeo en area_clubes)
+  onActivityChange(actId: number | null): void {
+    this.formActivityId.set(actId);
+    const list = this.filteredInstructors();
+    this.formInstructorId.set(list[0]?.id ?? null);
+  }
+
+  // Cascada 2: Location (1=HERMES, 9=GLACIAR) -> Áreas estrictamente de esa sede
   filteredAreas = computed(() => {
     const locId = this.formLocationId();
     const all = this.areas();
-    if (!locId) return all;
-    const matched = all.filter((a) => Array.isArray(a.location_ids) && a.location_ids.includes(Number(locId)));
-    return matched.length ? matched : all;
+    if (!locId) return [];
+    return all.filter((a) => Array.isArray(a.location_ids) && a.location_ids.includes(Number(locId)));
   });
 
-  // Cascada 3: Área -> Lugares del plano (area_layouts -> area_layout_positions)
+  // Cascada 3: Área -> Lugares del plano
   selectedAreaInfo = computed(() => {
     const areaId = this.formAreaId();
     if (!areaId) return null;
     return this.areas().find((a) => Number(a.id) === Number(areaId)) || null;
   });
+
+  onLocationChange(locId: number | null): void {
+    this.formLocationId.set(locId ? Number(locId) : null);
+    const list = this.filteredAreas();
+    const conPlano = list.find((a) => a.has_layout);
+    this.formAreaId.set(conPlano ? conPlano.id : (list[0]?.id ?? null));
+  }
 
   ngOnInit(): void {
     this.loadPackages();
@@ -134,11 +213,11 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
         this.locations.set(d.locations || []);
         this.areas.set(d.areas || []);
         this.instructors.set(d.instructors || []);
-        if (!this.formActivityId() && d.actividades?.length) this.formActivityId.set(d.actividades[0].id);
-        if (!this.formLocationId() && d.locations?.length) this.formLocationId.set(d.locations[0].id);
-        const areaConPlano = (d.areas || []).find((a: any) => a.has_layout);
-        if (!this.formAreaId() && (areaConPlano || d.areas?.length)) {
-          this.formAreaId.set((areaConPlano || d.areas[0]).id);
+        if (!this.formActivityId() && d.actividades?.length) {
+          this.onActivityChange(d.actividades[0].id);
+        }
+        if (!this.formLocationId() && d.locations?.length) {
+          this.onLocationChange(d.locations[0].id);
         }
       },
       error: (err) => this.errorMessage.set(err?.error?.message || 'Error al cargar catálogos'),
@@ -169,34 +248,118 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   }
 
   openCreateModal(): void {
+    this.modalError.set(null);
+    this.isEditing.set(false);
+    this.editingId.set(null);
     this.formName.set('');
+    this.formDescription.set('');
+    this.formStartTime.set('09:00');
+    this.formEndTime.set('10:00');
+    this.formValidityDays.set(45);
+    this.formPricePerClass.set(280);
+    this.formIsActive.set(true);
     this.selectedDays.set(['Lu', 'Mi', 'Vi']);
+    if (this.actividades().length && !this.formActivityId()) {
+      this.onActivityChange(this.actividades()[0].id);
+    }
+    if (this.locations().length && !this.formLocationId()) {
+      this.onLocationChange(this.locations()[0].id);
+    }
     this.showCreateModal.set(true);
   }
 
+  openEditModal(pkg: PrepaidPackage): void {
+    this.modalError.set(null);
+    this.isEditing.set(true);
+    this.editingId.set(pkg.id);
+    this.formName.set(pkg.name || '');
+    this.formDescription.set(pkg.description || '');
+    this.formActivityId.set(Number(pkg.activity_id));
+    this.formLocationId.set(Number(pkg.location_id));
+    this.formAreaId.set(Number(pkg.area_id));
+    this.formInstructorId.set(pkg.instructor_id ? Number(pkg.instructor_id) : null);
+    this.formStartTime.set(this.formatTime(pkg.start_time));
+    this.formEndTime.set(this.formatTime(pkg.end_time));
+    this.formValidityDays.set(Number(pkg.validity_days || 45));
+    this.formPricePerClass.set(Number(pkg.price_per_class || 0));
+    this.formIsActive.set(!!pkg.is_active);
+
+    const parsedDays = this.formatDays(pkg.days_of_week)
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    this.selectedDays.set(parsedDays.length ? parsedDays : ['Lu', 'Mi', 'Vi']);
+    this.showCreateModal.set(true);
+  }
+
+  private normalizeTimeInput(val: string): string {
+    const clean = (val || '').trim();
+    const match = clean.match(/^(\d{1,2}:\d{2})/);
+    return match ? `${match[1]}:00` : '09:00:00';
+  }
+
   savePackage(): void {
+    this.modalError.set(null);
+
+    if (!this.formName().trim()) {
+      this.modalError.set('Por favor ingresa el nombre del paquete.');
+      return;
+    }
+    if (!this.formActivityId()) {
+      this.modalError.set('Selecciona una Actividad / Disciplina.');
+      return;
+    }
+    if (!this.formLocationId() || !this.formAreaId()) {
+      this.modalError.set('Selecciona la Sede y el Área / Salón.');
+      return;
+    }
+    if (this.selectedDays().length === 0) {
+      this.modalError.set('Selecciona al menos un día de la semana.');
+      return;
+    }
+    if (!this.formValidityDays() || Number(this.formValidityDays()) <= 0) {
+      this.modalError.set('La vigencia debe ser mayor a 0 días.');
+      return;
+    }
+
     const payload = {
       activity_id: Number(this.formActivityId()),
       location_id: Number(this.formLocationId()),
       area_id: Number(this.formAreaId()),
       instructor_id: this.formInstructorId() ? Number(this.formInstructorId()) : null,
       name: this.formName().trim(),
-      days_of_week: this.selectedDays(),
-      start_time: this.formStartTime() + ':00',
-      end_time: this.formEndTime() + ':00',
+      description: this.formDescription().trim() || null,
+      days_of_week: this.selectedDays().join(', '),
+      start_time: this.normalizeTimeInput(this.formStartTime()),
+      end_time: this.normalizeTimeInput(this.formEndTime()),
       validity_days: Number(this.formValidityDays()),
-      price_per_class: Number(this.formPricePerClass()),
+      price_per_class: Number(this.formPricePerClass() || 0),
+      is_active: this.formIsActive() ? 1 : 0,
       sale_type_id: 5,
       ns_item_id: 3345,
     };
 
-    this.http.post<any>(this.apiUrl, payload).subscribe({
+    this.saving.set(true);
+    const req$ =
+      this.isEditing() && this.editingId()
+        ? this.http.put<any>(`${this.apiUrl}/${this.editingId()}`, payload)
+        : this.http.post<any>(this.apiUrl, payload);
+
+    req$.subscribe({
       next: () => {
+        this.saving.set(false);
         this.showCreateModal.set(false);
-        this.successMessage.set('Paquete creado correctamente (Item NetSuite: Clínica Deportiva #3345)');
+        this.successMessage.set(
+          this.isEditing()
+            ? 'Paquete actualizado correctamente'
+            : 'Paquete creado correctamente (Item NetSuite: Clínica Deportiva #3345)'
+        );
         this.loadPackages();
       },
-      error: (err) => this.errorMessage.set(err?.error?.message || 'Error al crear paquete'),
+      error: (err) => {
+        this.saving.set(false);
+        this.modalError.set(err?.error?.message || 'Error al guardar el paquete');
+      },
     });
   }
 
@@ -211,39 +374,126 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     });
   }
 
+  // ── Helpers visuales idénticos a Clínicas ──────────────────────────────────
+  formatDays(raw?: string | null): string {
+    if (!raw) return '—';
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const arr = JSON.parse(trimmed);
+        if (Array.isArray(arr)) return arr.join(', ');
+      } catch {}
+    }
+    return trimmed;
+  }
+
+  formatTime(raw?: string | null): string {
+    if (!raw) return '09:00';
+    return String(raw).substring(0, 5);
+  }
+
+  formatPrice(val: number | string | null | undefined): string {
+    const num = Number(val || 0);
+    return num.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  getActivityBg(pkg: PrepaidPackage): string {
+    if (pkg.actividade?.color) return pkg.actividade.color;
+    const n = (pkg.actividade?.nombre || '').toUpperCase();
+    if (n.includes('PILATES') || n.includes('YOGA') || n.includes('BARRE')) return '#7c3aed';
+    if (n.includes('NATACION') || n.includes('AQUA')) return '#0284c7';
+    if (n.includes('TENIS') || n.includes('PADEL')) return '#16a34a';
+    if (n.includes('DANZA') || n.includes('BALLET') || n.includes('BAILE')) return '#db2777';
+    return '#2563eb';
+  }
+
+  getActivityIcon(pkg: PrepaidPackage): string {
+    const n = (pkg.actividade?.nombre || '').toUpperCase();
+    if (n.includes('NATACION') || n.includes('AQUA')) return 'bi-water';
+    if (n.includes('DANZA') || n.includes('BALLET') || n.includes('BAILE')) return 'bi-music-note-beamed';
+    if (n.includes('BOX') || n.includes('COMBAT')) return 'bi-lightning-charge-fill';
+    return 'bi-ticket-perforated-fill';
+  }
+
+  getInstructorFullName(pkg: PrepaidPackage): string {
+    if (!pkg.instructor) return '';
+    return `${pkg.instructor.first_name || ''} ${pkg.instructor.last_name || ''}`.trim();
+  }
+
+  getInstructorInitials(pkg: PrepaidPackage): string {
+    const full = this.getInstructorFullName(pkg);
+    if (!full) return '—';
+    const parts = full.split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'PR';
+  }
+
+  // ── Inscritos y Sesiones ───────────────────────────────────────────────────
   openEnrollmentsView(pkg: PrepaidPackage): void {
     this.selectedPackage.set(pkg);
+    this.enrolledSearch.set('');
+    this.enrolledPaymentFilter.set('');
     this.currentView.set('inscritos');
     this.loadEnrollments(pkg.id);
   }
 
+  onSwitchSelectedPackage(pkgId: number): void {
+    const found = this.packages().find((p) => Number(p.id) === Number(pkgId));
+    if (found) {
+      this.openEnrollmentsView(found);
+    }
+  }
+
   loadEnrollments(packageId: number): void {
+    this.loadingEnrollments.set(true);
     this.http.get<any>(`${this.apiUrl}/${packageId}/inscripciones`).subscribe({
-      next: (res) => this.enrollments.set(res?.data || []),
-      error: (err) => this.errorMessage.set(err?.error?.message || 'Error al cargar inscritos'),
+      next: (res) => {
+        this.enrollments.set(res?.data || []);
+        this.loadingEnrollments.set(false);
+      },
+      error: (err) => {
+        this.errorMessage.set(err?.error?.message || 'Error al cargar inscritos');
+        this.loadingEnrollments.set(false);
+      },
     });
   }
 
-  submitEnrollment(): void {
+  onWizardEnrollmentSaved(): void {
     const pkg = this.selectedPackage();
-    if (!pkg) return;
-    const payload = {
-      socio_id: Number(this.enrollSocioId()),
-      membership_number: this.enrollMembership().trim(),
-      full_name: this.enrollFullName().trim() || `Socio #${this.enrollSocioId()}`,
-      email: this.enrollEmail().trim(),
-      total_classes: Number(this.enrollTotalClasses()),
-      payment_channel: this.enrollChannel(),
-    };
+    if (pkg) {
+      this.loadEnrollments(pkg.id);
+      this.loadPackages();
+    }
+  }
 
-    this.http.post<any>(`${this.apiUrl}/${pkg.id}/inscribir`, payload).subscribe({
-      next: () => {
-        this.showEnrollModal.set(false);
-        this.successMessage.set('Socio inscrito al paquete correctamente');
-        this.loadEnrollments(pkg.id);
-      },
-      error: (err) => this.errorMessage.set(err?.error?.message || 'Error al inscribir socio'),
+  openLedgerModal(enr: UserPrepaidPackage): void {
+    this.ledgerModalEnrollment.set(enr);
+    this.ledgerItems.set([]);
+    this.http.get<any>(`${this.apiUrl}/inscripciones/${enr.id}/ledger`).subscribe({
+      next: (res) => this.ledgerItems.set(res?.data || []),
+      error: () => {},
     });
+  }
+
+  copyPaymentUrl(url: string): void {
+    navigator.clipboard?.writeText(url);
+    this.successMessage.set('Enlace de pago Karlo Pay copiado al portapapeles');
+  }
+
+  getSocioInitials(enr: UserPrepaidPackage): string {
+    const full = (enr.full_name || '').trim();
+    if (!full) return 'SC';
+    const parts = full.split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || 'SC';
+  }
+
+  getPaymentChannelLabel(channel?: string | null): string {
+    const map: Record<string, string> = {
+      karlopay: 'Karlo Pay',
+      manual_admin: 'Alta Manual',
+      recepcion: 'Caja / Recepción',
+      kiosco: 'Kiosco',
+    };
+    return map[channel || ''] || channel || '—';
   }
 
   confirmManualPayment(enr: UserPrepaidPackage): void {
