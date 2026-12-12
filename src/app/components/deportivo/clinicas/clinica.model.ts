@@ -74,15 +74,22 @@ export interface ClinicCycleItem {
   id: number;
   clinic_id: number;
   cycle_number: number;
+  name?: string;
   start_date: string;
   end_date: string;
   price: string | number;
   max_capacity: number;
   total_enrolled: number;
-  status: 'draft' | 'upcoming' | 'ongoing' | 'completed' | 'cancelled';
-  created_by: number;
-  created_at: string;
-  updated_at: string;
+  active_enrolled_count?: number;
+  paid_count?: number;
+  pending_count?: number;
+  cancelled_count?: number;
+  paid_amount?: number;
+  is_current_cycle?: boolean;
+  status: 'draft' | 'upcoming' | 'ongoing' | 'completed' | 'cancelled' | 'active';
+  created_by?: number;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ClinicItem {
@@ -119,6 +126,14 @@ export interface ClinicItem {
   clinic_cycles?: ClinicCycleItem[];
 }
 
+export interface ClinicEnrollmentCheckoutSession {
+  token: string;
+  payment_url: string;
+  karlopay_order_id?: number | null;
+  expires_at?: string | null;
+  is_expired?: boolean;
+}
+
 export interface ClinicEnrollmentItem {
   id: number;
   clinic_id: number;
@@ -129,6 +144,8 @@ export interface ClinicEnrollmentItem {
   student_id?: number | null;
   full_name: string;
   member_number?: string | null;
+  contact_email?: string | null;
+  contact_phone?: string | null;
   sale_type_id: number;
   payment_reference: string;
   total_amount: number | string;
@@ -137,13 +154,43 @@ export interface ClinicEnrollmentItem {
   status?: 'pending' | 'paid' | 'cancelled' | 'refunded';
   coupon_code?: string | null;
   payment_method: string;
+  karlopay_order_id?: number | null;
+  karlopay_payment_id?: string | null;
+  karlopay_auth_code?: string | null;
+  karlopay_card_brand?: string | null;
+  karlopay_last4?: string | null;
+  karlopay_paid_at?: string | null;
   ns_sales_order_id?: number | null;
   ns_so_status?: string | null;
   ns_so_sync_error?: string | null;
+  payment_link_sent_at?: string | null;
+  ticket_email_sent_at?: string | null;
   qr_token: string;
   enrollment_date: string;
   is_active: boolean;
   created_at?: string;
+  payment_url?: string | null;
+  checkout_session?: ClinicEnrollmentCheckoutSession | null;
+  clinic?: ClinicItem;
+  clinic_cycle?: ClinicCycleItem;
+}
+
+export interface CurrentEnrollmentsSummary {
+  total: number;
+  paid: number;
+  pending: number;
+  cancelled: number;
+  total_paid_amount: number;
+  total_pending_amount: number;
+}
+
+export interface ClinicCouponSessionItem {
+  id: number;
+  coupon_id: number;
+  session_id?: number | null;
+  authorized_date: string;
+  is_redeemed: boolean | number;
+  redeemed_at?: string | null;
 }
 
 export interface ClinicCouponItem {
@@ -160,8 +207,14 @@ export interface ClinicCouponItem {
   status: 'issued' | 'redeemed' | 'expired' | 'cancelled';
   issued_at: string;
   valid_until?: string | null;
+  redeemed_at?: string | null;
   qr_url?: string;
-  target_clinic?: ClinicItem;
+  total_sessions?: number;
+  redeemed_sessions?: number;
+  clinic_coupon_sessions?: ClinicCouponSessionItem[];
+  source_clinic?: { id: number; name: string; current_cycle?: number };
+  target_clinic?: { id: number; name: string; current_cycle?: number };
+  source_enrollment?: { id: number; full_name: string; qr_token: string; contact_email?: string; cycle_number?: number };
 }
 
 export interface ClinicCausaCambio {

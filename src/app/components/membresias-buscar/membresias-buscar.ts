@@ -2,15 +2,22 @@ import {
   Component,
   ChangeDetectionStrategy,
   ChangeDetectorRef,
+  DestroyRef,
+  ElementRef,
+  HostListener,
+  ViewChild,
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subject, catchError, debounceTime, distinctUntilChanged, of, switchMap, takeUntil } from 'rxjs';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ContentMenu } from '../content-menu/content-menu';
 import { MembresiaService } from '../../services/membresia.service';
 import {
   BuscarEstado,
   MembresiaResumen,
+  MembresiaSugerencia,
   MensajeMembresia,
   SocioMembresia,
 } from '../../models/membresia.model';
@@ -27,10 +34,22 @@ export class MembresiasBuscarComponent {
   // ── Servicios ───────────────────────────────────────────────────────────────
   private readonly svc = inject(MembresiaService);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  @ViewChild('searchWrap') searchWrapRef?: ElementRef<HTMLElement>;
 
   // ── Estado de la UI ─────────────────────────────────────────────────────────
   estado: BuscarEstado = 'initial';
   query = '';
+
+  // ── Sugerencias / Autocompletado ────────────────────────────────────────────
+  sugerencias: MembresiaSugerencia[] = [];
+  buscandoSugerencias = false;
+  dropdownOpen = false;
+  activeIndex = -1;
+  private lastSugerenciasQuery = '';
+  private readonly searchInput$ = new Subject<string>();
+  private readonly cancelSuggestions$ = new Subject<void>();
 
   // ── Datos actuales ──────────────────────────────────────────────────────────
   membresia: MembresiaResumen | null = null;
@@ -51,15 +70,149 @@ export class MembresiasBuscarComponent {
   // ── Sync ────────────────────────────────────────────────────────────────────
   sincronizando = false;
 
+  constructor() {
+    this.searchInput$
+      .pipe(
+        debounceTime(250),
+        distinctUntilChanged(),
+        switchMap((term) => {
+          const clean = term.trim();
+          if (clean.length < 2) {
+            this.sugerencias = [];
+            this.lastSugerenciasQuery = '';
+            this.buscandoSugerencias = false;
+            this.dropdownOpen = false;
+            this.activeIndex = -1;
+            this.cdr.markForCheck();
+            return of(null);
+          }
+
+          this.buscandoSugerencias = true;
+          this.dropdownOpen = true;
+          this.cdr.markForCheck();
+
+          return this.svc.sugerencias(clean, 15).pipe(
+            takeUntil(this.cancelSuggestions$),
+            catchError(() => of({ success: false, message: '', data: [] as MembresiaSugerencia[] }))
+          );
+        }),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe((res) => {
+        if (!res) return;
+        this.buscandoSugerencias = false;
+        this.sugerencias = res.success ? res.data : [];
+        this.lastSugerenciasQuery = this.query.trim();
+        this.activeIndex = this.sugerencias.length > 0 ? 0 : -1;
+        this.dropdownOpen = true;
+        this.cdr.markForCheck();
+      });
+  }
+
   // ─────────────────────────────────────────────────────────────────────────────
-  // Búsqueda
+  // Búsqueda y desplegable de opciones
   // ─────────────────────────────────────────────────────────────────────────────
 
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    const wrap = this.searchWrapRef?.nativeElement;
+    if (wrap && !wrap.contains(event.target as Node)) {
+      if (this.dropdownOpen) {
+        this.dropdownOpen = false;
+        this.cdr.markForCheck();
+      }
+    }
+  }
+
   onQueryChange(): void {
-    if (!this.query.trim()) {
+    const clean = this.query.trim();
+    if (!clean) {
+      this.cancelSuggestions$.next();
       this.estado = 'initial';
+      this.sugerencias = [];
+      this.lastSugerenciasQuery = '';
+      this.buscandoSugerencias = false;
+      this.dropdownOpen = false;
+      this.activeIndex = -1;
+      this.searchInput$.next('');
+      this.cdr.markForCheck();
+      return;
+    }
+
+    if (clean.length < 2) {
+      this.cancelSuggestions$.next();
+      this.sugerencias = [];
+      this.lastSugerenciasQuery = '';
+      this.buscandoSugerencias = false;
+      this.dropdownOpen = false;
+      this.activeIndex = -1;
+      this.searchInput$.next('');
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.searchInput$.next(clean);
+  }
+
+  onInputFocus(): void {
+    const clean = this.query.trim();
+    if (clean.length >= 2 && this.lastSugerenciasQuery === clean && (this.sugerencias.length > 0 || this.buscandoSugerencias)) {
+      this.dropdownOpen = true;
       this.cdr.markForCheck();
     }
+  }
+
+  onKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowDown') {
+      if (this.sugerencias.length > 0) {
+        event.preventDefault();
+        this.dropdownOpen = true;
+        this.activeIndex = (this.activeIndex + 1) % this.sugerencias.length;
+        this.cdr.markForCheck();
+      }
+      return;
+    }
+
+    if (event.key === 'ArrowUp') {
+      if (this.sugerencias.length > 0) {
+        event.preventDefault();
+        this.dropdownOpen = true;
+        this.activeIndex = this.activeIndex <= 0 ? this.sugerencias.length - 1 : this.activeIndex - 1;
+        this.cdr.markForCheck();
+      }
+      return;
+    }
+
+    if (event.key === 'Escape') {
+      if (this.dropdownOpen) {
+        event.preventDefault();
+        this.dropdownOpen = false;
+        this.cdr.markForCheck();
+      }
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      if (this.dropdownOpen && this.activeIndex >= 0 && this.sugerencias[this.activeIndex]) {
+        this.seleccionarSugerencia(this.sugerencias[this.activeIndex]);
+      } else {
+        this.buscar();
+      }
+    }
+  }
+
+  seleccionarSugerencia(opt: MembresiaSugerencia): void {
+    this.cancelSuggestions$.next();
+    this.buscandoSugerencias = false;
+    this.query = opt.numeroHumano;
+    this.dropdownOpen = false;
+    this.activeIndex = -1;
+    if (this.lastSugerenciasQuery !== opt.numeroHumano) {
+      this.sugerencias = [];
+      this.lastSugerenciasQuery = '';
+    }
+    this.cargarMembresiaPorId(opt.id);
   }
 
   buscar(): void {
@@ -69,13 +222,64 @@ export class MembresiasBuscarComponent {
       return;
     }
 
+    // Si ya tenemos las sugerencias actualizadas para esta consulta, usarlas directamente
+    if (this.lastSugerenciasQuery === q && !this.buscandoSugerencias) {
+      this.procesarOpcionesBusqueda(this.sugerencias);
+      return;
+    }
+
+    this.buscandoSugerencias = true;
+    this.dropdownOpen = true;
+    this.cdr.markForCheck();
+
+    this.svc.sugerencias(q, 15).subscribe({
+      next: (res) => {
+        this.buscandoSugerencias = false;
+        this.sugerencias = res.success ? res.data : [];
+        this.lastSugerenciasQuery = q;
+        this.procesarOpcionesBusqueda(this.sugerencias);
+      },
+      error: () => {
+        this.buscandoSugerencias = false;
+        this.dropdownOpen = false;
+        this.estado = 'empty';
+        this.showToast('Error al buscar la membresía', '#dc2626');
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private procesarOpcionesBusqueda(opciones: MembresiaSugerencia[]): void {
+    if (opciones.length === 0) {
+      this.dropdownOpen = false;
+      this.estado = 'empty';
+      this.cdr.markForCheck();
+      return;
+    }
+
+    if (opciones.length === 1) {
+      this.seleccionarSugerencia(opciones[0]);
+      return;
+    }
+
+    // Hay múltiples coincidencias: mostrar el listado para que el usuario elija cuál consultar
+    this.dropdownOpen = true;
+    this.activeIndex = 0;
+    this.showToast(
+      `Se encontraron ${opciones.length} coincidencias. Selecciona una opción de la lista.`,
+      '#2563eb'
+    );
+    this.cdr.markForCheck();
+  }
+
+  private cargarMembresiaPorId(id: number): void {
     this.estado = 'loading';
     this.expandedRows = {};
     this.sortCol = null;
     this.sortAsc = true;
     this.cdr.markForCheck();
 
-    this.svc.buscar(q).subscribe({
+    this.svc.buscarPorId(id).subscribe({
       next: (res) => {
         if (!res.success || !res.data) {
           this.estado = 'empty';
@@ -89,7 +293,7 @@ export class MembresiasBuscarComponent {
       },
       error: () => {
         this.estado = 'empty';
-        this.showToast('Error al buscar la membresía', '#dc2626');
+        this.showToast('Error al cargar la membresía', '#dc2626');
         this.cdr.markForCheck();
       },
     });
@@ -151,13 +355,15 @@ export class MembresiasBuscarComponent {
 
     const next = (index: number) => {
       if (index >= total) {
-        // Todos terminados — refrescar la búsqueda y mostrar toast final
+        // Todos terminados — refrescar la membresía exacta y mostrar toast final
         this.sincronizando = false;
         const msg = errores > 0
           ? `⚠️ ${done} actualizado(s), ${errores} con error`
           : `✅ ${done} socio(s) actualizados y evaluados`;
         this.showToast(msg, errores > 0 ? '#d97706' : '#16a34a');
-        if (this.query.trim()) {
+        if (this.membresia?.id) {
+          this.cargarMembresiaPorId(this.membresia.id);
+        } else if (this.query.trim()) {
           this.buscar();
         }
         this.cdr.markForCheck();

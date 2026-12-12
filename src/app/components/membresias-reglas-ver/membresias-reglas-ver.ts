@@ -5,6 +5,7 @@ import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ContentMenu } from '../content-menu/content-menu';
 import { ReglaService, VarDef } from '../../services/regla.service';
+import { AuthService } from '../../services/auth.service';
 import { ReglaDetalle } from '../../models/regla.model';
 import Swal from 'sweetalert2';
 
@@ -36,6 +37,7 @@ export class MembresiasReglasVerComponent implements OnInit, OnDestroy {
     private router: Router,
     private route: ActivatedRoute,
     private reglaService: ReglaService,
+    private authService: AuthService,
     @Inject(PLATFORM_ID) private platformId: object,
   ) {
     console.log('[VER] constructor — isBrowser:', isPlatformBrowser(this.platformId));
@@ -92,10 +94,21 @@ export class MembresiasReglasVerComponent implements OnInit, OnDestroy {
       });
   }
 
+  // ── Permisos ─────────────────────────────────────────────
+
+  canEditRegla(): boolean {
+    const r = this.regla();
+    if (!r) return false;
+    const perm = r.categoria === 'EXCEPCIONES'
+      ? 'reglas_editar_excepciones'
+      : 'reglas_editar_negocio';
+    return this.authService.hasPermission('membresias_reglas', perm);
+  }
+
   // ── Acciones ─────────────────────────────────────────────
 
   onEditar(): void {
-    if (this.regla()) {
+    if (this.regla() && this.canEditRegla()) {
       this.router.navigate(['/membresias/reglas/editar', this.regla()!.id_regla]);
     }
   }
@@ -106,7 +119,7 @@ export class MembresiasReglasVerComponent implements OnInit, OnDestroy {
 
   onToggleActiva(): void {
     const r = this.regla();
-    if (!r || this.isTogglingActiva()) return;
+    if (!r || !this.canEditRegla() || this.isTogglingActiva()) return;
     const nuevoEstado = !r.activa;
     Swal.fire({
       title: nuevoEstado ? '¿Activar regla?' : '¿Desactivar regla?',

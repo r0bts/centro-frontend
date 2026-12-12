@@ -7,11 +7,12 @@ import { Subject, Subscription, of } from 'rxjs';
 import { debounceTime, switchMap, catchError } from 'rxjs/operators';
 import Swal from 'sweetalert2';
 import { ServicioMedicoService } from '../../../services/servicio-medico';
+import { AutosizeDirective } from '../../../directives/autosize.directive';
 
 @Component({
   selector: 'app-servicio-medico-cuestionario-publico',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule],
+  imports: [CommonModule, FormsModule, NgSelectModule, AutosizeDirective],
   templateUrl: './servicio-medico-cuestionario-publico.html',
   styleUrl: './servicio-medico-cuestionario-publico.scss'
 })
@@ -261,7 +262,10 @@ export class ServicioMedicoCuestionarioPublico implements OnInit, OnDestroy {
 
     // Campos exclusivos de Vigilancia NOM-036 (Anexo B + Anexo C)
     anexo_b: {
-      fecha: new Date().toISOString().slice(0, 10),
+      fecha: (() => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      })(),
       regiones: [
         { key: 'cuello', label: 'Cuello', molestia_12m: 'No', impidio_trabajo: 'No', molestia_7d: 'No', intensidad: 0 },
         { key: 'hombro_derecho', label: 'Hombro derecho', molestia_12m: 'No', impidio_trabajo: 'No', molestia_7d: 'No', intensidad: 0 },

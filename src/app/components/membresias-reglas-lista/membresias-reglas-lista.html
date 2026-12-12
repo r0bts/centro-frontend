@@ -24,9 +24,11 @@
           </div>
 
           <!-- Botón nueva regla -->
-          <button type="button" class="btn btn-primary" (click)="onNuevaRegla()">
-            <i class="bi bi-plus-lg me-2"></i>Nueva regla
-          </button>
+          @if (canCreateAnyRegla()) {
+            <button type="button" class="btn btn-primary" (click)="onNuevaRegla()">
+              <i class="bi bi-plus-lg me-2"></i>Nueva regla
+            </button>
+          }
         </div>
 
         <!-- ── Barra de filtros ──────────────────────────────────────── -->
@@ -131,7 +133,7 @@
         </div>
 
         <!-- ── Aviso drag & drop habilitado ─────────────────────────── -->
-        @if (!isLoading() && !hasActiveFilters() && reglas().length > 1) {
+        @if (!isLoading() && dragEnabled() && reglas().length > 1) {
           <div class="alert alert-info d-flex align-items-center py-2 mb-3" role="alert">
             <i class="bi bi-grip-vertical fs-5 me-2"></i>
             <span class="small">
@@ -146,7 +148,7 @@
         }
 
         <!-- ── Aviso drag & drop desactivado por filtros ─────────────── -->
-        @if (!isLoading() && hasActiveFilters() && reglas().length > 0) {
+        @if (!isLoading() && hasActiveFilters() && canEditAnyRegla() && reglas().length > 0) {
           <div class="alert alert-warning d-flex align-items-center py-2 mb-3" role="alert">
             <i class="bi bi-funnel me-2"></i>
             <span class="small">
@@ -173,9 +175,9 @@
               <i class="bi bi-inbox display-4 text-muted d-block mb-3"></i>
               <h5 class="text-muted">No se encontraron reglas</h5>
               <p class="text-muted small mb-3">
-                {{ hasActiveFilters() ? 'Intenta ajustar los filtros de búsqueda.' : 'Comienza creando tu primera regla de membresía.' }}
+                {{ hasActiveFilters() ? 'Intenta ajustar los filtros de búsqueda.' : 'No hay reglas registradas.' }}
               </p>
-              @if (!hasActiveFilters()) {
+              @if (!hasActiveFilters() && canCreateAnyRegla()) {
                 <button class="btn btn-primary" (click)="onNuevaRegla()">
                   <i class="bi bi-plus-lg me-2"></i>Nueva regla
                 </button>
@@ -336,16 +338,18 @@
                       <button type="button" class="btn btn-outline-primary btn-sm" (click)="onEditarRegla(regla)" title="Editar regla">
                         <i class="bi bi-pencil"></i>
                       </button>
+                      <button type="button" class="btn btn-sm"
+                        [class]="regla.activa ? 'btn-outline-warning' : 'btn-outline-success'"
+                        (click)="onToggleEstado(regla)"
+                        [title]="regla.activa ? 'Desactivar' : 'Activar'">
+                        <i [class]="regla.activa ? 'bi bi-pause-circle' : 'bi bi-play-circle'"></i>
+                      </button>
                     }
-                    <button type="button" class="btn btn-sm"
-                      [class]="regla.activa ? 'btn-outline-warning' : 'btn-outline-success'"
-                      (click)="onToggleEstado(regla)"
-                      [title]="regla.activa ? 'Desactivar' : 'Activar'">
-                      <i [class]="regla.activa ? 'bi bi-pause-circle' : 'bi bi-play-circle'"></i>
-                    </button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" (click)="onEliminarRegla(regla)" title="Eliminar regla">
-                      <i class="bi bi-trash"></i>
-                    </button>
+                    @if (canDeleteRegla()) {
+                      <button type="button" class="btn btn-outline-danger btn-sm" (click)="onEliminarRegla(regla)" title="Eliminar regla">
+                        <i class="bi bi-trash"></i>
+                      </button>
+                    }
                   </div>
                 </td>
               </ng-template>

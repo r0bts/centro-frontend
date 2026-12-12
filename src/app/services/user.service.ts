@@ -97,7 +97,13 @@ export class UserService {
   /**
    * Obtener todos los usuarios
    */
-  getAllUsers(limit: number = 1000, page: number = 1, search?: string, employeeExact?: boolean): Observable<User[]> {
+  getAllUsers(
+    limit: number = 1000,
+    page: number = 1,
+    search?: string,
+    employeeExact?: boolean,
+    excludeEmail?: boolean
+  ): Observable<User[]> {
     const params: any = { 
       limit: limit.toString(), 
       page: page.toString() 
@@ -107,6 +113,9 @@ export class UserService {
     }
     if (employeeExact) {
       params.employee_exact = 'true';
+    }
+    if (excludeEmail) {
+      params.exclude_email = 'true';
     }
 
     return this.http.get<any>(`${this.API_URL}/users`, { params }).pipe(

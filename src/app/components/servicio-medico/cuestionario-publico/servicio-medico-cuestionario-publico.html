@@ -1765,13 +1765,13 @@
               <label class="form-label small fw-semibold">
                 ¿Atribuye alguna de las molestias declaradas a una actividad específica de su puesto? ¿Cuál?
               </label>
-              <textarea class="form-control" rows="2" name="pvme_atribuye" [(ngModel)]="r.anexo_b.atribuye_actividad" (ngModelChange)="triggerDraftSave()"></textarea>
+              <textarea class="form-control" appAutosize rows="2" style="resize: none; overflow: hidden;" name="pvme_atribuye" [(ngModel)]="r.anexo_b.atribuye_actividad" (ngModelChange)="triggerDraftSave()"></textarea>
             </div>
             <div class="col-md-6">
               <label class="form-label small fw-semibold">
                 ¿Ha recibido atención médica, rehabilitación o incapacidad por alguna de estas molestias? ¿Cuál y cuándo?
               </label>
-              <textarea class="form-control" rows="2" name="pvme_tratamiento" [(ngModel)]="r.anexo_b.ha_recibido_tratamiento" (ngModelChange)="triggerDraftSave()"></textarea>
+              <textarea class="form-control" appAutosize rows="2" style="resize: none; overflow: hidden;" name="pvme_tratamiento" [(ngModel)]="r.anexo_b.ha_recibido_tratamiento" (ngModelChange)="triggerDraftSave()"></textarea>
             </div>
           </div>
         </div>

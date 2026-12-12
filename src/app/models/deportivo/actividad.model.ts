@@ -274,9 +274,12 @@ export interface CreateActividadRequest {
   is_active: boolean;
   elegible_para_socios?: boolean;
   created_by: number;
+  wizard_grupos?: WizardGrupo[];
+  wizard_criterios?: WizardCriterio[];
 }
 
 export interface UpdateActividadRequest {
+  club_id?: number;
   nombre?: string;
   descripcion?: string;
   icono?: string;
@@ -288,8 +291,12 @@ export interface UpdateActividadRequest {
   fecha_fin?: string | null;
   monto?: number | null;
   planes?: ActividadPlan[];
+  costo_interno?: number | null;
+  profesor_id?: number | null;
   is_active?: boolean;
   elegible_para_socios?: boolean;
+  wizard_grupos?: WizardGrupo[];
+  wizard_criterios?: WizardCriterio[];
 }
 
 export interface CreateGrupoRequest {
@@ -416,6 +423,8 @@ export interface HorarioResponse {
 
 // Helper: wizard state
 export interface WizardGrupo {
+  id?: number | null;
+  equipo_id?: number | null;
   nombre: string;
   descripcion: string;
   edad_min: number | null;
@@ -424,17 +433,20 @@ export interface WizardGrupo {
   cupo_maximo: number | null;
   instructor_id: number | null;
   costo_interno: number | null;   // FK → users.id (is_instructor=1)
+  is_active?: boolean;
   equipos: WizardEquipo[];        // interno: se crea equipo 'General' al guardar
   horarios: WizardHorario[];
 }
 
 export interface WizardEquipo {
+  id?: number | null;
   nombre: string;
   color: string;
   coach_id: number | null;
 }
 
 export interface WizardHorario {
+  id?: number | null;
   dia_semana: number;              // 1–7
   hora_inicio: string;
   hora_fin: string;
@@ -450,6 +462,7 @@ export interface WizardHorario {
 }
 
 export interface WizardCriterio {
+  id?: number | null;
   nombre: string;
   descripcion: string;
   escala_min: number;

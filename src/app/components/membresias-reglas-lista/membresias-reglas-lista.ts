@@ -69,7 +69,7 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
    * Re-ordering with a filtered subset would produce incorrect
    * numero_regla assignments for the hidden rows.
    */
-  dragEnabled = computed(() => !this.hasActiveFilters());
+  dragEnabled = computed(() => !this.hasActiveFilters() && this.canEditAnyRegla());
 
   Math = Math;
 
@@ -137,10 +137,12 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
   // ── Navegación ───────────────────────────────────────────
 
   onNuevaRegla(): void {
+    if (!this.canCreateAnyRegla()) return;
     this.router.navigate(['/membresias/reglas/crear']);
   }
 
   onEditarRegla(regla: ReglaListItem): void {
+    if (!this.canEditRegla(regla)) return;
     this.router.navigate(['/membresias/reglas/editar', regla.id]);
   }
 
@@ -151,6 +153,7 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
   // ── Acciones ─────────────────────────────────────────────
 
   onEliminarRegla(regla: ReglaListItem): void {
+    if (!this.canDeleteRegla()) return;
     Swal.fire({
       title: '¿Eliminar regla?',
       html: `¿Estás seguro de eliminar la regla <strong>#${regla.numeroRegla} — ${regla.nombre}</strong>?<br><small class="text-muted">Esta acción no se puede deshacer.</small>`,
@@ -182,11 +185,12 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
               }
               this.loadReglas();
             },
-            error: () => {
+            error: (err) => {
+              const msg = err?.error?.message || 'No se pudo eliminar la regla. Intenta de nuevo.';
               Swal.fire({
                 icon: 'error',
-                title: 'Error al eliminar',
-                text: 'No se pudo eliminar la regla. Intenta de nuevo.',
+                title: err?.status === 403 ? 'Sin permisos' : 'Error al eliminar',
+                text: msg,
                 confirmButtonColor: '#DA3E3E',
               });
             },
@@ -196,6 +200,7 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
   }
 
   onToggleEstado(regla: ReglaListItem): void {
+    if (!this.canEditRegla(regla)) return;
     const nuevoEstado = !regla.activa;
     const label = nuevoEstado ? 'activar' : 'desactivar';
 
@@ -229,11 +234,12 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
                 position: 'top-end',
               });
             },
-            error: () => {
+            error: (err) => {
+              const msg = err?.error?.message || 'No se pudo cambiar el estado de la regla.';
               Swal.fire({
                 icon: 'error',
-                title: 'Error al cambiar estado',
-                text: 'No se pudo cambiar el estado de la regla.',
+                title: err?.status === 403 ? 'Sin permisos' : 'Error al cambiar estado',
+                text: msg,
                 confirmButtonColor: '#DA3E3E',
               });
             },
@@ -422,11 +428,32 @@ export class MembresiasReglasListaComponent implements OnInit, OnDestroy {
     return regla.id;
   }
 
+  /** Verifica si el usuario puede crear reglas en al menos una categoría */
+  canCreateAnyRegla(): boolean {
+    return this.authService.hasAnyPermission('membresias_reglas', [
+      'reglas_crear_excepciones',
+      'reglas_crear_negocio',
+    ]);
+  }
+
+  /** Verifica si el usuario puede editar reglas en al menos una categoría */
+  canEditAnyRegla(): boolean {
+    return this.authService.hasAnyPermission('membresias_reglas', [
+      'reglas_editar_excepciones',
+      'reglas_editar_negocio',
+    ]);
+  }
+
   /** Verifica si el usuario tiene permiso para editar la regla (según su categoría) */
   canEditRegla(regla: ReglaListItem): boolean {
     const perm = regla.categoria === 'EXCEPCIONES'
       ? 'reglas_editar_excepciones'
       : 'reglas_editar_negocio';
     return this.authService.hasPermission('membresias_reglas', perm);
+  }
+
+  /** Verifica si el usuario tiene permiso para eliminar reglas */
+  canDeleteRegla(): boolean {
+    return this.authService.hasPermission('membresias_reglas', 'delete');
   }
 }

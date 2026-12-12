@@ -188,22 +188,26 @@ export const routes: Routes = [
   {
     path: 'membresias/reglas',
     loadComponent: () => import('./components/membresias-reglas-lista/membresias-reglas-lista').then(m => m.MembresiasReglasListaComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, permissionGuard],
+    data: { submodule: 'membresias_reglas', permission: 'view' }
   },
   {
     path: 'membresias/reglas/crear',
     loadComponent: () => import('./components/membresias-reglas/membresias-reglas').then(m => m.MembresiasReglasComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, permissionGuard],
+    data: { submodule: 'membresias_reglas', permissions: ['reglas_crear_excepciones', 'reglas_crear_negocio'] }
   },
   {
     path: 'membresias/reglas/editar/:id',
     loadComponent: () => import('./components/membresias-reglas/membresias-reglas').then(m => m.MembresiasReglasComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, permissionGuard],
+    data: { submodule: 'membresias_reglas', permissions: ['reglas_editar_excepciones', 'reglas_editar_negocio'] }
   },
   {
     path: 'membresias/reglas/:id',
     loadComponent: () => import('./components/membresias-reglas-ver/membresias-reglas-ver').then(m => m.MembresiasReglasVerComponent),
-    canActivate: [authGuard]
+    canActivate: [authGuard, permissionGuard],
+    data: { submodule: 'membresias_reglas', permission: 'view' }
   },
   {
     path: 'membresias/placas',
@@ -310,6 +314,11 @@ export const routes: Routes = [
         path: 'clinicas',
         loadComponent: () =>
           import('./components/deportivo/clinicas/deportivo-clinicas').then(m => m.DeportivoClinicasComponent)
+      },
+      {
+        path: 'clases-prepagadas',
+        loadComponent: () =>
+          import('./components/deportivo/clases-prepagadas/deportivo-clases-prepagadas').then(m => m.DeportivoClasesPrepagadasComponent)
       },
       {
         path: 'horarios',

@@ -22,7 +22,7 @@
         {{ isEditMode() ? 'Editar Regla #' + numeroRegla() : 'Nueva Regla' }}
       </h5>
       <div class="d-flex gap-2">
-        @if (isEditMode()) {
+        @if (isEditMode() && canSaveByCategoria()) {
           <button
             type="button"
             class="btn btn-sm"

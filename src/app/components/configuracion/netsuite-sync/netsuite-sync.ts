@@ -24,6 +24,7 @@ interface CatalogPreviewState {
   total: number;
   page: number;
   limit: number;
+  searchQuery: string;
   loadedAt?: Date;
 }
 
@@ -378,6 +379,7 @@ export class NetsuiteSyncComponent implements OnInit {
         total: 0,
         page: 1,
         limit: this.catalogPreviewLimit,
+        searchQuery: '',
       };
     }
 
@@ -417,13 +419,15 @@ export class NetsuiteSyncComponent implements OnInit {
     state.error = null;
     this.cdr.markForCheck();
 
-    this.netsuiteSyncService.getCatalogPreview(key, state.page, state.limit).subscribe({
+    const q = (state.searchQuery || '').trim();
+
+    this.netsuiteSyncService.getCatalogPreview(key, state.page, state.limit, q).subscribe({
       next: (response: any) => {
         state.isLoading = false;
         if (response.success && response.data) {
           state.rows = response.data.rows || [];
           state.columns = response.data.columns || (state.rows[0] ? Object.keys(state.rows[0]) : []);
-          state.total = response.data.total || state.rows.length;
+          state.total = response.data.total ?? state.rows.length;
           state.loadedAt = new Date();
           state.error = null;
         } else {
@@ -440,6 +444,28 @@ export class NetsuiteSyncComponent implements OnInit {
   }
 
   reloadCatalogPreview(key: string): void {
+    this.loadCatalogPreview(key, true);
+  }
+
+  searchCatalogPreview(key: string): void {
+    const state = this.getPreviewState(key);
+    state.page = 1;
+    this.loadCatalogPreview(key, true);
+  }
+
+  clearCatalogPreviewSearch(key: string): void {
+    const state = this.getPreviewState(key);
+    state.searchQuery = '';
+    state.page = 1;
+    this.loadCatalogPreview(key, true);
+  }
+
+  changeCatalogPreviewPage(key: string, newPage: number): void {
+    const state = this.getPreviewState(key);
+    if (newPage < 1 || (newPage - 1) * state.limit >= state.total) {
+      return;
+    }
+    state.page = newPage;
     this.loadCatalogPreview(key, true);
   }
 
@@ -1171,9 +1197,27 @@ export class NetsuiteSyncComponent implements OnInit {
       next: (response: SyncResponse) => {
         console.log(`✅ Respuesta de sincronización de ${title}:`, response);
 
+        if (!response || !response.success || !response.data) {
+          this.syncStatus[type].isLoading = false;
+          const errObj = (response as any)?.error;
+          const detailMsg = errObj?.details || response?.message || 'Error al sincronizar con NetSuite';
+          Swal.fire({
+            icon: 'error',
+            title: 'Error en la sincronización',
+            html: `
+              <div class="text-start">
+                <p class="mb-2">${response?.message || 'Ocurrió un error al sincronizar con NetSuite'}</p>
+                ${detailMsg !== response?.message ? `<div class="alert alert-light mb-0"><small>${detailMsg}</small></div>` : ''}
+              </div>
+            `,
+            confirmButtonText: 'Aceptar'
+          });
+          return;
+        }
+
         // Actualizar información de sincronización
         this.syncStatus[type].lastSync = new Date();
-        this.syncStatus[type].recordCount = response.data.synced;
+        this.syncStatus[type].recordCount = response.data.synced ?? 0;
         this.syncStatus[type].created = response.data.created || 0;
         this.syncStatus[type].updated = response.data.updated || 0;
         this.syncStatus[type].errors = response.data.errors || 0;

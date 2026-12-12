@@ -42,6 +42,7 @@ export class ProcedureFormComponent implements OnInit {
   pendingFiles: File[] = [];
 
   // Visibility selection
+  isVisibleToAll = false;
   departments: any[] = [];
   users: any[] = [];
   
@@ -79,6 +80,10 @@ export class ProcedureFormComponent implements OnInit {
     return this.users.filter(u => u.selected).length;
   }
 
+  get hasVisibilityConfigured(): boolean {
+    return this.isVisibleToAll || this.selectedDeptCount > 0 || this.selectedUserCount > 0;
+  }
+
   ngOnInit() {
     // Solo lectura para asignados: bloquear crear/editar sin permiso del submódulo
     const isEditRoute = !!this.route.snapshot.paramMap.get('id');
@@ -111,6 +116,7 @@ export class ProcedureFormComponent implements OnInit {
           };
           this.documents = res.docmgmtProcedure.docmgmt_procedure_documents || [];
           this.permissions = res.docmgmtProcedure.docmgmt_procedure_permissions || [];
+          this.isVisibleToAll = this.permissions.some(p => p.permission_type === 'all');
           
           this.applyPermissionsToDepartments();
           this.applyPermissionsToUsers();
@@ -169,6 +175,11 @@ export class ProcedureFormComponent implements OnInit {
   goStep(step: number) {
     if (step > 1 && (!this.procedure.name || !this.procedure.name.trim())) {
       this.validationMessage = 'Debes ingresar un nombre para el procedimiento.';
+      return;
+    }
+    if (step > 3 && !this.hasVisibilityConfigured) {
+      this.validationMessage = 'Debes configurar la visibilidad del procedimiento: selecciona "Todos", al menos un departamento o al menos un usuario específico.';
+      this.currentStep = 3;
       return;
     }
     this.currentStep = step;
@@ -250,19 +261,27 @@ export class ProcedureFormComponent implements OnInit {
     });
   }
 
+  toggleVisibleToAll() {
+    this.isVisibleToAll = !this.isVisibleToAll;
+  }
+
   toggleDepartment(dept: any) {
+    if (this.isVisibleToAll) return;
     dept.selected = !dept.selected;
   }
 
   toggleUser(user: any) {
+    if (this.isVisibleToAll) return;
     user.selected = !user.selected;
   }
 
   selectAllDepts(val: boolean) {
+    if (this.isVisibleToAll) return;
     this.filteredDepartments.forEach(d => d.selected = val);
   }
 
   selectAllUsers(val: boolean) {
+    if (this.isVisibleToAll) return;
     this.filteredUsers.forEach(u => u.selected = val);
   }
 
@@ -274,14 +293,23 @@ export class ProcedureFormComponent implements OnInit {
       return;
     }
 
+    if (!this.hasVisibilityConfigured) {
+      this.validationMessage = 'No se puede guardar un procedimiento sin visibilidad configurada. Activa "Todos" o selecciona al menos un departamento o usuario.';
+      this.currentStep = 3;
+      return;
+    }
+
+    this.error = null;
     this.procedure.name = trimmedName;
     this.procedure.status = publish ? 'published' : 'draft';
     this.saving = true;
 
-    const mappedPermissions: DocmgmtPermission[] = [
-      ...this.departments.filter(d => d.selected).map(d => ({ permission_type: 'department' as const, department_id: d.id })),
-      ...this.users.filter(u => u.selected).map(u => ({ permission_type: 'user' as const, user_id: u.id }))
-    ];
+    const mappedPermissions: DocmgmtPermission[] = this.isVisibleToAll
+      ? [{ permission_type: 'all' as const }]
+      : [
+          ...this.departments.filter(d => d.selected).map(d => ({ permission_type: 'department' as const, department_id: d.id })),
+          ...this.users.filter(u => u.selected).map(u => ({ permission_type: 'user' as const, user_id: u.id }))
+        ];
 
     const payload: any = {
       name: this.procedure.name,
@@ -332,13 +360,13 @@ export class ProcedureFormComponent implements OnInit {
             this.router.navigate(['/docmgmt', procId]);
           }
         } else {
-          this.error = 'Error guardando: ' + JSON.stringify(res.errors);
+          this.error = res.message || ('Error guardando: ' + JSON.stringify(res.errors));
           this.saving = false;
           this.cdr.detectChanges();
         }
       },
-      error: () => {
-        this.error = 'Error de servidor';
+      error: (err) => {
+        this.error = err?.error?.message || 'Error de servidor';
         this.saving = false;
         this.cdr.detectChanges();
       }

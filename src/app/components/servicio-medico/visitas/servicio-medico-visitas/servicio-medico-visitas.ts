@@ -191,5 +191,41 @@ export class ServicioMedicoVisitas implements OnInit {
     this.loadConsultas();
   }
 
+  normalizeUtcDate(val: any): string | Date | null {
+    if (!val) return null;
+    if (val instanceof Date) return val;
+    const s = String(val).trim();
+    if (!s) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return `${s}T12:00:00`;
+    }
+    if (/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s)) {
+      return s.replace(' ', 'T') + 'Z';
+    }
+    return s;
+  }
+
+  isColaborador(c: any): boolean {
+    if (!c) return false;
+    return !!(c.is_empleado || c.patient_type === 'empleado' || c.patient_type === 'colaborador');
+  }
+
+  getPatientBadgeLabel(c: any): string {
+    if (this.isColaborador(c)) return 'Colaborador';
+    if (c?.is_socio || c?.patient_type === 'socio') return 'Socio';
+    return 'Invitado';
+  }
+
+  getExpedienteTypeParam(c: any): string | null {
+    if (!c) return null;
+    if (this.isColaborador(c)) return 'empleado';
+    const token = String(c.patient_token || '').trim();
+    const isAlphanumericQr = token.length > 0 && !/^\d+$/.test(token);
+    if (!isAlphanumericQr && (c.patient_type === 'socio' || c.is_socio)) {
+      return 'socio';
+    }
+    if (c.patient_type) return c.patient_type;
+    return null;
+  }
 }
 

@@ -78,7 +78,9 @@ export class ProcedureDetailComponent implements OnInit {
                 return;
               }
 
-              if (p.permission_type === 'department') {
+              if (p.permission_type === 'all') {
+                p.displayName = 'Todos los departamentos y usuarios';
+              } else if (p.permission_type === 'department') {
                 p.displayName = p.department_name || ('Depto ' + p.department_id);
               } else if (p.permission_type === 'user') {
                 p.displayName = p.user_name || ('Usuario ' + p.user_id);

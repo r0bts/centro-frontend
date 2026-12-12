@@ -7,7 +7,12 @@
       <div class="wz-header__icon"><i class="bi bi-person-plus-fill"></i></div>
       <div>
         <span class="wz-header__title">Inscripción de Socios al Paquete</span>
-        <span class="wz-course-chip">{{ clinic.name }}</span>
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+          <span class="wz-course-chip">{{ clinic.name }}</span>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle" style="font-size: 0.72rem;">
+            Ciclo {{ clinic.current_cycle || 1 }} · {{ clinic.start_date }} al {{ clinic.end_date }}
+          </span>
+        </div>
       </div>
     </div>
     <button class="wz-close" aria-label="Cerrar" (click)="cerrarModal()">
@@ -268,9 +273,10 @@
             <label class="form-label small fw-semibold">Canal / Método de Pago</label>
             <select class="form-select form-select-sm" [ngModel]="paymentMethod()" (ngModelChange)="paymentMethod.set($event)">
               <option value="karlo_pay">Karlo Pay (Enlace por Correo & Pasarela)</option>
-              <option value="cash">Efectivo en Caja / Recepción</option>
-              <option value="terminal">Tarjeta en Terminal Física</option>
-              <option value="transfer">Transferencia Bancaria (SPEI)</option>
+              <option value="cash_register">Efectivo en Caja / Recepción (Pago Inmediato)</option>
+              <option value="pos_terminal">Tarjeta en Terminal Física (Pago Inmediato)</option>
+              <option value="bank_transfer">Transferencia Bancaria / SPEI (Pendiente)</option>
+              <option value="complimentary">Cortesía / Exento ($0 MXN)</option>
             </select>
           </div>
           <div class="col-md-6">
@@ -309,22 +315,62 @@
       <div class="wz-done__icon wz-done__icon--success">
         <i class="bi bi-check-lg"></i>
       </div>
-      <div class="wz-done__title">¡Inscripción Exitosa!</div>
+      <div class="wz-done__title">¡Inscripción Registrada!</div>
       <p class="wz-done__subtitle">
-        Se han registrado los alumnos correctamente a la clínica <strong>{{ clinic.name }}</strong>.
+        Alumnos registrados en <strong>{{ clinic.name }}</strong> ·
+        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">Ciclo {{ enrolledCycleNumber() }}</span>
       </p>
 
-      <div *ngIf="nsSoId()" class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-2 mb-3 fs-6">
-        <i class="bi bi-receipt me-1"></i> Orden NetSuite Creada: #{{ nsSoId() }}
+      <div class="d-flex justify-content-center gap-2 flex-wrap mb-3">
+        <span *ngIf="nsSoId()" class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-3 py-2 fs-6">
+          <i class="bi bi-receipt me-1"></i> Orden NetSuite: #{{ nsSoId() }}
+        </span>
+        <span *ngIf="nsSoError()" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-3 py-2 small">
+          <i class="bi bi-exclamation-triangle me-1"></i> NetSuite: {{ nsSoError() }}
+        </span>
+      </div>
+
+      <!-- Bloque de Enlace de Pago Karlo Pay si quedó pendiente -->
+      <div *ngIf="checkoutPaymentUrl()" class="alert alert-warning text-start small mb-3 p-3 rounded-3 border">
+        <div class="fw-bold text-dark mb-1">
+          <i class="bi bi-credit-card-2-front me-1 text-warning-emphasis"></i>Enlace de Pago Karlo Pay Generado (Pendiente de Pago)
+        </div>
+        <div class="text-muted mb-2" style="font-size: 0.78rem;">
+          {{ emailsSentInfo()?.payment_link ? 'Se envió el enlace al correo ' + billingEmail() + '.' : 'Comparte este enlace seguro con el socio para liquidar su inscripción:' }}
+        </div>
+        <div class="input-group input-group-sm">
+          <input type="text" class="form-control font-monospace bg-white" [value]="checkoutPaymentUrl()" readonly />
+          <button class="btn btn-outline-secondary" type="button" (click)="copiarEnlacePago()">
+            <i class="bi" [class.bi-check2]="linkCopied()" [class.bi-clipboard]="!linkCopied()"></i>
+            {{ linkCopied() ? 'Copiado' : 'Copiar' }}
+          </button>
+          <a [href]="checkoutPaymentUrl()" target="_blank" class="btn btn-primary">
+            <i class="bi bi-box-arrow-up-right"></i> Abrir
+          </a>
+        </div>
       </div>
 
       <div class="wz-batch-results mb-4">
-        <div *ngFor="let r of batchResults()" class="wz-batch-row wz-batch-row--ok">
-          <i class="bi bi-check-circle-fill text-success wz-batch-row__icon"></i>
+        <div *ngFor="let r of batchResults()" class="wz-batch-row" [class.wz-batch-row--ok]="r.status === 'inscrito'">
+          <i
+            class="bi wz-batch-row__icon"
+            [class.bi-check-circle-fill]="r.status === 'inscrito' && r.payment_status === 'paid'"
+            [class.text-success]="r.status === 'inscrito' && r.payment_status === 'paid'"
+            [class.bi-clock-history]="r.status === 'inscrito' && r.payment_status === 'pending'"
+            [class.text-warning]="r.status === 'inscrito' && r.payment_status === 'pending'"
+            [class.bi-exclamation-circle-fill]="r.status !== 'inscrito'"
+            [class.text-danger]="r.status !== 'inscrito'"
+          ></i>
           <div class="wz-batch-row__info">
             <span class="wz-batch-row__name">{{ r.full_name }}</span>
-            <span class="wz-batch-row__meta text-muted">
-              Pase QR generado y boleto enviado a {{ billingEmail() }}
+            <span class="wz-batch-row__meta text-muted" *ngIf="r.status === 'inscrito' && r.payment_status === 'paid'">
+              Pagado · Pase QR del Ciclo {{ r.cycle_number || enrolledCycleNumber() }} enviado a {{ billingEmail() || 'correo del socio' }}
+            </span>
+            <span class="wz-batch-row__meta text-warning-emphasis" *ngIf="r.status === 'inscrito' && r.payment_status === 'pending'">
+              Pendiente de pago · El Pase QR se enviará al confirmarse el cobro
+            </span>
+            <span class="wz-batch-row__meta text-danger" *ngIf="r.status !== 'inscrito'">
+              {{ r.message || 'No se pudo inscribir' }}
             </span>
           </div>
         </div>
