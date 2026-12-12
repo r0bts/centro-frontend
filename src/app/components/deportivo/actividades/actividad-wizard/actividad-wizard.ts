@@ -25,6 +25,7 @@ import { ActividadService } from '../../../../services/deportivo/actividad.servi
 import { AuthService } from '../../../../services/auth.service';
 import {
   Actividad,
+  ActividadPlan,
   ActividadFormData,
   AreaMapeada,
   WizardGrupo,
@@ -118,6 +119,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
   fecha_inicio    = '';
   fecha_fin       = '';
   monto: number | null = null;
+  planes = signal<ActividadPlan[]>([]);
   costo_interno: number | null = null;
   profesor_id: number | null = null;
 
@@ -149,6 +151,71 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
 
   get canManageCostos(): boolean {
     return this.auth.hasPermission('actividades.lista', 'gestionar_costos_actividades');
+  }
+
+  get canManagePlanesSocios(): boolean {
+    return this.auth.hasPermission('actividades.lista', 'gestionar_planes_socios_actividades');
+  }
+
+  addPlan(): void {
+    if (!this.canManagePlanesSocios) return;
+    this.planes.update(list => [
+      ...list,
+      {
+        nombre: '',
+        descripcion: '',
+        num_clases: null,
+        vigencia_dias: null,
+        monto: this.monto ?? null,
+      },
+    ]);
+  }
+
+  addPresetPlan(preset: 'clase' | 'paquete5' | 'mes1' | 'mes3'): void {
+    if (!this.canManagePlanesSocios) return;
+    const base = this.monto && this.monto > 0 ? this.monto : 180;
+    const presets: Record<string, ActividadPlan> = {
+      clase: {
+        nombre: 'Una clase',
+        descripcion: 'Pase por sesión individual',
+        num_clases: 1,
+        vigencia_dias: 1,
+        monto: base,
+      },
+      paquete5: {
+        nombre: 'Paquete 5 clases',
+        descripcion: 'Vigencia de 30 días',
+        num_clases: 5,
+        vigencia_dias: 30,
+        monto: Math.round(base * 4.5),
+      },
+      mes1: {
+        nombre: 'Plan 1 mes',
+        descripcion: 'Acceso mensual a la actividad',
+        num_clases: null,
+        vigencia_dias: 30,
+        monto: Math.round(base * 7),
+      },
+      mes3: {
+        nombre: 'Plan 3 meses',
+        descripcion: 'Plan trimestral preferencial',
+        num_clases: null,
+        vigencia_dias: 90,
+        monto: Math.round(base * 18),
+      },
+    };
+    const item = presets[preset];
+    if (!item) return;
+    this.planes.update(list => [...list, { ...item }]);
+  }
+
+  removePlan(index: number): void {
+    if (!this.canManagePlanesSocios) return;
+    this.planes.update(list => list.filter((_, i) => i !== index));
+  }
+
+  touchPlanes(): void {
+    this.planes.update(list => list.map(p => ({ ...p })));
   }
 
   get canManageHorarios(): boolean {
@@ -223,6 +290,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       fecha_inicio: this.fecha_inicio,
       fecha_fin: this.fecha_fin,
       monto: this.monto,
+      planes: this.planes(),
       grupos: this.grupos(),
       criterios: this.criterios()
     });
@@ -295,6 +363,17 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     this.fecha_inicio    = (act.fecha_inicio ?? '').substring(0, 10);
     this.fecha_fin       = (act.fecha_fin    ?? '').substring(0, 10);
     this.monto           = act.monto        ?? null;
+    this.planes.set(
+      (act.planes ?? []).map((p, idx) => ({
+        id: p.id,
+        nombre: p.nombre ?? '',
+        descripcion: p.descripcion ?? '',
+        num_clases: p.num_clases ?? null,
+        vigencia_dias: p.vigencia_dias ?? null,
+        monto: p.monto ?? null,
+        orden: p.orden ?? idx,
+      }))
+    );
 
     this.revokePendingBannerPreview();
     this.pendingBannerFile = null;
@@ -323,6 +402,9 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
         costo_interno: h.costo_interno ?? null,
         is_active:   h.is_active !== false,
         motivo_cancelacion: h.motivo_cancelacion ?? null,
+        proxima_fecha: h.proxima_fecha ?? null,
+        inscritos_sesion: h.inscritos_sesion ?? 0,
+        lugares_ocupados: h.lugares_ocupados ?? [],
       })),
     }));
     this.grupos.set(grupos);
@@ -523,9 +605,25 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
         }
       }
 
-      if (this.tiene_costo && (!this.monto || this.monto <= 0)) {
-        this.error.set('Debes ingresar un monto a cobrar mayor a 0.');
-        return false;
+      if (this.tiene_costo) {
+        for (let pi = 0; pi < this.planes().length; pi++) {
+          const pl = this.planes()[pi];
+          if (!pl.nombre || !pl.nombre.trim()) {
+            this.error.set(`El plan #${pi + 1} debe tener un nombre (ej. "Plan 1 mes" o "Una clase").`);
+            return false;
+          }
+          if (!pl.monto || Number(pl.monto) <= 0) {
+            this.error.set(`El plan "${pl.nombre}" debe tener un monto mayor a 0.`);
+            return false;
+          }
+        }
+        if ((!this.monto || this.monto <= 0) && this.planes().length > 0) {
+          this.monto = Number(this.planes()[0].monto);
+        }
+        if (!this.monto || this.monto <= 0) {
+          this.error.set('Debes ingresar un monto base a cobrar mayor a 0.');
+          return false;
+        }
       }
     }
 
@@ -1305,6 +1403,167 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     return this.formData()?.areas_mapeadas?.find(a => Number(a.area_id) === Number(areaId))?.area_name ?? `Área ${areaId}`;
   }
 
+  /** Devuelve el AreaMapeada completo para el club seleccionado y area_id */
+  getAreaByClubAndId(areaId: number | null | undefined): AreaMapeada | null {
+    if (!areaId || !this.formData()) return null;
+    const list = this.formData()!.areas_mapeadas ?? [];
+    if (this.club_id) {
+      const exact = list.find(a => Number(a.area_id) === Number(areaId) && Number(a.acceso_club_id) === Number(this.club_id));
+      if (exact) return exact;
+    }
+    return list.find(a => Number(a.area_id) === Number(areaId)) ?? null;
+  }
+
+  /** Etiqueta enriquecida para el selector de Área en Horarios */
+  getAreaOptionLabel(area: AreaMapeada): string {
+    const seats = area.lugares_count ?? 0;
+    if (seats > 0) {
+      return `${area.area_name} · ${seats} ${seats === 1 ? 'lugar' : 'lugares'}`;
+    }
+    return area.area_name;
+  }
+
+  /** Vista previa expandible de lugares en Paso 4 (Horarios) */
+  expandedHorarioMapKey = signal<string | null>(null);
+
+  toggleHorarioSeatPreview(grupoIdx: number, horarioIdx: number): void {
+    const key = `${grupoIdx}-${horarioIdx}`;
+    this.expandedHorarioMapKey.set(this.expandedHorarioMapKey() === key ? null : key);
+  }
+
+  isHorarioSeatPreviewOpen(grupoIdx: number, horarioIdx: number): boolean {
+    return this.expandedHorarioMapKey() === `${grupoIdx}-${horarioIdx}`;
+  }
+
+  /** Construye la cuadrícula 2D de posiciones de un área homologada con la App (INSTRUCTOR fijo arriba, ocultando columna 0 vacía legado) */
+  getAreaGridCells(area: AreaMapeada | null, ocupados: string[] = []): Array<Array<{
+    etiqueta: string;
+    tipo: string;
+    isActive: boolean;
+    isOccupied: boolean;
+  }>> {
+    if (!area || !area.layout_id || !area.filas || !area.columnas) return [];
+    const rows = Number(area.filas);
+    const cols = Number(area.columnas);
+    if (rows <= 0 || cols <= 0) return [];
+
+    const rawPos = area.posiciones ?? [];
+    const hasSeatsCol0 = rawPos.some(
+      p => p.columna_index === 0 && p.tipo === 'lugar' && p.is_active
+    );
+
+    const posMap = new Map<string, { etiqueta: string; tipo: string; is_active: boolean }>();
+    for (const p of rawPos) {
+      posMap.set(`${p.fila_index}-${p.columna_index}`, p);
+    }
+    const occSet = new Set((ocupados ?? []).map(s => String(s).trim().toUpperCase()));
+
+    const grid: Array<Array<{ etiqueta: string; tipo: string; isActive: boolean; isOccupied: boolean }>> = [];
+    for (let r = 0; r < rows; r++) {
+      const rowArr: Array<{ etiqueta: string; tipo: string; isActive: boolean; isOccupied: boolean }> = [];
+      for (let c = 0; c < cols; c++) {
+        if (c === 0 && !hasSeatsCol0) continue; // Ocultar columna 0 legado del instructor lateral, igual que en la App
+
+        const found = posMap.get(`${r}-${c}`);
+        if (!found || !found.is_active || found.tipo === 'vacio' || found.tipo === 'instructor') {
+          rowArr.push({ etiqueta: '', tipo: 'vacio', isActive: false, isOccupied: false });
+        } else {
+          const etq = (found.etiqueta || '').trim();
+          rowArr.push({
+            etiqueta: etq,
+            tipo: 'lugar',
+            isActive: true,
+            isOccupied: etq !== '' && occSet.has(etq.toUpperCase()),
+          });
+        }
+      }
+      if (rowArr.some(cell => cell.isActive)) {
+        grid.push(rowArr);
+      }
+    }
+    return grid;
+  }
+
+  /** Resume las áreas con mapa de lugares usadas en una clase (WizardGrupo) */
+  getGrupoAreasConLugares(g: WizardGrupo): Array<{
+    area: AreaMapeada;
+    horariosCount: number;
+    rangoEtiquetas: string;
+    ocupadosProximaSesion: string[];
+  }> {
+    const map = new Map<number, { area: AreaMapeada; count: number; occ: Set<string> }>();
+    for (const h of (g.horarios ?? [])) {
+      if (h.is_active === false || !h.area_id) continue;
+      const area = this.getAreaByClubAndId(h.area_id);
+      if (!area) continue;
+      const aid = Number(area.area_id);
+      if (!map.has(aid)) {
+        map.set(aid, { area, count: 0, occ: new Set<string>() });
+      }
+      const entry = map.get(aid)!;
+      entry.count++;
+      for (const s of (h.lugares_ocupados ?? [])) {
+        if (s) entry.occ.add(s);
+      }
+    }
+    return Array.from(map.values()).map(({ area, count, occ }) => {
+      const tags = area.etiquetas_lugares ?? [];
+      let rango = '';
+      if (tags.length === 1) {
+        rango = tags[0];
+      } else if (tags.length > 1) {
+        rango = tags.length <= 6 ? tags.join(', ') : `${tags[0]} – ${tags[tags.length - 1]}`;
+      }
+      return {
+        area,
+        horariosCount: count,
+        rangoEtiquetas: rango,
+        ocupadosProximaSesion: Array.from(occ),
+      };
+    });
+  }
+
+  /** Resumen global de lugares para la fila principal en Paso 6 (Resumen) */
+  getResumenLugaresGlobal(): {
+    tieneMapa: boolean;
+    totalLugares: number | null;
+    areaNombre: string | null;
+    rangoEtiquetas: string | null;
+    esCupoManual: boolean;
+  } {
+    for (const g of this.grupos()) {
+      const areas = this.getGrupoAreasConLugares(g);
+      const conMapa = areas.find(x => (x.area.lugares_count ?? 0) > 0);
+      if (conMapa) {
+        return {
+          tieneMapa: true,
+          totalLugares: conMapa.area.lugares_count ?? 0,
+          areaNombre: conMapa.area.area_name,
+          rangoEtiquetas: conMapa.rangoEtiquetas || null,
+          esCupoManual: false,
+        };
+      }
+    }
+    for (const g of this.grupos()) {
+      if (g.tiene_cupo && g.cupo_maximo) {
+        return {
+          tieneMapa: false,
+          totalLugares: g.cupo_maximo,
+          areaNombre: null,
+          rangoEtiquetas: null,
+          esCupoManual: true,
+        };
+      }
+    }
+    return {
+      tieneMapa: false,
+      totalLugares: null,
+      areaNombre: null,
+      rangoEtiquetas: null,
+      esCupoManual: false,
+    };
+  }
+
   // ── Semanas Tipo Inline (Sin modales extra) ──────────────────────────────────
   guardandoSemanaInline = signal(false);
   nuevaSemanaNombre = '';
@@ -1446,6 +1705,17 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
           JSON.stringify(this.grupos()) !== JSON.stringify(oldState.grupos) ||
           JSON.stringify(this.criterios()) !== JSON.stringify(oldState.criterios);
 
+      const normalizedPlanes = this.tiene_costo
+        ? this.planes().map((p, idx) => ({
+            nombre: p.nombre.trim(),
+            descripcion: p.descripcion ? p.descripcion.trim() : null,
+            num_clases: p.num_clases ? Number(p.num_clases) : null,
+            vigencia_dias: p.vigencia_dias ? Number(p.vigencia_dias) : null,
+            monto: Number(p.monto),
+            orden: idx,
+          }))
+        : [];
+
       if (this.isEditing()) {
         const res = await firstValueFrom(this.svc.update(this.editActividad!.id, {
           nombre:          this.nombre.trim(),
@@ -1459,6 +1729,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
           fecha_inicio:    this.fecha_inicio ? this.fecha_inicio.substring(0, 10) : null,
           fecha_fin:       this.fecha_fin    ? this.fecha_fin.substring(0, 10)    : null,
           monto:           this.tiene_costo ? (this.monto ?? null) : null,
+          planes:          normalizedPlanes,
         }));
         actividadId = res.data.id;
 
@@ -1502,6 +1773,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
           fecha_inicio:    this.fecha_inicio || undefined,
           fecha_fin:       this.fecha_fin    || undefined,
           monto:           this.tiene_costo ? (this.monto ?? undefined) : undefined,
+          planes:          normalizedPlanes,
           is_active:       true,
           created_by:      userId,
         }));

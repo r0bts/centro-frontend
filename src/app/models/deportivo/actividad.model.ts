@@ -10,6 +10,75 @@
 // ENTIDADES
 // =====================================================================
 
+export interface ActividadPlan {
+  id?: number;
+  actividad_id?: number;
+  nombre: string;
+  descripcion?: string | null;
+  num_clases?: number | null;
+  vigencia_dias?: number | null;
+  monto: number | null;
+  orden?: number;
+  is_active?: boolean;
+}
+
+export interface ActividadHorarioCatalogo {
+  id: number;
+  equipo_id: number;
+  grupo_nombre: string;
+  dia_semana: number;
+  dia_nombre: string;
+  hora_inicio: string;
+  hora_fin: string;
+  label: string;
+  area_id: number | null;
+  area_name: string | null;
+  tiene_cupo?: boolean;
+  cupo_maximo?: number;
+  lugares_disponibles_catalogo: string[];
+  plano?: {
+    filas: number;
+    columnas: number;
+    posiciones: AreaLayoutPosicion[];
+  } | null;
+}
+
+export interface ActividadInscritoItem {
+  id: number;
+  equipo_id: number;
+  horario_id: number | null;
+  horario_label: string;
+  grupo_nombre: string;
+  alumno_id: number;
+  numero_socio: string | null;
+  socio_nombre: string;
+  lugar_seleccionado: string | null;
+  fecha_sesion: string | null;
+  fecha_fin_plan: string | null;
+  plan_id: number | null;
+  plan_vigencia_dias?: number | null;
+  plan_nombre: string;
+  fecha_ingreso: string | null;
+  fecha_baja: string | null;
+  motivo_baja: string | null;
+  is_active: boolean;
+  pago_orden: string | null;
+  pago_monto: number | null;
+  pago_status: string | null;
+}
+
+export interface ActividadInscritosResponse {
+  success: boolean;
+  message: string;
+  data: {
+    actividad_id: number;
+    actividad_nombre: string;
+    planes?: ActividadPlan[];
+    horarios: ActividadHorarioCatalogo[];
+    inscritos: ActividadInscritoItem[];
+  };
+}
+
 export interface Actividad {
   id: number;
   club_id: number;
@@ -24,6 +93,7 @@ export interface Actividad {
   fecha_inicio?: string | null;    // DATE YYYY-MM-DD — solo si tiene_costo
   fecha_fin?: string | null;       // DATE YYYY-MM-DD — solo si tiene_costo
   monto?: number | null;           // importe a cobrar, solo si tiene_costo
+  planes?: ActividadPlan[];        // planes o paquetes configurados para socios
   costo_interno?: number | null;   // nomina del profesor
   profesor_id?: number | null;
   is_active: boolean;
@@ -97,6 +167,9 @@ export interface HorarioEntrenamiento {
   is_active: boolean;
   motivo_cancelacion?: string | null;
   elegible_para_socios?: boolean;
+  proxima_fecha?: string | null;
+  inscritos_sesion?: number;
+  lugares_ocupados?: string[];
   created_at?: string;
   updated_at?: string;
 }
@@ -157,15 +230,26 @@ export interface Instructor {
   specialty: string | null;
 }
 
+export interface AreaLayoutPosicion {
+  fila_index: number;
+  columna_index: number;
+  etiqueta: string;
+  tipo: 'instructor' | 'lugar' | 'vacio' | string;
+  is_active: boolean;
+}
+
 export interface AreaMapeada {
   area_club_id?: number;
   area_id: number;
   area_name: string;
   acceso_club_id: number;
   image_url?: string | null;
-  filas: number;
-  columnas: number;
-  layout_id: number;
+  filas: number | null;
+  columnas: number | null;
+  layout_id: number | null;
+  lugares_count?: number;
+  etiquetas_lugares?: string[];
+  posiciones?: AreaLayoutPosicion[];
 }
 
 // =====================================================================
@@ -184,6 +268,7 @@ export interface CreateActividadRequest {
   fecha_inicio?: string;
   fecha_fin?: string;
   monto?: number;
+  planes?: ActividadPlan[];
   costo_interno?: number;
   profesor_id?: number;
   is_active: boolean;
@@ -202,6 +287,7 @@ export interface UpdateActividadRequest {
   fecha_inicio?: string | null;
   fecha_fin?: string | null;
   monto?: number | null;
+  planes?: ActividadPlan[];
   is_active?: boolean;
   elegible_para_socios?: boolean;
 }
@@ -358,6 +444,9 @@ export interface WizardHorario {
   area_id: number | null;          // FK → areas.id (solo áreas con layout mapeado)
   is_active?: boolean;
   motivo_cancelacion?: string | null;
+  proxima_fecha?: string | null;
+  inscritos_sesion?: number;
+  lugares_ocupados?: string[];
 }
 
 export interface WizardCriterio {

@@ -12,6 +12,7 @@ import {
   inject,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Router } from '@angular/router';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { Directive, ElementRef, Output, EventEmitter, OnDestroy, HostListener } from '@angular/core';
 import { ImageCropperComponent, ImageCroppedEvent } from 'ngx-image-cropper';
@@ -51,7 +52,12 @@ export class BsDropdownStateDirective implements OnInit, OnDestroy {
 
 import { ActividadService } from '../../../services/deportivo/actividad.service';
 import { AuthService } from '../../../services/auth.service';
-import { Actividad, ActividadFormData } from '../../../models/deportivo/actividad.model';
+import {
+  Actividad,
+  ActividadFormData,
+  AreaMapeada,
+  HorarioEntrenamiento,
+} from '../../../models/deportivo/actividad.model';
 import { ActividadWizardComponent } from './actividad-wizard/actividad-wizard';
 
 @Component({
@@ -68,6 +74,7 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
   private svc    = inject(ActividadService);
   private auth   = inject(AuthService);
   private cdr    = inject(ChangeDetectorRef);
+  private router = inject(Router);
 
   // ── Permisos del usuario para Actividades y Profesores (actividades.lista) ──
   get canCreate(): boolean {
@@ -101,6 +108,13 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
   get canManageCostos(): boolean {
     return this.auth.hasPermission('actividades.lista', 'gestionar_costos_actividades');
   }
+  get canManageLugaresSocios(): boolean {
+    return (
+      this.canUpdate ||
+      this.canManageHorarios ||
+      this.auth.hasPermission('actividades.lista', 'gestionar_planes_socios_actividades')
+    );
+  }
 
   get availableViewModes(): Array<'grid' | 'list' | 'spreadsheet' | 'calendar' | 'classic' | 'heatmap'> {
     return this.canBulkEdit
@@ -113,6 +127,9 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
     return `translateX(${idx * 40}px)`;
   }
 
+  private static readonly FILTERS_STORAGE_KEY = 'centro_actividades_filters_v1';
+  private static readonly SCROLL_STORAGE_KEY = 'centro_actividades_return_scroll_v1';
+
   // ── State ──────────────────────────────────────────────────────────────────
   formData      = signal<ActividadFormData | null>(null);
   filterClubId  = signal<number | null>(null);
@@ -122,18 +139,96 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
   filterProfesorId = signal<number | null>(null);
   filterArea = signal<string | null>(null);
   viewMode = signal<'grid' | 'list' | 'calendar' | 'classic' | 'heatmap' | 'spreadsheet'>(
-    (localStorage.getItem('centro_actividades_view_mode') as any) || 'grid'
+    ((typeof localStorage !== 'undefined' ? localStorage.getItem('centro_actividades_view_mode') : null) as any) || 'grid'
   );
 
   constructor() {
+    this.restoreSavedFilters();
+
     effect(() => {
       const current = this.viewMode();
       if (current === 'spreadsheet' && !this.canBulkEdit) {
         this.viewMode.set('grid');
         return;
       }
-      localStorage.setItem('centro_actividades_view_mode', current);
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('centro_actividades_view_mode', current);
+      }
     });
+
+    effect(() => {
+      const snapshot = {
+        filterNombre: this.filterNombre(),
+        filterClubId: this.filterClubId(),
+        filterAcceso: this.filterAcceso(),
+        filterArea: this.filterArea(),
+        filterProfesorId: this.filterProfesorId(),
+        filterHorario: this.filterHorario(),
+        filterEstadoClase: this.filterEstadoClase(),
+        spreadsheetFilterActividadId: this.spreadsheetFilterActividadId(),
+        spreadsheetPage: this.spreadsheetPage(),
+        spreadsheetSortColumn: this.spreadsheetSortColumn(),
+        spreadsheetSortDirection: this.spreadsheetSortDirection(),
+      };
+      if (typeof sessionStorage !== 'undefined') {
+        try {
+          sessionStorage.setItem(
+            DeportivoActividadesComponent.FILTERS_STORAGE_KEY,
+            JSON.stringify(snapshot)
+          );
+        } catch {}
+      }
+    });
+  }
+
+  private restoreSavedFilters(): void {
+    if (typeof sessionStorage === 'undefined') return;
+    try {
+      const raw = sessionStorage.getItem(DeportivoActividadesComponent.FILTERS_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || typeof saved !== 'object') return;
+
+      if (typeof saved.filterNombre === 'string') {
+        this.filterNombre.set(saved.filterNombre);
+      }
+      if (saved.filterClubId === null || typeof saved.filterClubId === 'number') {
+        this.filterClubId.set(saved.filterClubId);
+      }
+      if (saved.filterAcceso === null || typeof saved.filterAcceso === 'boolean') {
+        this.filterAcceso.set(saved.filterAcceso);
+      }
+      if (saved.filterArea === null || typeof saved.filterArea === 'string') {
+        this.filterArea.set(saved.filterArea);
+      }
+      if (saved.filterProfesorId === null || typeof saved.filterProfesorId === 'number') {
+        this.filterProfesorId.set(saved.filterProfesorId);
+      }
+      if (typeof saved.filterHorario === 'string') {
+        this.filterHorario.set(saved.filterHorario);
+      }
+      if (
+        saved.filterEstadoClase &&
+        ['todos', 'activos', 'inactivos', 'modificados', 'empalmes'].includes(saved.filterEstadoClase)
+      ) {
+        this.filterEstadoClase.set(saved.filterEstadoClase);
+      }
+      if (
+        saved.spreadsheetFilterActividadId === null ||
+        typeof saved.spreadsheetFilterActividadId === 'number'
+      ) {
+        this.spreadsheetFilterActividadId.set(saved.spreadsheetFilterActividadId);
+      }
+      if (typeof saved.spreadsheetPage === 'number' && saved.spreadsheetPage >= 1) {
+        this.spreadsheetPage.set(saved.spreadsheetPage);
+      }
+      if (saved.spreadsheetSortColumn === null || typeof saved.spreadsheetSortColumn === 'string') {
+        this.spreadsheetSortColumn.set(saved.spreadsheetSortColumn as any);
+      }
+      if (saved.spreadsheetSortDirection === 'asc' || saved.spreadsheetSortDirection === 'desc') {
+        this.spreadsheetSortDirection.set(saved.spreadsheetSortDirection);
+      }
+    } catch {}
   }
   dropdownState = signal<Record<number, boolean>>({});
 
@@ -202,6 +297,70 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
       }
     }
     return total;
+  }
+
+  getAreaMapeadaForClub(clubId: number | null | undefined, areaId: number | null | undefined): AreaMapeada | null {
+    if (!areaId || !this.formData()) return null;
+    const list = this.formData()!.areas_mapeadas ?? [];
+    if (clubId) {
+      const exact = list.find(a => Number(a.area_id) === Number(areaId) && Number(a.acceso_club_id) === Number(clubId));
+      if (exact) return exact;
+    }
+    return list.find(a => Number(a.area_id) === Number(areaId)) ?? null;
+  }
+
+  getLugaresBadgeDeActividad(act: Actividad): { label: string; tooltip: string; hasMap: boolean } | null {
+    for (const g of act.grupos_categorias ?? []) {
+      if (g.is_active === false) continue;
+      for (const e of g.equipos ?? []) {
+        if (e.is_active === false) continue;
+        for (const h of e.horarios ?? []) {
+          if (h.is_active === false || !h.area_id) continue;
+          const area = this.getAreaMapeadaForClub(act.club_id, h.area_id);
+          if (area && (area.lugares_count ?? 0) > 0) {
+            const tags = area.etiquetas_lugares ?? [];
+            const rango = tags.length > 1 ? ` (${tags[0]}–${tags[tags.length - 1]})` : (tags.length === 1 ? ` (${tags[0]})` : '');
+            return {
+              label: `${area.lugares_count} lugares`,
+              tooltip: `${area.area_name}: ${area.lugares_count} lugares por sesión${rango}`,
+              hasMap: true,
+            };
+          }
+        }
+      }
+      if (g.tiene_cupo && g.cupo_maximo) {
+        return {
+          label: `Cupo: ${g.cupo_maximo}`,
+          tooltip: `${g.nombre}: cupo máximo de ${g.cupo_maximo} lugares`,
+          hasMap: false,
+        };
+      }
+    }
+    return null;
+  }
+
+  getHorarioSeatInfo(clubId: number | null | undefined, h: HorarioEntrenamiento): {
+    areaName: string;
+    totalSeats: number;
+    occupiedCount: number;
+    freeCount: number;
+    occupiedList: string;
+    hasMap: boolean;
+  } | null {
+    if (!h.area_id) return null;
+    const area = this.getAreaMapeadaForClub(clubId, h.area_id);
+    if (!area) return null;
+    const total = area.lugares_count ?? 0;
+    const occArr = h.lugares_ocupados ?? [];
+    const occCount = occArr.length > 0 ? occArr.length : (h.inscritos_sesion ?? 0);
+    return {
+      areaName: area.area_name,
+      totalSeats: total,
+      occupiedCount: occCount,
+      freeCount: Math.max(0, total - occCount),
+      occupiedList: occArr.join(', '),
+      hasMap: total > 0,
+    };
   }
 
   hoveredConflictActId = signal<number | null>(null);
@@ -775,6 +934,7 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.svc.getFormData().subscribe(res => {
       this.formData.set(res.data);
+      this.cdr.markForCheck();
     });
     this.loadActividades();
   }
@@ -787,12 +947,29 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
       next: res => {
         this.actividades.set(res.data?.actividades ?? []);
         this.loading.set(false);
+        this.cdr.markForCheck();
+        this.restoreScrollIfReturning();
       },
       error: () => {
         this.error.set('No se pudieron cargar las actividades. Verifica tu conexión.');
         this.loading.set(false);
+        this.cdr.markForCheck();
       },
     });
+  }
+
+  private restoreScrollIfReturning(): void {
+    if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return;
+    try {
+      const rawScroll = sessionStorage.getItem(DeportivoActividadesComponent.SCROLL_STORAGE_KEY);
+      if (rawScroll !== null) {
+        sessionStorage.removeItem(DeportivoActividadesComponent.SCROLL_STORAGE_KEY);
+        const y = Number(rawScroll);
+        if (!Number.isNaN(y) && y > 0) {
+          setTimeout(() => window.scrollTo({ top: y, behavior: 'auto' }), 0);
+        }
+      }
+    } catch {}
   }
 
   /** Recarga silenciosa — sin skeleton, usada después de guardar */
@@ -3529,5 +3706,18 @@ export class DeportivoActividadesComponent implements OnInit, OnDestroy {
       URL.revokeObjectURL(url);
     }
     this.quickBannerCropUrl.set(null);
+  }
+
+  // ── Navegación a Vista Dedicada de Inscritos y Lugares Reservados ────────────
+  openInscritosView(act: Actividad): void {
+    if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
+      try {
+        sessionStorage.setItem(
+          DeportivoActividadesComponent.SCROLL_STORAGE_KEY,
+          String(window.scrollY || 0)
+        );
+      } catch {}
+    }
+    this.router.navigate(['/deportivo/actividades', act.id, 'inscritos']);
   }
 }

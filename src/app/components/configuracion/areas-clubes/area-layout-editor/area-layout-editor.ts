@@ -42,8 +42,8 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
 
   // ── Configuración del plano ────────────────────────────────
   nombre   = signal('Plano principal');
-  filas    = signal(6);
-  columnas = signal(8);
+  filas    = signal(4);
+  columnas = signal(6);
   loading  = signal(true);
   saving   = signal(false);
   layoutId = signal<number | null>(null);
@@ -91,13 +91,13 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
     this.selectedClubId.set(+clubId);
     this.layoutId.set(null);
     this.nombre.set('Plano principal');
-    this.filas.set(6);
-    this.columnas.set(8);
+    this.filas.set(4);
+    this.columnas.set(6);
     this.loadLayout();
   }
 
   // ─────────────────────────────────────────────────────────
-  // Carga el layout existente o genera uno vacío
+  // Carga el layout existente o genera uno vacío (normalizando legado donde Col 0 era el instructor lateral)
   // ─────────────────────────────────────────────────────────
   loadLayout(): void {
     if (!this.area) return;
@@ -106,13 +106,15 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
       next: res => {
         if (res.success && res.data.layout) {
           const l = res.data.layout;
+          const rawPositions = res.data.positions ?? [];
+          const normalized = this.normalizeLegacyPositions(l.filas, l.columnas, rawPositions);
           this.layoutId.set(l.id);
           this.nombre.set(l.nombre);
-          this.filas.set(l.filas);
-          this.columnas.set(l.columnas);
-          this.buildGrid(res.data.positions ?? []);
+          this.filas.set(normalized.filas);
+          this.columnas.set(normalized.columnas);
+          this.buildGrid(normalized.positions);
         } else {
-          // Sin layout: construir grid vacío con defaults
+          // Sin layout: construir grid vacío con defaults (Instructor arriba, como en la App)
           this.layoutId.set(null);
           this.buildGrid([]);
         }
@@ -127,24 +129,64 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
     });
   }
 
+  /**
+   * Si el plano venía del formato anterior (donde toda la Columna 0 se usaba solo para poner al Instructor a la izquierda),
+   * desplaza las columnas de lugares 1 posición a la izquierda (Col 1..N -> Col 0..N-1) para que el plano coincida 1:1
+   * con la App ArzSuite (píldora INSTRUCTOR centrada en la parte superior y lugares debajo).
+   */
+  private normalizeLegacyPositions(
+    rawFilas: number,
+    rawColumnas: number,
+    positions: LayoutPosition[]
+  ): { filas: number; columnas: number; positions: LayoutPosition[] } {
+    if (!positions.length) {
+      return { filas: rawFilas, columnas: rawColumnas, positions: [] };
+    }
+    const hasSeatInCol0 = positions.some(
+      p => p.columna_index === 0 && p.tipo === 'lugar' && p.is_active
+    );
+    const hasInstructorInCol0 = positions.some(
+      p => p.columna_index === 0 && p.tipo === 'instructor'
+    );
+
+    if (!hasSeatInCol0 && (hasInstructorInCol0 || rawColumnas > 1)) {
+      const shifted: LayoutPosition[] = positions
+        .filter(p => p.columna_index > 0 && p.tipo !== 'instructor')
+        .map(p => ({
+          ...p,
+          columna_index: p.columna_index - 1,
+        }));
+      return {
+        filas: rawFilas,
+        columnas: Math.max(1, rawColumnas - 1),
+        positions: shifted,
+      };
+    }
+
+    // Si ya tiene lugares desde Col 0 (ej. Salón de Spinning donde Instructor estaba incrustado en una celda),
+    // convertir celdas de tipo 'instructor' en espacio vacío ('vacio') porque el Instructor ahora está fijo arriba
+    const cleaned = positions.map(p =>
+      p.tipo === 'instructor'
+        ? { ...p, tipo: 'vacio' as const, etiqueta: '', is_active: false }
+        : p
+    );
+    return {
+      filas: rawFilas,
+      columnas: rawColumnas,
+      positions: cleaned,
+    };
+  }
+
   // ─────────────────────────────────────────────────────────
-  // Construye (o reconstruye) el grid en memoria
+  // Construye (o reconstruye) el grid en memoria (todas las celdas son lugares o huecos; INSTRUCTOR está arriba)
   // ─────────────────────────────────────────────────────────
   buildGrid(savedPositions: LayoutPosition[]): void {
     const f = this.filas();
     const c = this.columnas();
 
-    // Índice rápido: "fila-columna" → position guardada
     const posMap: Map<string, LayoutPosition> = new Map();
     savedPositions.forEach(p => posMap.set(`${p.fila_index}-${p.columna_index}`, p));
-
-    // ¿Hay instructor guardado dentro de los límites actuales?
-    // Si existe, NO colocar un segundo instructor por defecto al reconstruir.
-    const instructorInBounds = savedPositions.some(
-      p => p.tipo === 'instructor' && p.fila_index < f && p.columna_index < c
-    );
-    // Fila central para el instructor cuando no hay ninguno guardado
-    const filaInstructor = Math.floor(f / 2);
+    const isFreshEmpty = savedPositions.length === 0;
 
     const newGrid: GridCell[][] = [];
     for (let fi = 0; fi < f; fi++) {
@@ -153,18 +195,19 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
         const key = `${fi}-${ci}`;
         if (posMap.has(key)) {
           const saved = posMap.get(key)!;
+          const isLugar = saved.is_active !== false && saved.tipo === 'lugar';
           row.push({
-            fila: fi, columna: ci,
-            etiqueta: saved.etiqueta,
-            tipo: saved.tipo
+            fila: fi,
+            columna: ci,
+            etiqueta: isLugar ? (saved.etiqueta || this.autoLabel(fi, ci)) : '',
+            tipo: isLugar ? 'lugar' : 'vacio',
           });
         } else {
-          // Columna 0: instructor solo si no hay ninguno ya en las posiciones guardadas
-          const esInstructor = ci === 0 && fi === filaInstructor && !instructorInBounds;
           row.push({
-            fila: fi, columna: ci,
-            etiqueta: esInstructor ? 'Instructor' : ci === 0 ? '' : this.autoLabel(fi, ci),
-            tipo: esInstructor ? 'instructor' : ci === 0 ? 'vacio' : 'lugar'
+            fila: fi,
+            columna: ci,
+            etiqueta: isFreshEmpty ? this.autoLabel(fi, ci) : '',
+            tipo: isFreshEmpty ? 'lugar' : 'vacio',
           });
         }
       }
@@ -173,30 +216,41 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
     this.grid.set(newGrid);
   }
 
-  /** Genera etiqueta automática: A1, A2, B1, B2... (ignora col 0) */
+  /** Genera etiqueta automática: A1, A2, B1, B2... empezando desde columna 0 -> 1 */
   autoLabel(fila: number, columna: number): string {
     const letra = String.fromCharCode(65 + fila); // A, B, C...
-    return `${letra}${columna}`;                  // A1, A2, B3...
+    return `${letra}${columna + 1}`;              // A1, A2, B3...
   }
 
   // ─────────────────────────────────────────────────────────
-  // Click en celda
-  //   Col 0: no interactuable (posición fija del instructor)
-  //   Col 1+: lugar ↔ vacio
+  // Click en celda: activa / desactiva lugar igual que las píldoras de la App
   // ─────────────────────────────────────────────────────────
   onCellClick(cell: GridCell): void {
     if (this.saving()) return;
-    if (cell.columna === 0) return; // col 0 fija, sin interacción
 
-    // Col 1+: ciclar lugar ↔ vacio
     if (cell.tipo === 'lugar') {
       cell.tipo     = 'vacio';
       cell.etiqueta = '';
     } else {
       cell.tipo     = 'lugar';
-      cell.etiqueta = this.autoLabel(cell.fila, cell.columna);
+      cell.etiqueta = cell.etiqueta?.trim() || this.autoLabel(cell.fila, cell.columna);
     }
     this.grid.set([...this.grid()]);
+  }
+
+  /** Permite renombrar todas las etiquetas activas consecutivamente (ej. B1..B14 o A1, A2...) */
+  renumerarEtiquetas(modo: 'filas' | 'consecutivo', prefijo = 'B'): void {
+    let seq = 1;
+    const updated = this.grid().map((row, fi) =>
+      row.map((cell, ci) => {
+        if (cell.tipo !== 'lugar') return cell;
+        const etiqueta = modo === 'consecutivo'
+          ? `${prefijo}${seq++}`
+          : this.autoLabel(fi, ci);
+        return { ...cell, etiqueta };
+      })
+    );
+    this.grid.set(updated);
   }
 
   // ─────────────────────────────────────────────────────────
@@ -204,19 +258,19 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
   // ─────────────────────────────────────────────────────────
   onDimensionChange(): void {
     const f = Math.max(1, Math.min(50, this.filas()));
-    const c = Math.max(2, Math.min(30, this.columnas()));
+    const c = Math.max(1, Math.min(30, this.columnas()));
     this.filas.set(f);
     this.columnas.set(c);
 
-    // Conservar posiciones de tipo lugar e instructor (vacíos no se guardan)
     const current: LayoutPosition[] = [];
     this.grid().forEach(row => row.forEach(cell => {
-      if (cell.tipo === 'lugar' || cell.tipo === 'instructor') {
-        current.push({
-          fila_index: cell.fila, columna_index: cell.columna,
-          etiqueta: cell.etiqueta, tipo: cell.tipo, is_active: true
-        });
-      }
+      current.push({
+        fila_index: cell.fila,
+        columna_index: cell.columna,
+        etiqueta: cell.etiqueta,
+        tipo: cell.tipo === 'lugar' ? 'lugar' : 'vacio',
+        is_active: cell.tipo === 'lugar',
+      });
     }));
     this.buildGrid(current);
   }
@@ -316,9 +370,7 @@ export class AreaLayoutEditorComponent implements OnInit, OnChanges {
   // Helpers visuales
   // ─────────────────────────────────────────────────────────
   cellClass(cell: GridCell): string {
-    if (cell.tipo === 'instructor') return 'cell-instructor';
-    if (cell.columna === 0)         return 'cell-col0';
-    if (cell.tipo === 'lugar')      return 'cell-lugar';
+    if (cell.tipo === 'lugar') return 'cell-lugar';
     return 'cell-vacio';
   }
 

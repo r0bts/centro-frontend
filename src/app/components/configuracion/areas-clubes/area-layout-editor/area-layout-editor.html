@@ -1,8 +1,7 @@
-<!-- ══════════════════════════════════════════════════════
-  Editor de Plano de Área — cuadrícula tipo Excel
-  Col 0: solo posición de Instructor (fila central)
-  Col 1+: lugares de participantes (click para toggle)
-══════════════════════════════════════════════════════ -->
+<!-- ══════════════════════════════════════════════════════════════════
+  Editor de Plano de Área — Homologado 1:1 con la App ArzSuite (Hood 3.8)
+  Píldora INSTRUCTOR centrada en la parte superior y filas de lugares debajo
+══════════════════════════════════════════════════════════════════ -->
 
 <div class="card layout-editor">
 
@@ -82,7 +81,8 @@
             [value]="nombre()"
             (input)="nombre.set($any($event.target).value)">
         </div>
-        <div class="col-sm-2">
+
+        <div class="col-6 col-sm-2">
           <label class="form-label small fw-semibold">Filas</label>
           <input
             type="number" min="1" max="50"
@@ -90,98 +90,84 @@
             [value]="filas()"
             (change)="filas.set(+$any($event.target).value); onDimensionChange()">
         </div>
-        <div class="col-sm-2">
+
+        <div class="col-6 col-sm-2">
           <label class="form-label small fw-semibold">Columnas</label>
           <input
-            type="number" min="2" max="30"
+            type="number" min="1" max="30"
             class="form-control form-control-sm"
             [value]="columnas()"
             (change)="columnas.set(+$any($event.target).value); onDimensionChange()">
         </div>
-        <div class="col-sm-4">
-          <!-- Leyenda rápida -->
-          <div class="d-flex flex-wrap gap-2 legend-bar">
-            <span class="legend-item">
-              <span class="cell-swatch cell-instructor-swatch"></span>
-              <span class="small">Instructor</span>
-            </span>
-            <span class="legend-item">
-              <span class="cell-swatch cell-lugar-swatch"></span>
-              <span class="small">Lugar</span>
-            </span>
-            <span class="legend-item">
-              <span class="cell-swatch cell-vacio-swatch"></span>
-              <span class="small">Sin lugar</span>
-            </span>
-          </div>
+
+        <div class="col-sm-2 d-flex gap-1 justify-content-sm-end">
+          <button type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  title="Renumerar por fila y columna (A1, A2, B1...)"
+                  (click)="renumerarEtiquetas('filas')">
+            A1, B1…
+          </button>
+          <button type="button"
+                  class="btn btn-sm btn-outline-secondary"
+                  title="Renumerar consecutivo (1, 2, 3...)"
+                  (click)="renumerarEtiquetas('consecutivo', '')">
+            1, 2, 3…
+          </button>
         </div>
       </div>
 
-      <!-- ── Cuadrícula ─────────────────────────────────── -->
-      <div class="grid-wrapper">
-        <div class="grid-scroll">
-          <table class="layout-grid">
-            <!-- Cabecera de columnas -->
-            <thead>
-              <tr>
-                <th class="col-header col0-header" title="Columna del instructor">
-                  <i class="bi bi-person-fill"></i>
-                </th>
-                <th *ngFor="let ci of colRange.slice(1)" class="col-header">
-                  Col {{ ci }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr *ngFor="let row of grid(); let fi = index">
-                <!-- Fila index label -->
-                <ng-container *ngFor="let cell of row; let ci = index">
-                  <td
-                    [class]="'grid-cell ' + cellClass(cell)"
-                    [class.clickable]="ci !== 0"
-                    (click)="onCellClick(cell)"
-                    [title]="cell.etiqueta || ('Fila ' + fi + ' Col ' + ci)">
+      <!-- ── Vista previa / Editor homologado con la App (INSTRUCTOR arriba) ── -->
+      <div class="app-stage-canvas">
+        <!-- Píldora superior centrada igual que en la App ArzSuite -->
+        <div class="app-instructor-top-pill">
+          INSTRUCTOR
+        </div>
 
-                    <!-- Col 0: solo mostrar ícono en la fila del instructor -->
-                    <ng-container *ngIf="ci === 0">
-                      <ng-container *ngIf="cell.tipo === 'instructor'">
-                        <i class="bi bi-person-video2 instructor-icon"></i>
-                        <div class="cell-label">{{ cell.etiqueta }}</div>
-                      </ng-container>
-                    </ng-container>
-
-                    <!-- Col 1+: mostrar etiqueta -->
-                    <ng-container *ngIf="ci !== 0">
-                      <ng-container *ngIf="cell.tipo === 'lugar'">
-                        <i class="bi bi-person-fill seat-icon"></i>
-                        <div class="cell-label">{{ cell.etiqueta }}</div>
-                      </ng-container>
-                      <!-- celdas vacio: completamente en blanco, sin ícono -->
-                    </ng-container>
-                  </td>
+        <!-- Matriz de lugares debajo del instructor -->
+        <div class="app-seats-scroll">
+          <div class="app-seats-matrix">
+            <div *ngFor="let row of grid(); let fi = index" class="app-seats-row">
+              <button
+                type="button"
+                *ngFor="let cell of row; let ci = index"
+                class="app-seat-editor-pill"
+                [class.is-active]="cell.tipo === 'lugar'"
+                [class.is-empty]="cell.tipo !== 'lugar'"
+                (click)="onCellClick(cell)"
+                [title]="cell.tipo === 'lugar' ? ('Lugar ' + cell.etiqueta + ' · Clic para desactivar espacio') : ('Espacio vacío (Fila ' + (fi + 1) + ', Col ' + (ci + 1) + ') · Clic para activar lugar')">
+                <ng-container *ngIf="cell.tipo === 'lugar'; else emptyPlusTpl">
+                  <span>{{ cell.etiqueta }}</span>
                 </ng-container>
-              </tr>
-            </tbody>
-          </table>
+                <ng-template #emptyPlusTpl>
+                  <span class="empty-plus">+</span>
+                </ng-template>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Leyenda inferior idéntica a la App -->
+        <div class="app-stage-legend">
+          <span class="legend-entry">
+            <span class="legend-dot is-active"></span>
+            <span>Lugar habilitado</span>
+          </span>
+          <span class="legend-entry">
+            <span class="legend-dot is-empty"></span>
+            <span>Espacio vacío / pasillo (no aparece en la app)</span>
+          </span>
         </div>
       </div>
 
       <!-- ── Resumen ─────────────────────────────────────── -->
-      <div class="d-flex justify-content-between align-items-center mt-3 px-1 small text-muted">
+      <div class="d-flex justify-content-between align-items-center mt-3 px-1 small text-muted flex-wrap gap-2">
         <span>
-          <i class="bi bi-grid me-1"></i>
-          {{ filas() }} filas × {{ columnas() }} columnas = {{ filas() * columnas() }} celdas
+          <i class="bi bi-phone me-1 text-primary"></i>
+          Vista homologada con la App de Socios (<strong>Instructor en la parte superior</strong> · {{ filas() }} filas × {{ columnas() }} columnas)
         </span>
         <span class="fw-semibold text-primary">
-          <i class="bi bi-person-fill me-1"></i>{{ lugaresActivos }} lugares
+          <i class="bi bi-check2-circle me-1"></i>{{ lugaresActivos }} lugares activos
         </span>
-      </div>
-
-      <!-- Instrucciones -->
-      <div class="alert alert-light border mt-3 small">
-        <i class="bi bi-info-circle me-1 text-primary"></i>
-        <strong>Col 0 (primera columna):</strong> posición fija del instructor/entrenador (no interactuable).
-        <strong class="ms-2">Click en celdas</strong> para agregar o quitar lugares.
       </div>
 
     </div>
