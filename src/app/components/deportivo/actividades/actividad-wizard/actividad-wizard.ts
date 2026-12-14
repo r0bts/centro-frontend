@@ -31,6 +31,7 @@ import {
   WizardGrupo,
   WizardCriterio,
 } from '../../../../models/deportivo/actividad.model';
+import { Time24InputComponent, normalizeTime24 } from '../shared/time-24-input.component';
 
 // ── Constantes ──────────────────────────────────────────────────────────────────
 const DIAS: { num: number; label: string }[] = [
@@ -73,7 +74,7 @@ const STEPS: Step[] = [
   selector: 'app-actividad-wizard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, NgSelectModule, ImageCropperComponent],
+  imports: [CommonModule, FormsModule, NgSelectModule, ImageCropperComponent, Time24InputComponent],
   templateUrl: './actividad-wizard.html',
   styleUrl: './actividad-wizard.scss',
 })
@@ -454,17 +455,14 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     let h = 0;
     let m = '00';
     if (typeof hora === 'number') {
-      h = hora;
+      h = ((hora % 24) + 24) % 24;
     } else {
       const parts = String(hora).split(':');
       h = parseInt(parts[0], 10);
-      m = (parts[1] || '00').substring(0, 2);
+      m = (parts[1] || '00').substring(0, 2).padStart(2, '0');
     }
     if (isNaN(h)) return String(hora);
-    const period = h >= 12 ? 'p.m.' : 'a.m.';
-    const h12 = h % 12 || 12;
-    const hPad = h12 < 10 ? `0${h12}` : `${h12}`;
-    return `${hPad}:${m} ${period}`;
+    return `${String(h).padStart(2, '0')}:${m}`;
   }
 
   getHorarioConflict(grupoIdx: number, horarioIdx: number): string | null {
@@ -1033,12 +1031,12 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
                   </select>
                 </div>
                 <div>
-                  <span style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Inicio</span>
-                  <input id="swal-new-inicio" type="time" class="form-control form-control-sm" value="${curIni}" style="border-radius: 8px; font-size: 0.8rem;">
+                  <span style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Inicio (24 h)</span>
+                  <input id="swal-new-inicio" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" class="form-control form-control-sm" value="${curIni}" style="border-radius: 8px; font-size: 0.8rem; font-variant-numeric: tabular-nums;">
                 </div>
                 <div>
-                  <span style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Fin</span>
-                  <input id="swal-new-fin" type="time" class="form-control form-control-sm" value="${curFin}" style="border-radius: 8px; font-size: 0.8rem;">
+                  <span style="font-size: 0.7rem; color: #64748b; display: block; margin-bottom: 2px;">Fin (24 h)</span>
+                  <input id="swal-new-fin" type="text" inputmode="numeric" maxlength="5" placeholder="HH:mm" class="form-control form-control-sm" value="${curFin}" style="border-radius: 8px; font-size: 0.8rem; font-variant-numeric: tabular-nums;">
                 </div>
               </div>
             </div>
@@ -1083,6 +1081,15 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
         const pUbicacion = popup.querySelector<HTMLElement>('#mod-panel-ubicacion');
         const pInstructor = popup.querySelector<HTMLElement>('#mod-panel-instructor');
         const pHorario = popup.querySelector<HTMLElement>('#mod-panel-horario');
+
+        ['#swal-new-inicio', '#swal-new-fin'].forEach(sel => {
+          const el = popup.querySelector<HTMLInputElement>(sel);
+          if (!el) return;
+          el.addEventListener('blur', () => {
+            const norm = normalizeTime24(el.value);
+            if (norm) el.value = norm;
+          });
+        });
 
         const cards = popup.querySelectorAll<HTMLElement>('.motivo-option-card');
         cards.forEach(card => {
@@ -1201,8 +1208,8 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
           const finInput = popup.querySelector<HTMLInputElement>('#swal-new-fin');
 
           const newDia = diaSelect?.value ? Number(diaSelect.value) : curDia;
-          const newIni = iniInput?.value || '';
-          const newFin = finInput?.value || '';
+          const newIni = normalizeTime24(iniInput?.value || '');
+          const newFin = normalizeTime24(finInput?.value || '');
 
           if (!newIni || !newFin) {
             Swal.showValidationMessage('Ingresa la hora de inicio y fin del nuevo horario');

@@ -691,19 +691,23 @@
                                 <div class="row g-2 align-items-center">
                                   <div class="col-12 col-md-3">
                                     <label class="form-label small text-muted mb-1 d-block d-md-none">Inicio</label>
-                                    <input type="time" class="form-control form-control-sm rounded-pill bg-white"
-                                           [class.border-danger]="conflict"
-                                           [class.text-decoration-line-through]="!isHActive"
-                                           [value]="h.item.hora_inicio"
-                                           (change)="updateHorarioField(gIdx, h.originalIndex, 'hora_inicio', $any($event.target).value)">
+                                    <app-time-24-input
+                                      inputClass="form-control form-control-sm rounded-pill bg-white"
+                                      [invalid]="!!conflict"
+                                      [strikethrough]="!isHActive"
+                                      [value]="h.item.hora_inicio"
+                                      (valueChange)="updateHorarioField(gIdx, h.originalIndex, 'hora_inicio', $event)">
+                                    </app-time-24-input>
                                   </div>
                                   <div class="col-12 col-md-3">
                                     <label class="form-label small text-muted mb-1 d-block d-md-none">Fin</label>
-                                    <input type="time" class="form-control form-control-sm rounded-pill bg-white"
-                                           [class.border-danger]="conflict"
-                                           [class.text-decoration-line-through]="!isHActive"
-                                           [value]="h.item.hora_fin"
-                                           (change)="updateHorarioField(gIdx, h.originalIndex, 'hora_fin', $any($event.target).value)">
+                                    <app-time-24-input
+                                      inputClass="form-control form-control-sm rounded-pill bg-white"
+                                      [invalid]="!!conflict"
+                                      [strikethrough]="!isHActive"
+                                      [value]="h.item.hora_fin"
+                                      (valueChange)="updateHorarioField(gIdx, h.originalIndex, 'hora_fin', $event)">
+                                    </app-time-24-input>
                                   </div>
                                   <div class="col-12 col-md-4">
                                     <label class="form-label small text-muted mb-1 d-block d-md-none">Área</label>

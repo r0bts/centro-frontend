@@ -356,7 +356,7 @@
                (drop)="onCardBannerDrop($event, act)">
 
             @if (cardBannerUrl) {
-              <img [src]="cardBannerUrl" [alt]="act.nombre" class="hood-photo-img">
+              <img [src]="cardBannerUrl" [alt]="act.nombre" class="hood-photo-img" loading="lazy" decoding="async">
               <div class="hood-photo-scrim"></div>
             }
 
@@ -612,7 +612,7 @@
                            (dragleave)="onCardBannerDragLeave($event, act.id)"
                            (drop)="onCardBannerDrop($event, act)">
                         @if (rowBannerUrl) {
-                          <img [src]="rowBannerUrl" [alt]="act.nombre" class="activity-banner-slot-img">
+                          <img [src]="rowBannerUrl" [alt]="act.nombre" class="activity-banner-slot-img" loading="lazy" decoding="async">
                         } @else {
                           <i class="bi bi-image text-muted" style="font-size: 0.85rem;"></i>
                         }
@@ -1327,24 +1327,28 @@
 
                   <!-- Hora Inicio -->
                   <td>
-                    <input type="time" class="form-control form-control-sm spreadsheet-input w-100"
-                           [class.border-danger]="row.conflict_msg"
-                           [class.text-danger]="row.conflict_msg"
-                           [disabled]="!canManageHorarios"
-                           [title]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
-                           [value]="row.hora_inicio"
-                           (change)="updateSpreadsheetCell(row, 'hora_inicio', $any($event.target).value)">
+                    <app-time-24-input
+                      inputClass="form-control form-control-sm spreadsheet-input w-100"
+                      [invalid]="!!row.conflict_msg"
+                      [textDanger]="!!row.conflict_msg"
+                      [disabled]="!canManageHorarios"
+                      [titleAttr]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
+                      [value]="row.hora_inicio"
+                      (valueChange)="updateSpreadsheetCell(row, 'hora_inicio', $event)">
+                    </app-time-24-input>
                   </td>
 
                   <!-- Hora Fin -->
                   <td>
-                    <input type="time" class="form-control form-control-sm spreadsheet-input w-100"
-                           [class.border-danger]="row.conflict_msg"
-                           [class.text-danger]="row.conflict_msg"
-                           [disabled]="!canManageHorarios"
-                           [title]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
-                           [value]="row.hora_fin"
-                           (change)="updateSpreadsheetCell(row, 'hora_fin', $any($event.target).value)">
+                    <app-time-24-input
+                      inputClass="form-control form-control-sm spreadsheet-input w-100"
+                      [invalid]="!!row.conflict_msg"
+                      [textDanger]="!!row.conflict_msg"
+                      [disabled]="!canManageHorarios"
+                      [titleAttr]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
+                      [value]="row.hora_fin"
+                      (valueChange)="updateSpreadsheetCell(row, 'hora_fin', $event)">
+                    </app-time-24-input>
                   </td>
 
                   <!-- Profesor Asignado (Chosen / ng-select con buscador) -->
@@ -2093,9 +2097,19 @@
                                     @if (inlineFormEquipoId() === e.id && inlineFormDia() === grupoDia.dia && inlineFormProfesorId() === profGroup.profesor_id) {
                                       <div class="d-flex align-items-center gap-2 mt-1 p-2 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-3 shadow-sm">
                                         <div class="input-group input-group-sm w-100 rounded-pill overflow-hidden border border-primary border-opacity-25 bg-white">
-                                          <input type="time" class="form-control text-center border-0 px-1 text-primary fw-bold" [(ngModel)]="horarioForm.hora_inicio">
+                                          <app-time-24-input
+                                            class="flex-grow-1"
+                                            [compact]="true"
+                                            inputClass="form-control text-center border-0 px-1 text-primary fw-bold"
+                                            [(ngModel)]="horarioForm.hora_inicio">
+                                          </app-time-24-input>
                                           <span class="input-group-text bg-white text-primary border-0 px-1 opacity-50">a</span>
-                                          <input type="time" class="form-control text-center border-0 px-1 text-primary fw-bold" [(ngModel)]="horarioForm.hora_fin">
+                                          <app-time-24-input
+                                            class="flex-grow-1"
+                                            [compact]="true"
+                                            inputClass="form-control text-center border-0 px-1 text-primary fw-bold"
+                                            [(ngModel)]="horarioForm.hora_fin">
+                                          </app-time-24-input>
                                         </div>
                                         <button class="btn btn-sm btn-primary rounded-circle flex-shrink-0 d-flex align-items-center justify-content-center shadow-sm" style="width: 30px; height: 30px;" title="Guardar" (click)="saveInlineForm()" [disabled]="!horarioForm.hora_inicio || !horarioForm.hora_fin">
                                           <i class="bi bi-check2"></i>
