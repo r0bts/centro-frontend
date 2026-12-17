@@ -230,7 +230,9 @@ export class PrepaidInscribirWizardComponent implements OnDestroy {
     this.guardando.set(true);
     this.alertMessage.set(null);
 
+    const host = this.selectedHostSocio();
     const payload = {
+      titular_id: host?.titular_id || host?.id || activos[0].socio_id,
       payment_method: this.paymentMethod(),
       send_payment_link: this.sendPaymentLink(),
       email: this.billingEmail().trim(),

@@ -154,7 +154,7 @@ export class EventPaymentCheckoutPageComponent implements OnInit {
         this.processingPayment.set(false);
         if (res && res.success) {
           this.paymentSuccess.set(true);
-          this.authCode.set(res.data?.authorizationCode || null);
+          this.authCode.set(res.data?.authorization_code || res.data?.authorizationCode || null);
           this.successMsg.set(res.message || '¡Pago procesado con éxito!');
         } else {
           this.errorMsg.set(res.message || 'No se pudo completar el pago con la pasarela.');
