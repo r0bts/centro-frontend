@@ -177,10 +177,10 @@
                        [(ngModel)]="filterProfesorId"
                        class="custom-sm-select w-100">
               <ng-template ng-label-tmp let-item="item">
-                <span style="text-transform: capitalize;">{{ item.full_name.toLowerCase() }}</span>
+                <span style="text-transform: capitalize;">{{ (item?.full_name || '').toLowerCase() }}</span>
               </ng-template>
               <ng-template ng-option-tmp let-item="item">
-                <span style="text-transform: capitalize;">{{ item.full_name.toLowerCase() }}</span>
+                <span style="text-transform: capitalize;">{{ (item?.full_name || '').toLowerCase() }}</span>
               </ng-template>
             </ng-select>
           </div>
@@ -259,10 +259,10 @@
                          [(ngModel)]="filterProfesorId"
                          class="custom-sm-select w-100">
                 <ng-template ng-label-tmp let-item="item">
-                  <span style="text-transform: capitalize;">{{ item.full_name.toLowerCase() }}</span>
+                  <span style="text-transform: capitalize;">{{ (item?.full_name || '').toLowerCase() }}</span>
                 </ng-template>
                 <ng-template ng-option-tmp let-item="item">
-                  <span style="text-transform: capitalize;">{{ item.full_name.toLowerCase() }}</span>
+                  <span style="text-transform: capitalize;">{{ (item?.full_name || '').toLowerCase() }}</span>
                 </ng-template>
               </ng-select>
             </div>
@@ -356,7 +356,7 @@
                (drop)="onCardBannerDrop($event, act)">
 
             @if (cardBannerUrl) {
-              <img [src]="cardBannerUrl" [alt]="act.nombre" class="hood-photo-img">
+              <img [src]="cardBannerUrl" [alt]="act.nombre" class="hood-photo-img" loading="lazy" decoding="async">
               <div class="hood-photo-scrim"></div>
             }
 
@@ -411,10 +411,22 @@
 
                 @if (act.tiene_costo) {
                   <span class="hood-status-badge hood-badge-brand">
-                    {{ act.monto ? ('$' + (act.monto | number:'1.0-0')) : 'Con costo' }}
+                    @if ((act.planes?.length ?? 0) > 1) {
+                      Desde ${{ (act.monto || act.planes?.[0]?.monto || 0) | number:'1.0-0' }} · {{ act.planes?.length }} planes
+                    } @else {
+                      {{ act.monto ? ('$' + (act.monto | number:'1.0-0')) : 'Con costo' }}
+                    }
                   </span>
                 } @else {
                   <span class="hood-status-badge hood-badge-glass">Sin costo</span>
+                }
+
+                @let lugaresInfo = getLugaresBadgeDeActividad(act);
+                @if (lugaresInfo) {
+                  <span class="hood-status-badge hood-badge-glass" [title]="lugaresInfo.tooltip">
+                    <i class="bi" [class.bi-grid-3x3-gap-fill]="lugaresInfo.hasMap" [class.bi-people-fill]="!lugaresInfo.hasMap"></i>
+                    <span>{{ lugaresInfo.label }}</span>
+                  </span>
                 }
               </div>
             </div>
@@ -510,6 +522,13 @@
                         (click)="openHorariosOffcanvas(act)">
                   <i class="bi bi-clock"></i>
                 </button>
+                <button type="button"
+                        class="hood-icon-btn"
+                        title="Inscritos, lugares reservados y aplazamientos"
+                        aria-label="Inscritos y lugares"
+                        (click)="openInscritosView(act)">
+                  <i class="bi bi-person-lines-fill"></i>
+                </button>
                 @if (canDuplicate) {
                   <button type="button"
                           class="hood-icon-btn"
@@ -593,7 +612,7 @@
                            (dragleave)="onCardBannerDragLeave($event, act.id)"
                            (drop)="onCardBannerDrop($event, act)">
                         @if (rowBannerUrl) {
-                          <img [src]="rowBannerUrl" [alt]="act.nombre" class="activity-banner-slot-img">
+                          <img [src]="rowBannerUrl" [alt]="act.nombre" class="activity-banner-slot-img" loading="lazy" decoding="async">
                         } @else {
                           <i class="bi bi-image text-muted" style="font-size: 0.85rem;"></i>
                         }
@@ -719,9 +738,13 @@
                   <td class="text-end pe-4">
                     <div class="btn-group border rounded-pill bg-white shadow-sm" role="group">
                       <button type="button" class="btn btn-sm btn-light border-0 rounded-start-pill text-primary d-flex align-items-center justify-content-center"
-                              [class.rounded-end-pill]="!canDuplicate && !canUpdate && !canDelete"
                               style="width: 36px; height: 32px;" title="Horarios" (click)="openHorariosOffcanvas(act)">
                         <i class="bi bi-clock" style="font-size: 0.85rem;"></i>
+                      </button>
+                      <button type="button" class="btn btn-sm btn-light border-0 border-start text-primary d-flex align-items-center justify-content-center"
+                              [class.rounded-end-pill]="!canDuplicate && !canUpdate && !canDelete"
+                              style="width: 36px; height: 32px;" title="Inscritos, lugares y aplazamientos" (click)="openInscritosView(act)">
+                        <i class="bi bi-person-lines-fill" style="font-size: 0.85rem;"></i>
                       </button>
                       @if (canDuplicate) {
                         <button type="button" class="btn btn-sm btn-light border-0 border-start text-secondary d-flex align-items-center justify-content-center"
@@ -1304,24 +1327,28 @@
 
                   <!-- Hora Inicio -->
                   <td>
-                    <input type="time" class="form-control form-control-sm spreadsheet-input w-100"
-                           [class.border-danger]="row.conflict_msg"
-                           [class.text-danger]="row.conflict_msg"
-                           [disabled]="!canManageHorarios"
-                           [title]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
-                           [value]="row.hora_inicio"
-                           (change)="updateSpreadsheetCell(row, 'hora_inicio', $any($event.target).value)">
+                    <app-time-24-input
+                      inputClass="form-control form-control-sm spreadsheet-input w-100"
+                      [invalid]="!!row.conflict_msg"
+                      [textDanger]="!!row.conflict_msg"
+                      [disabled]="!canManageHorarios"
+                      [titleAttr]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
+                      [value]="row.hora_inicio"
+                      (valueChange)="updateSpreadsheetCell(row, 'hora_inicio', $event)">
+                    </app-time-24-input>
                   </td>
 
                   <!-- Hora Fin -->
                   <td>
-                    <input type="time" class="form-control form-control-sm spreadsheet-input w-100"
-                           [class.border-danger]="row.conflict_msg"
-                           [class.text-danger]="row.conflict_msg"
-                           [disabled]="!canManageHorarios"
-                           [title]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
-                           [value]="row.hora_fin"
-                           (change)="updateSpreadsheetCell(row, 'hora_fin', $any($event.target).value)">
+                    <app-time-24-input
+                      inputClass="form-control form-control-sm spreadsheet-input w-100"
+                      [invalid]="!!row.conflict_msg"
+                      [textDanger]="!!row.conflict_msg"
+                      [disabled]="!canManageHorarios"
+                      [titleAttr]="!canManageHorarios ? 'Sin permiso para gestionar horarios' : (row.conflict_msg || '')"
+                      [value]="row.hora_fin"
+                      (valueChange)="updateSpreadsheetCell(row, 'hora_fin', $event)">
+                    </app-time-24-input>
                   </td>
 
                   <!-- Profesor Asignado (Chosen / ng-select con buscador) -->
@@ -1775,7 +1802,16 @@
             }
           </div>
         </div>
-        <button type="button" class="btn-close" (click)="closeHorariosOffcanvas()" aria-label="Close"></button>
+        <div class="d-flex align-items-center gap-2">
+          <button type="button"
+                  class="btn btn-sm btn-outline-primary rounded-pill px-2.5 py-1 fw-semibold"
+                  style="font-size: 0.76rem;"
+                  title="Abrir vista de inscritos y lugares reservados"
+                  (click)="closeHorariosOffcanvas(); openInscritosView(selectedActividadForHorarios()!)">
+            <i class="bi bi-person-lines-fill me-1"></i>Inscritos / Lugares
+          </button>
+          <button type="button" class="btn-close" (click)="closeHorariosOffcanvas()" aria-label="Close"></button>
+        </div>
       </div>
       <div class="offcanvas-body p-3" style="background-color: #f8f9fa;">
         <div class="d-flex flex-column gap-3">
@@ -1970,7 +2006,7 @@
                                            [style.border-color]="cDetail ? '#fecaca' : '#e2e8f0'">
                                         <!-- Fila principal del horario -->
                                         <div class="d-flex align-items-center justify-content-between px-2.5 py-2 gap-2" style="padding: 0.45rem 0.65rem;">
-                                          <div class="d-flex align-items-center gap-2 overflow-hidden">
+                                          <div class="d-flex align-items-center gap-2 overflow-hidden flex-wrap">
                                             <span class="rounded-circle d-inline-flex align-items-center justify-content-center flex-shrink-0"
                                                   style="width: 24px; height: 24px; font-size: 0.72rem;"
                                                   [style.background]="cDetail ? '#fee2e2' : (!isHorarioActive ? '#e2e8f0' : '#eff6ff')"
@@ -1988,6 +2024,27 @@
                                                   [class.text-decoration-line-through]="!isHorarioActive">
                                               {{ formatHora(h.hora_inicio) }} <span class="fw-normal opacity-50 mx-0.5">–</span> {{ formatHora(h.hora_fin) }}
                                             </span>
+                                            @let hSeat = getHorarioSeatInfo(selectedActividadForHorarios()?.club_id, h);
+                                            @if (hSeat) {
+                                              <span class="badge rounded-pill border d-inline-flex align-items-center gap-1 fw-medium"
+                                                    style="font-size: 0.68rem;"
+                                                    [class.bg-primary-subtle]="hSeat.hasMap && hSeat.occupiedCount === 0"
+                                                    [class.text-primary]="hSeat.hasMap && hSeat.occupiedCount === 0"
+                                                    [class.border-primary-subtle]="hSeat.hasMap && hSeat.occupiedCount === 0"
+                                                    [class.bg-warning-subtle]="hSeat.hasMap && hSeat.occupiedCount > 0"
+                                                    [class.text-warning-emphasis]="hSeat.hasMap && hSeat.occupiedCount > 0"
+                                                    [class.border-warning-subtle]="hSeat.hasMap && hSeat.occupiedCount > 0"
+                                                    [class.bg-light]="!hSeat.hasMap"
+                                                    [class.text-secondary]="!hSeat.hasMap"
+                                                    [title]="hSeat.hasMap ? (hSeat.areaName + ' · ' + hSeat.freeCount + ' disponibles de ' + hSeat.totalSeats + (hSeat.occupiedList ? ' · Ocupados: ' + hSeat.occupiedList : '')) : hSeat.areaName">
+                                                <i class="bi" [class.bi-grid-3x3-gap-fill]="hSeat.hasMap" [class.bi-geo-alt-fill]="!hSeat.hasMap"></i>
+                                                @if (hSeat.hasMap) {
+                                                  <span>{{ hSeat.areaName }} · {{ hSeat.freeCount }}/{{ hSeat.totalSeats }} libres</span>
+                                                } @else {
+                                                  <span>{{ hSeat.areaName }}</span>
+                                                }
+                                              </span>
+                                            }
                                           </div>
 
                                           @if (canManageHorarios) {
@@ -2040,9 +2097,19 @@
                                     @if (inlineFormEquipoId() === e.id && inlineFormDia() === grupoDia.dia && inlineFormProfesorId() === profGroup.profesor_id) {
                                       <div class="d-flex align-items-center gap-2 mt-1 p-2 bg-primary bg-opacity-10 border border-primary border-opacity-25 rounded-3 shadow-sm">
                                         <div class="input-group input-group-sm w-100 rounded-pill overflow-hidden border border-primary border-opacity-25 bg-white">
-                                          <input type="time" class="form-control text-center border-0 px-1 text-primary fw-bold" [(ngModel)]="horarioForm.hora_inicio">
+                                          <app-time-24-input
+                                            class="flex-grow-1"
+                                            [compact]="true"
+                                            inputClass="form-control text-center border-0 px-1 text-primary fw-bold"
+                                            [(ngModel)]="horarioForm.hora_inicio">
+                                          </app-time-24-input>
                                           <span class="input-group-text bg-white text-primary border-0 px-1 opacity-50">a</span>
-                                          <input type="time" class="form-control text-center border-0 px-1 text-primary fw-bold" [(ngModel)]="horarioForm.hora_fin">
+                                          <app-time-24-input
+                                            class="flex-grow-1"
+                                            [compact]="true"
+                                            inputClass="form-control text-center border-0 px-1 text-primary fw-bold"
+                                            [(ngModel)]="horarioForm.hora_fin">
+                                          </app-time-24-input>
                                         </div>
                                         <button class="btn btn-sm btn-primary rounded-circle flex-shrink-0 d-flex align-items-center justify-content-center shadow-sm" style="width: 30px; height: 30px;" title="Guardar" (click)="saveInlineForm()" [disabled]="!horarioForm.hora_inicio || !horarioForm.hora_fin">
                                           <i class="bi bi-check2"></i>
@@ -2074,6 +2141,7 @@
       </div>
     </div>
   }
+
   <!-- ── Popover Flotante de Empalme de Horarios ── -->
   @if (hoveredConflictActId(); as hActId) {
     @let conflictGroups = actividadesConflictsGroupsMap().get(hActId);

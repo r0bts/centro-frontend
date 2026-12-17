@@ -1,0 +1,694 @@
+<div class="ai-page">
+  <!-- ── Encabezado limpio ─────────────────────────────────────────────────── -->
+  <header class="ai-header">
+    <div class="ai-header__left">
+      <div>
+        <div class="d-flex align-items-center flex-wrap gap-2">
+          <h4 class="ai-title mb-0">{{ actividadNombre() }}</h4>
+          <span class="ai-subtitle-pill">Inscritos y Lugares</span>
+        </div>
+        <p class="ai-subtitle mb-0">
+          Consulta lugares reservados, reasigna asientos en el mapa o aplaza vigencias por plan
+        </p>
+      </div>
+    </div>
+
+    <div class="ai-header__right">
+      <div class="ai-kpi-pill">
+        <span class="ai-kpi-dot is-active"></span>
+        <strong>{{ vigentesCount() }}</strong>
+        <span>{{ vigentesCount() === 1 ? 'vigente' : 'vigentes' }}</span>
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-sm btn-white border rounded-pill px-3 d-flex align-items-center gap-1"
+        [disabled]="loading()"
+        (click)="loadData()"
+        title="Actualizar lista">
+        <i class="bi bi-arrow-clockwise" [class.ai-spin]="loading()"></i>
+        <span>Actualizar</span>
+      </button>
+
+      <button
+        type="button"
+        class="ai-return-btn"
+        (click)="goBack()"
+        title="Regresar al listado de actividades"
+        aria-label="Regresar al listado de actividades">
+        <i class="bi bi-arrow-left"></i>
+        <span>Regresar</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ── Barra de filtros en una sola línea limpia ─────────────────────────── -->
+  <section class="ai-toolbar" aria-label="Filtros de inscritos">
+    <div class="ai-segmented" role="tablist">
+      <button
+        type="button"
+        class="ai-segmented__btn"
+        [class.is-active]="filterMode() === 'vigentes'"
+        (click)="filterMode.set('vigentes')">
+        Vigentes
+        <span class="ai-segmented__count">{{ vigentesCount() }}</span>
+      </button>
+      <button
+        type="button"
+        class="ai-segmented__btn"
+        [class.is-active]="filterMode() === 'todos'"
+        (click)="filterMode.set('todos')">
+        Todos / Historial
+        <span class="ai-segmented__count">{{ vigentesCount() + historialCount() }}</span>
+      </button>
+    </div>
+
+    @if (horariosCatalog().length > 0) {
+      <div class="ai-filter-horario">
+        <i class="bi bi-clock ai-filter-horario__icon"></i>
+        <ng-select
+          class="custom-sm-select ai-filter-ng-select"
+          appendTo="body"
+          aria-label="Filtrar por horario"
+          [items]="filterHorarioOptions()"
+          bindLabel="displayLabel"
+          bindValue="id"
+          [searchable]="true"
+          [clearable]="filterHorarioId() !== null"
+          [searchFn]="horarioSearchFn"
+          [placeholder]="'Todos los horarios (' + horariosCatalog().length + ')'"
+          notFoundText="Sin horarios coincidentes"
+          [ngModel]="filterHorarioId()"
+          (ngModelChange)="onFilterHorarioChange($event)">
+        </ng-select>
+      </div>
+    }
+
+    <div class="ai-search">
+      <i class="bi bi-search ai-search__icon"></i>
+      <input
+        type="search"
+        class="form-control form-control-sm ai-search__input"
+        placeholder="Buscar socio, # membresía o lugar (ej. B2)..."
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)" />
+      @if (searchQuery()) {
+        <button
+          type="button"
+          class="ai-search__clear"
+          aria-label="Limpiar búsqueda"
+          (click)="searchQuery.set('')">
+          <i class="bi bi-x-circle-fill"></i>
+        </button>
+      }
+    </div>
+  </section>
+
+  <!-- ── Contenido principal (2 columnas: Tabla + Panel lateral) ───────────── -->
+  @if (loading()) {
+    <div class="ai-loading-card">
+      <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
+      <span>Cargando inscritos y plano del salón...</span>
+    </div>
+  } @else {
+    <div class="ai-workspace">
+      <!-- ════════════ COLUMNA IZQUIERDA: Tabla limpia de inscritos ════════════ -->
+      <section class="ai-table-card" aria-label="Listado de socios inscritos">
+        @if (filteredInscritos().length === 0) {
+          <div class="ai-empty-state">
+            <div class="ai-empty-state__icon">
+              <i class="bi bi-people"></i>
+            </div>
+            <h6 class="fw-bold text-dark mb-1">No hay inscripciones en esta vista</h6>
+            <p class="text-muted small mb-0">
+              @if (searchQuery() || filterHorarioId() !== null) {
+                Prueba limpiando los filtros de búsqueda u horario.
+              } @else if (filterMode() === 'vigentes' && historialCount() > 0) {
+                Cambia a <strong>Todos / Historial</strong> si deseas consultar o reactivar sesiones anteriores.
+              } @else {
+                Aún no hay socios registrados en esta actividad.
+              }
+            </p>
+          </div>
+        } @else {
+          <div class="table-responsive">
+            <table class="table ai-table align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Socio</th>
+                  <th>Horario</th>
+                  @if (usaMapaLugares()) {
+                    <th class="text-center">Lugar</th>
+                  }
+                  <th>Plan y vigencia</th>
+                  <th class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (ins of filteredInscritos(); track ins.id) {
+                  @let isSelected = selectedInscritoId() === ins.id;
+                  <tr
+                    [class.is-selected]="isSelected"
+                    [class.is-inactive]="!ins.is_active && !isSelected"
+                    [class.is-clickable]="canManageLugaresSocios"
+                    (click)="selectInscrito(ins)">
+                    <!-- Socio -->
+                    <td>
+                      <div class="fw-semibold text-dark ai-socio-name">{{ ins.socio_nombre }}</div>
+                      <div class="d-flex align-items-center gap-2 mt-0.5">
+                        @if (ins.numero_socio) {
+                          <span class="ai-member-code">#{{ ins.numero_socio }}</span>
+                        }
+                        @if (!ins.is_active) {
+                          <span class="badge bg-secondary-subtle text-secondary rounded-pill ai-mini-badge">
+                            Finalizado
+                          </span>
+                        }
+                      </div>
+                    </td>
+
+                    <!-- Horario -->
+                    <td>
+                      <div class="ai-schedule-text">{{ ins.horario_label }}</div>
+                    </td>
+
+                    <!-- Lugar -->
+                    @if (usaMapaLugares()) {
+                      <td class="text-center">
+                        @if (ins.lugar_seleccionado) {
+                          <span class="ai-seat-badge" [class.is-inactive]="!ins.is_active">
+                            {{ ins.lugar_seleccionado }}
+                          </span>
+                        } @else {
+                          <span class="text-muted small">—</span>
+                        }
+                      </td>
+                    }
+
+                    <!-- Plan y Vigencia -->
+                    <td>
+                      <div class="d-flex align-items-center gap-1.5 flex-wrap">
+                        <span class="ai-plan-tag">{{ ins.plan_nombre }}</span>
+                        @if (ins.pago_status === 'paid') {
+                          <span
+                            class="ai-paid-pill"
+                            [title]="(ins.pago_orden ? 'Orden ' + ins.pago_orden : 'Pagado') + (ins.pago_monto ? ' · $' + ins.pago_monto : '')">
+                            <i class="bi bi-check-circle-fill"></i>
+                            {{ ins.pago_monto ? ('$' + (ins.pago_monto | number:'1.0-0')) : 'Pagado' }}
+                          </span>
+                        } @else if (ins.pago_status === 'pending') {
+                          <span class="ai-pending-pill">Pendiente</span>
+                        }
+                      </div>
+                      <div class="ai-validity-text mt-0.5">
+                        @if (ins.fecha_fin_plan) {
+                          {{ ins.fecha_sesion | date:'dd/MM/yy' }} → {{ ins.fecha_fin_plan | date:'dd/MM/yy' }}
+                        } @else if (ins.fecha_sesion) {
+                          Sesión: {{ ins.fecha_sesion | date:'dd/MM/yyyy' }}
+                        } @else {
+                          Permanente
+                        }
+                      </div>
+                      @if (ins.motivo_baja) {
+                        <div class="ai-note-text" [title]="ins.motivo_baja">
+                          <i class="bi bi-info-circle me-1"></i>{{ ins.motivo_baja }}
+                        </div>
+                      }
+                    </td>
+
+                    <!-- Acción -->
+                    <td class="text-end" (click)="$event.stopPropagation()">
+                      @if (canManageLugaresSocios) {
+                        <div class="d-inline-flex align-items-center gap-1">
+                          <button
+                            type="button"
+                            class="btn btn-sm rounded-pill px-2.5 py-1 ai-manage-btn"
+                            [class.btn-primary]="isSelected"
+                            [class.btn-light]="!isSelected"
+                            [class.border]="!isSelected"
+                            (click)="selectInscrito(ins)">
+                            {{ isSelected ? 'Editando' : 'Gestionar' }}
+                          </button>
+
+                          @if (ins.is_active) {
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-light border rounded-circle ai-icon-action text-danger"
+                              [disabled]="savingId() === ins.id"
+                              [title]="ins.lugar_seleccionado ? 'Liberar lugar' : 'Dar de baja'"
+                              (click)="confirmLiberar(ins, $event)">
+                              <i class="bi bi-unlock"></i>
+                            </button>
+                          }
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
+      <!-- ════════════ COLUMNA DERECHA: Mapa en vivo / Edición limpia ════════════ -->
+      <aside class="ai-side-panel" aria-label="Mapa del salón y edición de inscripción">
+        @let seatMap = buildSeatMap();
+
+        @if (selectedInscrito(); as sel) {
+          <!-- ── MODO B: Gestión limpia del socio seleccionado ── -->
+          @let curPlanDays = getCurrentInscritoPlanDays(sel);
+          <div class="ai-side-card is-editing">
+            <!-- Cabecera del socio -->
+            <div class="ai-side-card__header">
+              <div class="min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="ai-editing-eyebrow">Gestionando inscripción</span>
+                  @if (!sel.is_active) {
+                    <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill" style="font-size: 0.68rem;">
+                      Se reactivará al guardar
+                    </span>
+                  }
+                </div>
+                <h6 class="fw-bold text-dark mb-0 text-truncate mt-0.5">{{ sel.socio_nombre }}</h6>
+                <div class="text-muted small d-flex align-items-center gap-2 mt-0.5" style="font-size: 0.76rem;">
+                  @if (sel.numero_socio) {
+                    <span>#{{ sel.numero_socio }}</span>
+                    <span>·</span>
+                  }
+                  <span>{{ sel.plan_nombre }}</span>
+                  @if (usaMapaLugares() && (sel.lugar_seleccionado || editForm.lugar_seleccionado)) {
+                    <span>·</span>
+                    <span class="fw-semibold text-primary">
+                      @if (sel.lugar_seleccionado && editForm.lugar_seleccionado && sel.lugar_seleccionado !== editForm.lugar_seleccionado) {
+                        {{ sel.lugar_seleccionado }} → {{ editForm.lugar_seleccionado }}
+                      } @else {
+                        Lugar {{ editForm.lugar_seleccionado || sel.lugar_seleccionado }}
+                      }
+                    </span>
+                  }
+                </div>
+              </div>
+
+              <button
+                type="button"
+                class="btn-close flex-shrink-0"
+                aria-label="Cerrar edición"
+                (click)="clearSelection()">
+              </button>
+            </div>
+
+            <!-- Pestañas para separar Mapa/Lugar de Fechas/Aplazamiento y evitar ruido -->
+            @if (usaMapaLugares()) {
+              <div class="ai-detail-tabs" role="tablist">
+                <button
+                  type="button"
+                  class="ai-detail-tabs__btn"
+                  [class.is-active]="detailTab() === 'lugar'"
+                  (click)="detailTab.set('lugar')">
+                  <i class="bi bi-grid-3x3-gap"></i>
+                  <span>Lugar y horario</span>
+                </button>
+                <button
+                  type="button"
+                  class="ai-detail-tabs__btn"
+                  [class.is-active]="detailTab() === 'vigencia'"
+                  (click)="detailTab.set('vigencia')">
+                  <i class="bi bi-calendar2-week"></i>
+                  <span>Vigencia / Aplazar</span>
+                </button>
+              </div>
+            }
+
+            <div class="ai-side-card__body">
+              <!-- TAB 1: LUGAR Y HORARIO -->
+              @if (usaMapaLugares() && detailTab() === 'lugar') {
+                <div class="mb-3">
+                  <label class="ai-field-label">Horario asignado</label>
+                  <ng-select
+                    class="custom-sm-select"
+                    appendTo="body"
+                    [items]="horariosCatalog()"
+                    bindLabel="label"
+                    bindValue="id"
+                    [searchable]="true"
+                    [clearable]="false"
+                    [searchFn]="horarioSearchFn"
+                    placeholder="Buscar o seleccionar horario..."
+                    notFoundText="Sin horarios coincidentes"
+                    [(ngModel)]="editForm.horario_id"
+                    (ngModelChange)="onEditHorarioChange()">
+                  </ng-select>
+                </div>
+
+                @if (seatMap.mode !== 'none') {
+                  <div class="d-flex align-items-center justify-content-between mb-2">
+                    <span class="ai-field-label mb-0">
+                      Selecciona el lugar
+                      @if (seatMap.areaName) {
+                        <span class="text-muted fw-normal">({{ seatMap.areaName }})</span>
+                      }
+                    </span>
+                    @if (editForm.lugar_seleccionado) {
+                      <span class="badge bg-primary text-white rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
+                        Asignado: {{ editForm.lugar_seleccionado }}
+                      </span>
+                    } @else {
+                      <span class="text-muted" style="font-size: 0.72rem;">Haz clic en un lugar libre</span>
+                    }
+                  </div>
+
+                  <div class="ai-stage-box">
+                    <div class="ai-instructor-pill">INSTRUCTOR</div>
+
+                    @if (seatMap.mode === 'matrix') {
+                      <div class="ai-seat-scroll">
+                        <div class="d-flex flex-column align-items-center gap-2">
+                          @for (row of seatMap.rows; track $index) {
+                            <div class="d-flex align-items-center justify-content-center gap-2">
+                              @for (cell of row; track $index) {
+                                @if (cell.isBlank) {
+                                  <div class="ai-seat-spacer"></div>
+                                } @else {
+                                  <button
+                                    type="button"
+                                    class="ai-seat-btn"
+                                    [class.is-selected]="cell.isSelected"
+                                    [class.is-occupied]="cell.isOccupied"
+                                    [class.is-was-original]="cell.isOriginalSeat && !cell.isSelected"
+                                    [disabled]="cell.isOccupied"
+                                    [title]="getSeatTooltip(cell)"
+                                    (click)="onSeatClick(cell)">
+                                    {{ cell.label }}
+                                  </button>
+                                }
+                              }
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="d-flex flex-wrap justify-content-center gap-2">
+                        @for (cell of seatMap.numericSeats; track cell.label) {
+                          <button
+                            type="button"
+                            class="ai-seat-btn"
+                            [class.is-selected]="cell.isSelected"
+                            [class.is-occupied]="cell.isOccupied"
+                            [disabled]="cell.isOccupied"
+                            [title]="getSeatTooltip(cell)"
+                            (click)="onSeatClick(cell)">
+                            {{ cell.label }}
+                          </button>
+                        }
+                      </div>
+                    }
+
+                    <div class="ai-seat-legend">
+                      <span class="ai-seat-legend__item">
+                        <span class="ai-seat-dot is-free"></span>Libre ({{ seatMap.freeCount }})
+                      </span>
+                      <span class="ai-seat-legend__item">
+                        <span class="ai-seat-dot is-occupied"></span>Ocupado
+                      </span>
+                      <span class="ai-seat-legend__item">
+                        <span class="ai-seat-dot is-selected"></span>Socio actual
+                      </span>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="ai-hint-banner">
+                    <i class="bi bi-info-circle me-1"></i>Este horario es de acceso general y no requiere elegir lugar numerado.
+                  </div>
+                }
+              }
+
+              <!-- TAB 2: VIGENCIA / APLAZAR (o vista única si no usa mapa) -->
+              @if (!usaMapaLugares() || detailTab() === 'vigencia') {
+                @if (!usaMapaLugares()) {
+                  <div class="mb-3">
+                    <label class="ai-field-label">Horario asignado</label>
+                    <ng-select
+                      class="custom-sm-select"
+                      appendTo="body"
+                      [items]="horariosCatalog()"
+                      bindLabel="label"
+                      bindValue="id"
+                      [searchable]="true"
+                      [clearable]="false"
+                      [searchFn]="horarioSearchFn"
+                      placeholder="Buscar o seleccionar horario..."
+                      notFoundText="Sin horarios coincidentes"
+                      [(ngModel)]="editForm.horario_id"
+                      (ngModelChange)="onEditHorarioChange()">
+                    </ng-select>
+                  </div>
+                }
+
+                <div class="row g-2.5">
+                  <div class="col-6">
+                    <label class="ai-field-label">Inicio / Fecha sesión</label>
+                    <input
+                      type="date"
+                      class="form-control form-control-sm"
+                      [(ngModel)]="editForm.fecha_sesion" />
+                  </div>
+                  <div class="col-6">
+                    <label class="ai-field-label">Guardar lugar hasta</label>
+                    <input
+                      type="date"
+                      class="form-control form-control-sm"
+                      [(ngModel)]="editForm.fecha_fin_plan"
+                      [min]="editForm.fecha_sesion" />
+                  </div>
+                </div>
+
+                <!-- Aplazamiento rápido en una sola fila limpia -->
+                <div class="mt-3">
+                  <label class="ai-field-label">Aplazar inicio (conservando duración)</label>
+                  <div class="d-flex flex-wrap gap-1.5" style="gap: 0.4rem;">
+                    <button
+                      type="button"
+                      class="ai-chip-btn"
+                      (click)="aplazarPorDias(7, sel)">
+                      +1 semana
+                    </button>
+                    <button
+                      type="button"
+                      class="ai-chip-btn"
+                      (click)="aplazarPorDias(14, sel)">
+                      +2 semanas
+                    </button>
+                    @if (curPlanDays > 1) {
+                      <button
+                        type="button"
+                        class="ai-chip-btn is-accent"
+                        (click)="aplazarPorDias(curPlanDays, sel)">
+                        +1 periodo (+{{ curPlanDays }}d)
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="ai-chip-btn is-accent"
+                        (click)="aplazarPorDias(28, sel)">
+                        +4 semanas
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                @if (planesCatalog().length > 0) {
+                  <div class="mt-3">
+                    <label class="ai-field-label">Ajustar duración según plan de la actividad</label>
+                    <div class="d-flex flex-wrap gap-1.5" style="gap: 0.4rem;">
+                      @for (pl of planesCatalog(); track $index) {
+                        @let pDays = getPlanEffectiveDays(pl);
+                        <button
+                          type="button"
+                          class="ai-chip-btn"
+                          [class.is-active]="editForm.plan_id === pl.id"
+                          (click)="aplicarVigenciaDePlan(pl)">
+                          {{ pl.nombre }} ({{ pDays === 1 ? '1 sesión' : pDays + 'd' }})
+                        </button>
+                      }
+                    </div>
+                  </div>
+                }
+
+                <div class="mt-3">
+                  <label class="ai-field-label">Motivo o nota (opcional)</label>
+                  <input
+                    type="text"
+                    class="form-control form-control-sm"
+                    [(ngModel)]="editForm.nota"
+                    placeholder="Ej. Aplazado por incapacidad médica" />
+                </div>
+              }
+            </div>
+
+            <!-- Footer de acciones -->
+            <div class="ai-side-card__footer">
+              @if (sel.is_active) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-link text-danger text-decoration-none px-0"
+                  [disabled]="savingId() === sel.id"
+                  (click)="confirmLiberar(sel)">
+                  <i class="bi bi-unlock me-1"></i>{{ sel.lugar_seleccionado ? 'Liberar lugar' : 'Dar de baja' }}
+                </button>
+              } @else {
+                <span></span>
+              }
+
+              <div class="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  class="btn btn-sm btn-light border rounded-pill px-3"
+                  (click)="clearSelection()">
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-primary rounded-pill px-3"
+                  [disabled]="savingId() === sel.id || !hasPendingChanges(sel)"
+                  (click)="saveChanges(sel)">
+                  @if (savingId() === sel.id) {
+                    <span class="spinner-border spinner-border-sm me-1"></span>
+                  }
+                  Guardar
+                </button>
+              </div>
+            </div>
+          </div>
+        } @else {
+          <!-- ── MODO A: Vista general en vivo del salón (sin formularios abiertos) ── -->
+          <div class="ai-side-card">
+            <div class="ai-side-card__header">
+              <div>
+                <h6 class="fw-bold text-dark mb-0">
+                  {{ usaMapaLugares() ? 'Ocupación del salón' : 'Detalle de inscripción' }}
+                </h6>
+                <span class="text-muted" style="font-size: 0.76rem;">
+                  {{ usaMapaLugares() ? 'Vista en vivo por horario' : 'Selecciona un socio de la lista' }}
+                </span>
+              </div>
+
+              @if (seatMap.mode !== 'none') {
+                <span class="badge bg-success-subtle text-success rounded-pill px-2.5 py-1" style="font-size: 0.74rem;">
+                  {{ seatMap.freeCount }} de {{ seatMap.totalSeats }} libres
+                </span>
+              }
+            </div>
+
+            <div class="ai-side-card__body">
+              @if (usaMapaLugares()) {
+                @let curH = activeMapHorario();
+                @if (horariosCatalog().length > 1 && filterHorarioId() === null) {
+                  <div class="mb-3">
+                    <label class="ai-field-label">Horario en el mapa</label>
+                    <ng-select
+                      class="custom-sm-select"
+                      appendTo="body"
+                      [items]="horariosCatalog()"
+                      bindLabel="label"
+                      bindValue="id"
+                      [searchable]="true"
+                      [clearable]="false"
+                      [searchFn]="horarioSearchFn"
+                      placeholder="Buscar horario..."
+                      notFoundText="Sin horarios coincidentes"
+                      [ngModel]="curH?.id ?? null"
+                      (ngModelChange)="onPreviewHorarioChange($event)">
+                      <ng-template ng-label-tmp let-item="item">
+                        <span>{{ item.label }} ({{ countInscritosEnHorario(item.id) }} inscritos)</span>
+                      </ng-template>
+                      <ng-template ng-option-tmp let-item="item">
+                        <span>{{ item.label }} ({{ countInscritosEnHorario(item.id) }} inscritos)</span>
+                      </ng-template>
+                    </ng-select>
+                  </div>
+                } @else if (curH) {
+                  <div class="ai-current-schedule-pill mb-3">
+                    <i class="bi bi-clock text-primary"></i>
+                    <span>{{ curH.label }}</span>
+                  </div>
+                }
+
+                @if (seatMap.mode !== 'none') {
+                  <div class="ai-stage-box">
+                    <div class="ai-instructor-pill">INSTRUCTOR</div>
+
+                    @if (seatMap.mode === 'matrix') {
+                      <div class="ai-seat-scroll">
+                        <div class="d-flex flex-column align-items-center gap-2">
+                          @for (row of seatMap.rows; track $index) {
+                            <div class="d-flex align-items-center justify-content-center gap-2">
+                              @for (cell of row; track $index) {
+                                @if (cell.isBlank) {
+                                  <div class="ai-seat-spacer"></div>
+                                } @else {
+                                  <button
+                                    type="button"
+                                    class="ai-seat-btn is-overview"
+                                    [class.is-occupied-overview]="cell.isOccupied"
+                                    [disabled]="!cell.isOccupied || !canManageLugaresSocios"
+                                    [title]="getSeatTooltip(cell)"
+                                    (click)="onSeatClick(cell)">
+                                    {{ cell.label }}
+                                  </button>
+                                }
+                              }
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="d-flex flex-wrap justify-content-center gap-2">
+                        @for (cell of seatMap.numericSeats; track cell.label) {
+                          <button
+                            type="button"
+                            class="ai-seat-btn is-overview"
+                            [class.is-occupied-overview]="cell.isOccupied"
+                            [disabled]="!cell.isOccupied || !canManageLugaresSocios"
+                            [title]="getSeatTooltip(cell)"
+                            (click)="onSeatClick(cell)">
+                            {{ cell.label }}
+                          </button>
+                        }
+                      </div>
+                    }
+
+                    <div class="ai-seat-legend">
+                      <span class="ai-seat-legend__item">
+                        <span class="ai-seat-dot is-free"></span>Libre ({{ seatMap.freeCount }})
+                      </span>
+                      <span class="ai-seat-legend__item">
+                        <span class="ai-seat-dot is-selected"></span>Reservado ({{ seatMap.occupiedCount }})
+                      </span>
+                    </div>
+                  </div>
+
+                  <p class="ai-helper-note mb-0 mt-3">
+                    <i class="bi bi-hand-index-thumb me-1"></i>Selecciona un socio en la tabla o haz clic en un lugar reservado para moverlo o aplazar su vigencia.
+                  </p>
+                } @else {
+                  <div class="ai-hint-banner">
+                    Este horario no tiene plano de asientos configurado.
+                  </div>
+                }
+              } @else {
+                <div class="ai-placeholder-select">
+                  <i class="bi bi-person-check"></i>
+                  <p class="mb-1 fw-semibold text-dark">Sin socio seleccionado</p>
+                  <small class="text-muted">
+                    Haz clic en <strong>Gestionar</strong> sobre cualquier socio de la tabla para cambiar su horario o aplazar las fechas de su plan.
+                  </small>
+                </div>
+              }
+            </div>
+          </div>
+        }
+      </aside>
+    </div>
+  }
+</div>

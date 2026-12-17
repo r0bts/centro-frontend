@@ -10,6 +10,7 @@ import {
   ActividadResponse,
   ActividadBannerResponse,
   ActividadFormDataResponse,
+  ActividadInscritosResponse,
   GrupoCategoriaResponse,
   EquipoResponse,
   CriterioResponse,
@@ -165,6 +166,43 @@ export class ActividadService {
 
   deleteBanner(id: number): Observable<ActividadBannerResponse> {
     return this.http.delete<ActividadBannerResponse>(`${this.base}/actividades/${id}/banner`);
+  }
+
+  getInscritos(actividadId: number): Observable<ActividadInscritosResponse> {
+    return this.http.get<ActividadInscritosResponse>(`${this.base}/actividades/${actividadId}/inscritos`);
+  }
+
+  updateInscrito(
+    actividadId: number,
+    inscripcionId: number,
+    payload: {
+      horario_id?: number | null;
+      lugar_seleccionado?: string | null;
+      fecha_sesion?: string | null;
+      fecha_fin_plan?: string | null;
+      plan_id?: number | null;
+      plan_nombre?: string | null;
+      reactivar?: boolean;
+      nota?: string | null;
+    }
+  ): Observable<{ success: boolean; message: string }> {
+    return this.http.patch<{ success: boolean; message: string }>(
+      `${this.base}/actividades/${actividadId}/inscritos/${inscripcionId}`,
+      payload
+    );
+  }
+
+  liberarInscrito(
+    actividadId: number,
+    inscripcionId: number,
+    motivo?: string
+  ): Observable<{ success: boolean; message: string }> {
+    let params = new HttpParams();
+    if (motivo) params = params.set('motivo', motivo);
+    return this.http.delete<{ success: boolean; message: string }>(
+      `${this.base}/actividades/${actividadId}/inscritos/${inscripcionId}`,
+      { params }
+    );
   }
 
   resolveImageUrl(url?: string | null): string | null {

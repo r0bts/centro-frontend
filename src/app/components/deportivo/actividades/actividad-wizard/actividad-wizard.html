@@ -134,35 +134,137 @@
             </div>
           </div>
 
-                    <!-- Costo al socio -->
+          <!-- Costo y planes para el socio -->
           <div class="mb-4 bg-light rounded p-3 border border-light-subtle">
             <div class="d-flex align-items-center justify-content-between">
               <div>
-                <label class="form-label fw-semibold mb-0">Costo para el socio</label>
-                <div class="small text-muted mt-1">Habilita esta opción si la actividad tiene un costo de inscripción.</div>
+                <label class="form-label fw-semibold mb-0">Costo y planes para el socio</label>
+                <div class="small text-muted mt-1">Habilita esta opción para cobrar inscripción y configurar planes o paquetes de clases.</div>
               </div>
               <div class="form-check form-switch ms-3 m-0">
                 <input class="form-check-input" type="checkbox" role="switch" style="width: 2.5rem; height: 1.25rem; cursor: pointer;"
-                       [disabled]="!canManageCostos"
-                       [title]="!canManageCostos ? 'Sin permiso para gestionar costos' : ''"
+                       [disabled]="!canManagePlanesSocios"
+                       [title]="!canManagePlanesSocios ? 'Sin permiso para gestionar planes y costos de socios' : ''"
                        [(ngModel)]="tiene_costo">
               </div>
             </div>
 
             @if (tiene_costo) {
               <div class="mt-3 pt-3 border-top">
-                <label class="form-label small fw-semibold">Monto a cobrar</label>
-                <div class="input-group" style="max-width: 300px;">
-                  <span class="input-group-text bg-white text-muted border-end-0" style="border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important;">$</span>
-                  <input type="number" class="form-control border-start-0 ps-0" style="border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;"
-                         [disabled]="!canManageCostos"
-                         [title]="!canManageCostos ? 'Sin permiso para gestionar costos' : ''"
-                         [(ngModel)]="monto" min="0" step="0.01" placeholder="Ej. 150.00">
+                <div class="row g-3 align-items-end">
+                  <div class="col-12 col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Monto base / por clase</label>
+                    <div class="input-group">
+                      <span class="input-group-text bg-white text-muted border-end-0" style="border-top-right-radius: 0 !important; border-bottom-right-radius: 0 !important;">$</span>
+                      <input type="number" class="form-control border-start-0 ps-0" style="border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;"
+                             [disabled]="!canManagePlanesSocios"
+                             [title]="!canManagePlanesSocios ? 'Sin permiso para gestionar planes y costos de socios' : ''"
+                             [(ngModel)]="monto" min="0" step="0.01" placeholder="Ej. 180.00">
+                    </div>
+                  </div>
+                  <div class="col-12 col-md-7">
+                    <small class="text-muted d-block">
+                      Precio principal que aparece en la tarjeta de la actividad. Si no agregas planes abajo, solo se cobrará este monto directo.
+                    </small>
+                  </div>
+                </div>
+
+                <!-- Gestor de Planes / Paquetes -->
+                <div class="mt-3 pt-3 border-top">
+                  <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                    <div>
+                      <span class="small fw-semibold text-dark">
+                        <i class="bi bi-layers me-1 text-primary"></i>Planes o paquetes de inscripción
+                        <span class="text-muted fw-normal">(opcional)</span>
+                      </span>
+                      <div class="text-muted" style="font-size: 0.76rem;">
+                        El socio elegirá uno de estos planes en la app (ej. 1 clase, paquete de sesiones, 1 mes o 3 meses).
+                      </div>
+                    </div>
+                    @if (canManagePlanesSocios) {
+                      <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2" (click)="addPlan()">
+                        <i class="bi bi-plus-lg me-1"></i>Agregar plan
+                      </button>
+                    }
+                  </div>
+
+                  @if (canManagePlanesSocios) {
+                    <div class="d-flex flex-wrap gap-1 mb-2">
+                      <span class="text-muted align-self-center me-1" style="font-size: 0.74rem;">Plantillas rápidas:</span>
+                      <button type="button" class="btn btn-xs btn-white border rounded-pill px-2 py-0 text-secondary" style="font-size: 0.74rem;" (click)="addPresetPlan('clase')">+ Una clase</button>
+                      <button type="button" class="btn btn-xs btn-white border rounded-pill px-2 py-0 text-secondary" style="font-size: 0.74rem;" (click)="addPresetPlan('paquete5')">+ Paquete 5 clases</button>
+                      <button type="button" class="btn btn-xs btn-white border rounded-pill px-2 py-0 text-secondary" style="font-size: 0.74rem;" (click)="addPresetPlan('mes1')">+ Plan 1 mes</button>
+                      <button type="button" class="btn btn-xs btn-white border rounded-pill px-2 py-0 text-secondary" style="font-size: 0.74rem;" (click)="addPresetPlan('mes3')">+ Plan 3 meses</button>
+                    </div>
+                  }
+
+                  @if (planes().length === 0) {
+                    <div class="p-2 px-3 rounded-3 bg-white border text-muted small" style="font-size: 0.78rem;">
+                      <i class="bi bi-check2-circle me-1 text-secondary"></i>
+                      Cobro único activo: la app pasará directo al pago por <strong>${{ (monto || 0) | number:'1.2-2' }}</strong> sin pedir elección de paquete.
+                    </div>
+                  } @else {
+                    <div class="d-flex flex-column gap-2 mt-2">
+                      @for (pl of planes(); track trackByIdx($index, pl)) {
+                        <div class="p-2 px-3 rounded-3 bg-white border shadow-xs">
+                          <div class="row g-2 align-items-end">
+                            <div class="col-12 col-md-4">
+                              <label class="form-label text-muted mb-0" style="font-size: 0.72rem;">Nombre del plan *</label>
+                              <input type="text" class="form-control form-control-sm"
+                                     [disabled]="!canManagePlanesSocios"
+                                     [(ngModel)]="pl.nombre"
+                                     (ngModelChange)="touchPlanes()"
+                                     placeholder="Ej. Plan 1 mes">
+                            </div>
+                            <div class="col-6 col-md-2">
+                              <label class="form-label text-muted mb-0" style="font-size: 0.72rem;">Monto ($) *</label>
+                              <input type="number" class="form-control form-control-sm"
+                                     [disabled]="!canManagePlanesSocios"
+                                     [(ngModel)]="pl.monto"
+                                     (ngModelChange)="touchPlanes()"
+                                     min="0" step="0.01" placeholder="1250">
+                            </div>
+                            <div class="col-3 col-md-2">
+                              <label class="form-label text-muted mb-0" style="font-size: 0.72rem;">Clases</label>
+                              <input type="number" class="form-control form-control-sm"
+                                     [disabled]="!canManagePlanesSocios"
+                                     [(ngModel)]="pl.num_clases"
+                                     (ngModelChange)="touchPlanes()"
+                                     min="1" step="1" placeholder="Opc.">
+                            </div>
+                            <div class="col-3 col-md-2">
+                              <label class="form-label text-muted mb-0" style="font-size: 0.72rem;">Vigencia (días)</label>
+                              <input type="number" class="form-control form-control-sm"
+                                     [disabled]="!canManagePlanesSocios"
+                                     [(ngModel)]="pl.vigencia_dias"
+                                     (ngModelChange)="touchPlanes()"
+                                     min="1" step="1" placeholder="Ej. 30">
+                            </div>
+                            <div class="col-12 col-md-2 text-end">
+                              @if (canManagePlanesSocios) {
+                                <button type="button" class="btn btn-sm btn-outline-danger w-100" title="Eliminar plan" (click)="removePlan($index)">
+                                  <i class="bi bi-trash3"></i>
+                                </button>
+                              }
+                            </div>
+                            <div class="col-12">
+                              <input type="text" class="form-control form-control-sm bg-light border-0"
+                                     style="font-size: 0.76rem;"
+                                     [disabled]="!canManagePlanesSocios"
+                                     [(ngModel)]="pl.descripcion"
+                                     (ngModelChange)="touchPlanes()"
+                                     placeholder="Nota corta opcional para el socio (ej. Vence en 30 días · lugar elegible por sesión)">
+                            </div>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
                 </div>
               </div>
             }
-            @if (!canManageCostos) {
-              <small class="text-muted d-block mt-2"><i class="bi bi-lock-fill me-1"></i>No cuentas con el permiso <strong>Gestionar Costos</strong> para modificar importes.</small>
+            @if (!canManagePlanesSocios) {
+              <small class="text-muted d-block mt-2"><i class="bi bi-lock-fill me-1"></i>No cuentas con el permiso <strong>Gestionar Planes y Costos de Socios</strong> para modificar importes o paquetes.</small>
             }
           </div>
 
@@ -394,6 +496,8 @@
                   </div>
 
                   <!-- Cupo de la clase -->
+                  @let areasClase = getGrupoAreasConLugares(g);
+                  @let areaConMapa = areasClase.length > 0 && (areasClase[0].area.lugares_count ?? 0) > 0 ? areasClase[0] : null;
                   <div class="mb-3">
                     <label class="mensajeria-option" [class.selected]="grupos()[gi].tiene_cupo">
                       <div>
@@ -414,6 +518,24 @@
                                min="1" max="9999" placeholder="Ej: 20"
                                [ngModel]="grupos()[gi].cupo_maximo"
                                (ngModelChange)="setGrupoCupoMaximo(gi, $event)">
+                      </div>
+                    }
+                    @if (areaConMapa) {
+                      <div class="mt-2 p-2.5 rounded-3 border d-flex align-items-center justify-content-between flex-wrap gap-2"
+                           style="background: #f0f9ff; border-color: #bae6fd !important; padding: 0.55rem 0.75rem; font-size: 0.78rem;">
+                        <div class="d-flex align-items-center gap-2 text-dark">
+                          <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
+                          <span>
+                            <strong>{{ areaConMapa.area.area_name }}</strong> cuenta con mapa de
+                            <strong>{{ areaConMapa.area.lugares_count }} lugares por sesión</strong>
+                            @if (areaConMapa.rangoEtiquetas) {
+                              <span class="text-muted">({{ areaConMapa.rangoEtiquetas }})</span>
+                            }
+                          </span>
+                        </div>
+                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle">
+                          Rotación diaria
+                        </span>
                       </div>
                     }
                   </div>
@@ -556,6 +678,9 @@
                             @for (h of getHorariosByDia(gIdx, d.num); track h.originalIndex) {
                               @let isHActive = h.item.is_active !== false;
                               @let conflict = getHorarioConflict(gIdx, h.originalIndex);
+                              @let selectedArea = getAreaByClubAndId(h.item.area_id);
+                              @let hasSeatMap = !!selectedArea && (selectedArea.lugares_count ?? 0) > 0;
+                              @let seatPreviewOpen = isHorarioSeatPreviewOpen(gIdx, h.originalIndex);
                               <div class="mb-2 p-2 rounded-3 transition-all"
                                    [class.opacity-50]="!isHActive"
                                    [class.bg-danger]="conflict"
@@ -566,19 +691,23 @@
                                 <div class="row g-2 align-items-center">
                                   <div class="col-12 col-md-3">
                                     <label class="form-label small text-muted mb-1 d-block d-md-none">Inicio</label>
-                                    <input type="time" class="form-control form-control-sm rounded-pill bg-white"
-                                           [class.border-danger]="conflict"
-                                           [class.text-decoration-line-through]="!isHActive"
-                                           [value]="h.item.hora_inicio"
-                                           (change)="updateHorarioField(gIdx, h.originalIndex, 'hora_inicio', $any($event.target).value)">
+                                    <app-time-24-input
+                                      inputClass="form-control form-control-sm rounded-pill bg-white"
+                                      [invalid]="!!conflict"
+                                      [strikethrough]="!isHActive"
+                                      [value]="h.item.hora_inicio"
+                                      (valueChange)="updateHorarioField(gIdx, h.originalIndex, 'hora_inicio', $event)">
+                                    </app-time-24-input>
                                   </div>
                                   <div class="col-12 col-md-3">
                                     <label class="form-label small text-muted mb-1 d-block d-md-none">Fin</label>
-                                    <input type="time" class="form-control form-control-sm rounded-pill bg-white"
-                                           [class.border-danger]="conflict"
-                                           [class.text-decoration-line-through]="!isHActive"
-                                           [value]="h.item.hora_fin"
-                                           (change)="updateHorarioField(gIdx, h.originalIndex, 'hora_fin', $any($event.target).value)">
+                                    <app-time-24-input
+                                      inputClass="form-control form-control-sm rounded-pill bg-white"
+                                      [invalid]="!!conflict"
+                                      [strikethrough]="!isHActive"
+                                      [value]="h.item.hora_fin"
+                                      (valueChange)="updateHorarioField(gIdx, h.originalIndex, 'hora_fin', $event)">
+                                    </app-time-24-input>
                                   </div>
                                   <div class="col-12 col-md-4">
                                     <label class="form-label small text-muted mb-1 d-block d-md-none">Área</label>
@@ -591,7 +720,7 @@
                                               (ngModelChange)="updateHorarioField(gIdx, h.originalIndex, 'area_id', $event || null)">
                                         <option [ngValue]="null">Sin área asignada</option>
                                         @for (area of getAreasByClub(); track area.area_id) {
-                                          <option [ngValue]="area.area_id">{{ area.area_name }}</option>
+                                          <option [ngValue]="area.area_id">{{ getAreaOptionLabel(area) }}</option>
                                         }
                                       </select>
                                     }
@@ -611,6 +740,73 @@
                                     </button>
                                   </div>
                                 </div>
+
+                                @if (hasSeatMap && selectedArea) {
+                                  <div class="mt-2 ps-1 d-flex align-items-center justify-content-between flex-wrap gap-2">
+                                    <div class="d-flex align-items-center flex-wrap gap-2" style="font-size: 0.75rem;">
+                                      <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle d-inline-flex align-items-center gap-1">
+                                        <i class="bi bi-grid-3x3-gap-fill"></i>
+                                        {{ selectedArea.lugares_count }} lugares ({{ selectedArea.filas }}×{{ selectedArea.columnas }})
+                                      </span>
+                                      @if ((h.item.lugares_ocupados?.length ?? 0) > 0) {
+                                        <span class="badge rounded-pill bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                          Ocupados próx. sesión: {{ h.item.lugares_ocupados!.length }}/{{ selectedArea.lugares_count }} ({{ h.item.lugares_ocupados!.join(', ') }})
+                                        </span>
+                                      } @else {
+                                        <span class="text-success fw-medium">
+                                          <i class="bi bi-check-circle-fill me-1"></i>{{ selectedArea.lugares_count }} libres próx. sesión
+                                        </span>
+                                      }
+                                    </div>
+                                    <button type="button"
+                                            class="btn btn-sm btn-link text-primary text-decoration-none p-0 fw-semibold"
+                                            style="font-size: 0.74rem;"
+                                            (click)="toggleHorarioSeatPreview(gIdx, h.originalIndex)">
+                                      <i class="bi me-1" [class.bi-eye-slash]="seatPreviewOpen" [class.bi-eye]="!seatPreviewOpen"></i>
+                                      {{ seatPreviewOpen ? 'Ocultar mapa' : 'Ver lugares' }}
+                                    </button>
+                                  </div>
+
+                                  @if (seatPreviewOpen) {
+                                    @let gridRows = getAreaGridCells(selectedArea, h.item.lugares_ocupados ?? []);
+                                    <div class="seat-mini-preview mt-2 p-3 rounded-3 border bg-white">
+                                      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2" style="font-size: 0.72rem;">
+                                        <span class="fw-semibold text-secondary">
+                                          <i class="bi bi-geo-alt-fill text-primary me-1"></i>{{ selectedArea.area_name }}
+                                          @if (h.item.proxima_fecha) {
+                                            <span class="text-muted fw-normal"> · Próx. sesión: {{ h.item.proxima_fecha | date:'dd/MM/yyyy' }}</span>
+                                          }
+                                        </span>
+                                        <div class="d-flex align-items-center gap-2">
+                                          <span class="seat-legend-dot is-free"></span><span class="text-muted">Libre</span>
+                                          <span class="seat-legend-dot is-busy ms-1"></span><span class="text-muted">Ocupado</span>
+                                        </div>
+                                      </div>
+
+                                      <div class="d-flex flex-column align-items-center gap-2 py-1">
+                                        <div class="wizard-instructor-top-pill">INSTRUCTOR</div>
+                                        @if (gridRows.length > 0) {
+                                          <div class="seat-mini-grid" [style.grid-template-columns]="'repeat(' + gridRows[0].length + ', minmax(38px, 48px))'">
+                                            @for (row of gridRows; track $index) {
+                                              @for (cell of row; track $index) {
+                                                <div class="seat-mini-cell"
+                                                     [class.is-empty]="!cell.isActive"
+                                                     [class.is-busy]="cell.isActive && cell.isOccupied"
+                                                     [class.is-free]="cell.isActive && !cell.isOccupied"
+                                                     [title]="cell.isActive ? ('Lugar ' + cell.etiqueta + (cell.isOccupied ? ' · Ocupado' : ' · Disponible')) : ''">
+                                                  @if (cell.isActive) {
+                                                    <span>{{ cell.etiqueta || '•' }}</span>
+                                                  }
+                                                </div>
+                                              }
+                                            }
+                                          </div>
+                                        }
+                                      </div>
+                                    </div>
+                                  }
+                                }
+
                                 @if (!isHActive && h.item.motivo_cancelacion) {
                                   <div class="text-secondary small mt-1 d-flex align-items-center gap-1 ps-1" style="font-size: 0.76rem;">
                                     <i class="bi bi-info-circle-fill text-secondary opacity-75 flex-shrink-0"></i>
@@ -727,8 +923,20 @@
             </div>
             @if (tiene_costo && monto) {
               <div class="summary-row">
-                <span class="summary-label"><i class="bi bi-currency-dollar me-2"></i>Monto</span>
+                <span class="summary-label"><i class="bi bi-currency-dollar me-2"></i>Monto base</span>
                 <span class="fw-semibold">${{ monto | number:'1.2-2' }}</span>
+              </div>
+            }
+            @if (tiene_costo && planes().length > 0) {
+              <div class="summary-row align-items-start">
+                <span class="summary-label"><i class="bi bi-layers me-2"></i>Planes configurados</span>
+                <span class="d-flex flex-wrap gap-1 justify-content-end">
+                  @for (pl of planes(); track trackByIdx($index, pl)) {
+                    <span class="badge bg-primary-subtle text-primary fw-semibold">
+                      {{ pl.nombre }} · ${{ (pl.monto || 0) | number:'1.0-2' }}
+                    </span>
+                  }
+                </span>
               </div>
             }
             @if (fecha_inicio || fecha_fin) {
@@ -744,6 +952,26 @@
             <div class="summary-row">
               <span class="summary-label"><i class="bi bi-clock me-2"></i>Horarios totales</span>
               <span>{{ totalHorarios() }}</span>
+            </div>
+            @let resLugares = getResumenLugaresGlobal();
+            <div class="summary-row">
+              <span class="summary-label"><i class="bi bi-grid-3x3-gap me-2"></i>Lugares por sesión</span>
+              <span>
+                @if (resLugares.tieneMapa) {
+                  <span class="d-inline-flex align-items-center gap-2 flex-wrap justify-content-end">
+                    <span class="badge bg-primary-subtle text-primary fw-semibold">
+                      {{ resLugares.totalLugares }} lugares · {{ resLugares.areaNombre }}
+                    </span>
+                    @if (resLugares.rangoEtiquetas) {
+                      <small class="text-muted">({{ resLugares.rangoEtiquetas }})</small>
+                    }
+                  </span>
+                } @else if (resLugares.esCupoManual) {
+                  <span class="fw-semibold">{{ resLugares.totalLugares }} lugares (cupo general)</span>
+                } @else {
+                  <span class="text-muted">Cupo abierto (sin selección de lugar)</span>
+                }
+              </span>
             </div>
             <div class="summary-row">
               <span class="summary-label"><i class="bi bi-star me-2"></i>Criterios de evaluación</span>
@@ -766,23 +994,74 @@
 
           @if (grupos().length > 0) {
             <div class="mt-3">
-              <h6 class="small fw-semibold text-muted mb-2">CLASES</h6>
+              <h6 class="small fw-semibold text-muted mb-2">CLASES Y LUGARES DISPONIBLES</h6>
               @for (g of grupos(); track trackByIdx($index, g)) {
-                <div class="summary-grupo">
-                  <i class="bi bi-people-fill text-primary me-2"></i>
-                  <strong>{{ g.nombre }}</strong>
-                  @if (g.edad_min || g.edad_max) {
-                    <small class="text-muted ms-2">({{ g.edad_min ?? '?' }}–{{ g.edad_max ?? '?' }} años)</small>
+                @let gAreas = getGrupoAreasConLugares(g);
+                <div class="summary-grupo flex-column align-items-stretch gap-2">
+                  <div class="d-flex align-items-center flex-wrap gap-1 w-100">
+                    <i class="bi bi-people-fill text-primary me-2"></i>
+                    <strong>{{ g.nombre }}</strong>
+                    @if (g.edad_min || g.edad_max) {
+                      <small class="text-muted ms-1">({{ g.edad_min ?? '?' }}–{{ g.edad_max ?? '?' }} años)</small>
+                    }
+                    <span class="ms-auto text-muted small">
+                      @if (g.instructor_id) {
+                        <i class="bi bi-person-badge me-1"></i>{{ getInstructorName(g.instructor_id) }} ·
+                      }
+                      {{ g.horarios.length }} horarios
+                      @if (g.tiene_cupo && g.cupo_maximo) {
+                        · Cupo: <strong>{{ g.cupo_maximo }}</strong> lugares
+                      }
+                    </span>
+                  </div>
+
+                  @for (ga of gAreas; track ga.area.area_id) {
+                    @if ((ga.area.lugares_count ?? 0) > 0) {
+                      @let summaryGrid = getAreaGridCells(ga.area, ga.ocupadosProximaSesion);
+                      <div class="p-3 rounded-3 bg-white border">
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2" style="font-size: 0.76rem;">
+                          <div class="d-flex align-items-center gap-2">
+                            <span class="badge rounded-pill bg-primary-subtle text-primary">
+                              <i class="bi bi-grid-3x3-gap-fill me-1"></i>{{ ga.area.lugares_count }} lugares
+                            </span>
+                            <strong class="text-dark">{{ ga.area.area_name }}</strong>
+                            @if (ga.rangoEtiquetas) {
+                              <span class="text-muted">({{ ga.rangoEtiquetas }})</span>
+                            }
+                          </div>
+                          <div class="d-flex align-items-center gap-2" style="font-size: 0.71rem;">
+                            <span class="seat-legend-dot is-free"></span><span class="text-muted">Libre</span>
+                            <span class="seat-legend-dot is-busy ms-1"></span><span class="text-muted">Ocupado próx. sesión</span>
+                          </div>
+                        </div>
+
+                        <div class="d-flex flex-column align-items-center gap-2 py-1">
+                          <div class="wizard-instructor-top-pill">INSTRUCTOR</div>
+                          @if (summaryGrid.length > 0) {
+                            <div class="seat-mini-grid" [style.grid-template-columns]="'repeat(' + summaryGrid[0].length + ', minmax(38px, 48px))'">
+                              @for (row of summaryGrid; track $index) {
+                                @for (cell of row; track $index) {
+                                  <div class="seat-mini-cell"
+                                       [class.is-empty]="!cell.isActive"
+                                       [class.is-busy]="cell.isActive && cell.isOccupied"
+                                       [class.is-free]="cell.isActive && !cell.isOccupied"
+                                       [title]="cell.isActive ? ('Lugar ' + cell.etiqueta + (cell.isOccupied ? ' · Ocupado' : ' · Disponible')) : ''">
+                                    @if (cell.isActive) {
+                                      <span>{{ cell.etiqueta || '•' }}</span>
+                                    }
+                                  </div>
+                                }
+                              }
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    } @else {
+                      <div class="small text-muted ps-4" style="font-size: 0.76rem;">
+                        <i class="bi bi-geo-alt me-1"></i>Área asignada: <strong>{{ ga.area.area_name }}</strong> (sin mapa de lugares)
+                      </div>
+                    }
                   }
-                  <span class="ms-auto text-muted small">
-                    @if (g.instructor_id) {
-                      <i class="bi bi-person-badge me-1"></i>{{ getInstructorName(g.instructor_id) }} ·
-                    }
-                    {{ g.horarios.length }} horarios
-                    @if (g.tiene_cupo && g.cupo_maximo) {
-                      · Cupo: <strong>{{ g.cupo_maximo }}</strong> lugares
-                    }
-                  </span>
                 </div>
               }
             </div>

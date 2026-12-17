@@ -297,8 +297,18 @@ export const routes: Routes = [
       },
       {
         path: 'actividades',
-        loadComponent: () =>
-          import('./components/deportivo/actividades/deportivo-actividades').then(m => m.DeportivoActividadesComponent)
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./components/deportivo/actividades/deportivo-actividades').then(m => m.DeportivoActividadesComponent)
+          },
+          {
+            path: ':id/inscritos',
+            loadComponent: () =>
+              import('./components/deportivo/actividades/actividad-inscritos/actividad-inscritos').then(m => m.ActividadInscritosComponent)
+          }
+        ]
       },
       {
         path: 'clinicas',

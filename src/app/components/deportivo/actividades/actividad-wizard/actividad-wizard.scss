@@ -395,6 +395,8 @@
 
 // ── Paso 5: Resumen ───────────────────────────────────────────────────────────
 .preview-card {
+  position: static;
+  top: auto;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -716,5 +718,78 @@ dialog.wizard-crop-dialog::backdrop {
     padding: 4px;
   }
 }
+
+// ── Mini Mapa de Lugares en Horarios y Resumen (Homologado con App: INSTRUCTOR arriba) ──
+.wizard-instructor-top-pill {
+  background: #e2e8f0;
+  color: #475569;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  padding: 0.25rem 1.35rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.seat-mini-grid {
+  display: grid;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.seat-mini-cell {
+  min-height: 44px;
+  border-radius: 12px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 4px;
+  text-align: center;
+  line-height: 1.1;
+  transition: transform 0.12s ease;
+
+  &.is-empty {
+    background: transparent;
+    border: none;
+    min-height: 44px;
+  }
+
+  &.is-free {
+    background: #f8fafc;
+    border: 1.5px solid #94a3b8;
+    color: #0f172a;
+  }
+
+  &.is-busy {
+    background: #e2e8f0;
+    border: 1.5px solid transparent;
+    color: #94a3b8;
+    text-decoration: line-through;
+  }
+}
+
+.seat-legend-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+
+  &.is-free {
+    background: #10b981;
+  }
+  &.is-busy {
+    background: #f59e0b;
+  }
+  &.is-inst {
+    background: #3b82f6;
+  }
+}
+
 
 
