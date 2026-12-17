@@ -181,4 +181,22 @@ export class MembresiaService {
       { headers: this.getHeaders() }
     );
   }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // POST /api/membresias/refresh/{id}
+  // ─────────────────────────────────────────────────────────────────────────
+  /**
+   * Sincronización maestra para UNA sola membresía:
+   *   1. NetSuite (cabecera, detalle de integrantes nuevos/bajas y socios)
+   *   2. Motor de Reglas (titular primero, luego dependientes)
+   *   3. BioBridge (Update-First: spU_Seguridad → spI_Seguridad si no existe)
+   * @param membresiaId id interno de membresias (PK = NS internal id)
+   */
+  refrescarMembresia(membresiaId: number): Observable<any> {
+    return this.http.post<any>(
+      `${this.BASE}/refresh/${membresiaId}`,
+      {},
+      { headers: this.getHeaders() }
+    );
+  }
 }

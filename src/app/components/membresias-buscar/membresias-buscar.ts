@@ -339,7 +339,7 @@ export class MembresiasBuscarComponent {
 
   sincronizar(): void {
     // Si no hay membresía activa, no hay nada que sincronizar
-    if (this.estado !== 'results' || this.socios.length === 0) {
+    if (this.estado !== 'results' || !this.membresia?.id) {
       this.showToast('⚠️ Busca una membresía primero', '#d97706');
       return;
     }
@@ -348,58 +348,59 @@ export class MembresiasBuscarComponent {
     this.sincronizando = true;
     this.cdr.markForCheck();
 
-    // Sync individual: cada socio de la membresía visible uno por uno
-    const total   = this.socios.length;
-    let   done    = 0;
-    let   errores = 0;
+    const membresiaId  = this.membresia.id;
+    const numeroHumano = this.membresia.numeroHumano;
 
-    const next = (index: number) => {
-      if (index >= total) {
-        // Todos terminados — refrescar la membresía exacta y mostrar toast final
+    this.svc.refrescarMembresia(membresiaId).subscribe({
+      next: (res) => {
         this.sincronizando = false;
-        const msg = errores > 0
-          ? `⚠️ ${done} actualizado(s), ${errores} con error`
-          : `✅ ${done} socio(s) actualizados y evaluados`;
-        this.showToast(msg, errores > 0 ? '#d97706' : '#16a34a');
-        if (this.membresia?.id) {
-          this.cargarMembresiaPorId(this.membresia.id);
-        } else if (this.query.trim()) {
-          this.buscar();
+
+        if (!res?.success) {
+          this.showToast(
+            `⚠️ ${res?.message || 'No se pudo actualizar la membresía'}`,
+            '#d97706'
+          );
+          this.cdr.markForCheck();
+          return;
         }
+
+        const data      = res.data || {};
+        const bio       = data.biobridge || {};
+        const updated   = Number(bio.updated ?? 0);
+        const inserted  = Number(bio.inserted ?? 0);
+        const errors    = Number(bio.errors ?? 0);
+        const totalSync = updated + inserted;
+
+        const detalles: string[] = [];
+        if (inserted > 0) detalles.push(`${inserted} nuevo(s) en BioBridge`);
+        if (updated > 0)  detalles.push(`${updated} actualizado(s)`);
+        if (errors > 0)   detalles.push(`${errors} con error en BioBridge`);
+
+        const sufijo = detalles.length > 0 ? ` (${detalles.join(', ')})` : '';
+
+        if (errors > 0) {
+          this.showToast(
+            `⚠️ Membresía ${numeroHumano} actualizada desde NetSuite${sufijo}`,
+            '#d97706'
+          );
+        } else {
+          this.showToast(
+            `✅ Membresía ${numeroHumano} sincronizada: ${totalSync} socio(s)${sufijo}`,
+            '#16a34a'
+          );
+        }
+
+        // Recargar la membresía exacta para mostrar integrantes nuevos y estados frescos
+        this.cargarMembresiaPorId(membresiaId);
         this.cdr.markForCheck();
-        return;
-      }
-
-      const socio = this.socios[index];
-      this.svc.sincronizarSocio(socio.id).subscribe({
-        next: (res) => {
-          if (res.success) {
-            done++;
-            const bio = res.data?.biobridge_result;
-            let bioMsg = '';
-            if (bio?.status === 'SINCRONIZADO') {
-              bioMsg = ` (Torniquete: ${bio.codigo})`;
-            } else if (bio?.status === 'ERROR') {
-              bioMsg = ` (BioBridge: ${bio.error || 'error'})`;
-            }
-            this.showToast(`✅ ${socio.nombreCompleto} actualizado${bioMsg}`, '#16a34a');
-          } else {
-            errores++;
-            this.showToast(`⚠️ ${socio.nombreCompleto}: ${res.message || 'error'}`, '#d97706');
-          }
-          this.cdr.markForCheck();
-          next(index + 1);
-        },
-        error: () => {
-          errores++;
-          this.showToast(`❌ ${socio.nombreCompleto}: error de conexión`, '#dc2626');
-          this.cdr.markForCheck();
-          next(index + 1);
-        },
-      });
-    };
-
-    next(0);
+      },
+      error: (err) => {
+        this.sincronizando = false;
+        const msg = err?.error?.message || 'Error de conexión al actualizar la membresía';
+        this.showToast(`❌ ${msg}`, '#dc2626');
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
