@@ -14,7 +14,22 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     return next(req);
   }
 
-  // Agregar token de autenticación si está disponible
+  // Aislar completamente las peticiones del Portal de Instructores (usa su propio JWT `instructor_portal_token`
+  // y NUNCA debe ser sobrescrito por el `access_token` de Arzsuite cuando el usuario tiene ambos abiertos)
+  if (req.url.includes('/api/instructor-portal')) {
+    const instructorToken = localStorage.getItem('instructor_portal_token');
+    const isInstructorLogin = req.url.includes('/api/instructor-portal/auth/login');
+    if (instructorToken && !isInstructorLogin) {
+      req = req.clone({
+        setHeaders: {
+          'Authorization': `Bearer ${instructorToken}`
+        }
+      });
+    }
+    return next(req);
+  }
+
+  // Agregar token de autenticación administrativo si está disponible
   const authToken = authService.getAccessToken();
   
   if (authToken) {
