@@ -4,6 +4,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NgSelectModule } from '@ng-select/ng-select';
 import { environment } from '../../../../environments/environment';
 import {
@@ -34,8 +35,11 @@ import { ClinicInscribirWizardComponent } from './inscribir-wizard/clinic-inscri
 export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   private http = inject(HttpClient);
   private fb = inject(FormBuilder);
+  private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   private apiUrl = `${environment.apiUrl}/deportivo/clinicas`;
+  private requestsApiUrl = `${environment.apiUrl}/deportivo/solicitudes-instructor`;
 
   constructor() {
     // Sincronizar clase 'modal-open' en document.body para bloquear el scroll de fondo cuando hay un modal abierto
@@ -180,7 +184,8 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
       this.showAddStudentModal() ||
       this.showCouponModal() ||
       this.showQrModal() ||
-      this.showRenewModal();
+      this.showRenewModal() ||
+      this.showInstructorRequestModal();
   });
 
   renewForm: FormGroup = this.fb.group({
@@ -317,10 +322,112 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     });
   });
 
+  // ── Modal de Confirmación / Rechazo de Solicitud de Instructor (?solicitud_id=N) ──
+  showInstructorRequestModal = signal<boolean>(false);
+  isLoadingInstructorRequest = signal<boolean>(false);
+  isResolvingInstructorRequest = signal<boolean>(false);
+  activeInstructorRequest = signal<any | null>(null);
+  instructorReqSubstituteId = signal<number | null>(null);
+  instructorReqNotes = signal<string>('');
+  instructorReqError = signal<string | null>(null);
+
   ngOnInit(): void {
     this.setupDateListeners();
     this.loadCatalogs();
     this.loadClinics();
+
+    this.route.queryParams.subscribe(params => {
+      const solicitudId = Number(params['solicitud_id']);
+      if (solicitudId > 0) {
+        this.openInstructorRequestModal(solicitudId);
+      }
+    });
+  }
+
+  openInstructorRequestModal(solicitudId: number): void {
+    this.showInstructorRequestModal.set(true);
+    this.isLoadingInstructorRequest.set(true);
+    this.activeInstructorRequest.set(null);
+    this.instructorReqSubstituteId.set(null);
+    this.instructorReqNotes.set('');
+    this.instructorReqError.set(null);
+
+    this.http.get<any>(`${this.requestsApiUrl}?status=all`).subscribe({
+      next: (res) => {
+        const list: any[] = res?.data || [];
+        const found = list.find(r => Number(r.id) === solicitudId) || null;
+        this.activeInstructorRequest.set(found);
+        if (found?.assigned_substitute_id) {
+          this.instructorReqSubstituteId.set(Number(found.assigned_substitute_id));
+        }
+        if (found?.resolution_notes) {
+          this.instructorReqNotes.set(found.resolution_notes);
+        }
+        this.isLoadingInstructorRequest.set(false);
+      },
+      error: () => {
+        this.isLoadingInstructorRequest.set(false);
+        this.errorMessage.set('No se pudo cargar el detalle de la solicitud de cambio.');
+      }
+    });
+  }
+
+  closeInstructorRequestModal(): void {
+    this.showInstructorRequestModal.set(false);
+    this.activeInstructorRequest.set(null);
+    this.instructorReqError.set(null);
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { solicitud_id: null, clinic_id: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  }
+
+  resolveInstructorRequest(action: 'approve' | 'reject'): void {
+    const req = this.activeInstructorRequest();
+    if (!req || this.isResolvingInstructorRequest()) return;
+
+    const subId = this.instructorReqSubstituteId();
+    const notes = this.instructorReqNotes().trim();
+
+    if (action === 'approve') {
+      if (!subId) {
+        this.instructorReqError.set('Para confirmar/autorizar debes seleccionar obligatoriamente un profesor suplente.');
+        return;
+      }
+      if (!notes) {
+        this.instructorReqError.set('Para confirmar/autorizar debes escribir las observaciones de Coordinación.');
+        return;
+      }
+    } else if (!notes) {
+      this.instructorReqError.set('Para rechazar la solicitud debes escribir obligatoriamente el motivo del rechazo.');
+      return;
+    }
+
+    this.instructorReqError.set(null);
+    this.isResolvingInstructorRequest.set(true);
+    this.http.post<any>(`${this.requestsApiUrl}/${req.id}/resolver`, {
+      action,
+      substitute_instructor_id: action === 'approve' ? subId : null,
+      resolution_notes: notes,
+    }).subscribe({
+      next: (res) => {
+        this.isResolvingInstructorRequest.set(false);
+        const updated = res?.data || { ...req, status: action === 'approve' ? 'approved' : 'rejected' };
+        this.activeInstructorRequest.set({ ...req, ...updated });
+        this.successMessage.set(
+          action === 'approve'
+            ? `Solicitud #${req.id} autorizada correctamente.`
+            : `Solicitud #${req.id} rechazada correctamente.`
+        );
+        this.loadClinics();
+      },
+      error: (err) => {
+        this.isResolvingInstructorRequest.set(false);
+        this.instructorReqError.set(err?.error?.message || 'Error al resolver la solicitud.');
+      }
+    });
   }
 
   ngOnDestroy(): void {

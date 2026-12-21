@@ -11,12 +11,13 @@ import {
 } from '../../../models/deportivo/horario-sustitucion.model';
 import { SustitucionFormComponent } from './sustitucion-form/sustitucion-form';
 import { ConfirmDialogComponent } from '../../shared/confirm-dialog/confirm-dialog';
+import { InstructorRequestReviewModalComponent } from '../shared/instructor-request-review-modal/instructor-request-review-modal.component';
 
 @Component({
   selector: 'app-deportivo-horarios',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, SustitucionFormComponent, ConfirmDialogComponent],
+  imports: [CommonModule, FormsModule, SustitucionFormComponent, ConfirmDialogComponent, InstructorRequestReviewModalComponent],
   templateUrl: './deportivo-horarios.html',
   styleUrl: './deportivo-horarios.scss',
 })

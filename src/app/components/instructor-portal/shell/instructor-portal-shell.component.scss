@@ -1,0 +1,593 @@
+:host {
+  --cl-green-dark: #0c3b2e;
+  --cl-green: #145a43;
+  --cl-green-soft: #e8f3ee;
+  --cl-gold: #c5a059;
+  --cl-gold-dark: #8e6c28;
+  --cl-gold-soft: #fbf5e8;
+  --cl-bg: #f4f6f5;
+  --cl-surface: #ffffff;
+  --cl-border: #e2e8f0;
+  --cl-text: #1e293b;
+  --cl-muted: #64748b;
+  display: block;
+}
+
+.inst-portal-root {
+  min-height: 100vh;
+  background-color: var(--cl-bg);
+  color: var(--cl-text);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  padding-bottom: 84px;
+}
+
+@media (min-width: 768px) {
+  .inst-portal-root {
+    padding-bottom: 2.5rem;
+  }
+}
+
+/* ── Topbar Institucional (Aislado de ARZ Suite) ── */
+.cl-topbar {
+  background: linear-gradient(135deg, var(--cl-green-dark) 0%, var(--cl-green) 100%);
+  color: #fff;
+  border-bottom: 3px solid var(--cl-gold);
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  box-shadow: 0 4px 18px rgba(12, 59, 46, 0.18);
+}
+
+.cl-brand-logo {
+  height: 40px;
+  width: auto;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.95);
+  padding: 3px 8px;
+  border-radius: 0.6rem;
+}
+
+.cl-desktop-nav .nav-btn {
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.82);
+  font-weight: 600;
+  font-size: 0.88rem;
+  padding: 0.48rem 0.85rem;
+  border-radius: 0.75rem;
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  white-space: nowrap;
+}
+
+.cl-desktop-nav .nav-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cl-desktop-nav .nav-btn.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  box-shadow: inset 0 -2px 0 var(--cl-gold);
+}
+
+.btn-top-avisos {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  white-space: nowrap;
+}
+
+.btn-top-avisos:hover {
+  background: rgba(255, 255, 255, 0.24);
+  color: #fff;
+}
+
+.avatar-trigger {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.28rem 0.75rem 0.28rem 0.32rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+
+.avatar-trigger:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.avatar-circle {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--cl-gold);
+  color: #1c1917;
+  font-weight: 800;
+  font-size: 0.85rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.avatar-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 268px;
+  background: #fff;
+  color: var(--cl-text);
+  border-radius: 1rem;
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.18);
+  border: 1px solid var(--cl-border);
+  padding: 0.5rem;
+  z-index: 1055;
+  animation: fadeSlideIn 0.16s ease-out;
+}
+
+.avatar-dropdown-menu .dropdown-item {
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.88rem;
+  color: var(--cl-text);
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  display: flex;
+  align-items: center;
+}
+
+.avatar-dropdown-menu .dropdown-item:hover {
+  background: #f1f5f9;
+}
+
+/* ── Bottom Bar Móvil (< 768px) ── */
+.cl-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #ffffff;
+  border-top: 1px solid var(--cl-border);
+  box-shadow: 0 -4px 20px rgba(15, 23, 42, 0.08);
+  z-index: 1020;
+  display: flex;
+  justify-content: space-around;
+  padding: 0.4rem 0.25rem calc(0.4rem + env(safe-area-inset-bottom));
+}
+
+.cl-bottom-nav button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--cl-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.3rem 0.25rem;
+  border-radius: 0.75rem;
+}
+
+.cl-bottom-nav button i {
+  font-size: 1.25rem;
+}
+
+.cl-bottom-nav button.active {
+  color: var(--cl-green);
+  font-weight: 700;
+}
+
+.cl-bottom-nav button.active i {
+  background: var(--cl-green-soft);
+  padding: 0.12rem 0.85rem;
+  border-radius: 999px;
+}
+
+/* ── Animaciones y Banners ── */
+.section-fade {
+  animation: fadeSlideIn 0.2s ease-out;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.notice-banner {
+  border-radius: 1rem;
+  padding: 0.9rem 1.1rem;
+  border-left: 5px solid;
+  background: #fff;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.notice-banner.suplencia {
+  border-left-color: #2563eb;
+  background: #f8fbff;
+}
+
+.notice-banner.cancha {
+  border-left-color: #d97706;
+  background: #fffdf7;
+}
+
+.notice-banner.pendiente {
+  border-left-color: #eab308;
+  background: #fefce8;
+}
+
+/* ── Tarjetas de Agenda / Clínicas / Clases de Pago / Actividades ── */
+.agenda-card {
+  background: var(--cl-surface);
+  border: 1px solid var(--cl-border);
+  border-radius: 1.1rem;
+  padding: 1.1rem 1.2rem;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  position: relative;
+  overflow: hidden;
+}
+
+.agenda-card::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+}
+
+.agenda-card.type-clinica::before { background: var(--cl-green); }
+.agenda-card.type-prepaid::before { background: #7c3aed; }
+.agenda-card.type-suplencia::before { background: #2563eb; }
+.agenda-card.type-actividad::before { background: var(--cl-gold); }
+
+.pill-type {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  display: inline-flex;
+  align-items: center;
+}
+
+.pill-clinica { background: var(--cl-green-soft); color: var(--cl-green-dark); }
+.pill-prepaid { background: #f3e8ff; color: #6d28d9; }
+.pill-suplencia { background: #dbeafe; color: #1d4ed8; }
+.pill-actividad { background: var(--cl-gold-soft); color: var(--cl-gold-dark); }
+
+/* ── Controles Segmentados y Píldoras Semanales ── */
+.segmented-toggle {
+  background: #e2e8f0;
+  padding: 0.25rem;
+  border-radius: 0.85rem;
+  display: inline-flex;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+}
+
+.segmented-toggle button {
+  border: none;
+  background: transparent;
+  color: #475569;
+  font-weight: 600;
+  font-size: 0.85rem;
+  padding: 0.42rem 0.92rem;
+  border-radius: 0.65rem;
+  transition: all 0.15s;
+}
+
+.segmented-toggle button.active {
+  background: #fff;
+  color: var(--cl-green-dark);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+}
+
+.week-day-pill {
+  border: 1px solid var(--cl-border);
+  background: #fff;
+  color: var(--cl-text);
+  border-radius: 0.85rem;
+  padding: 0.5rem 0.85rem;
+  text-align: center;
+  min-width: 72px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.week-day-pill:hover {
+  border-color: var(--cl-green);
+}
+
+.week-day-pill.active {
+  background: var(--cl-green-dark);
+  color: #fff;
+  border-color: var(--cl-green-dark);
+}
+
+/* ── Botones Institucionales ── */
+.btn-qr-scan {
+  background: linear-gradient(135deg, var(--cl-green) 0%, var(--cl-green-dark) 100%);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.88rem;
+  border: none;
+  border-radius: 0.75rem;
+  padding: 0.52rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  box-shadow: 0 4px 12px rgba(20, 90, 67, 0.25);
+  transition: all 0.15s;
+}
+
+.btn-qr-scan:hover {
+  background: linear-gradient(135deg, #196f53 0%, var(--cl-green) 100%);
+  color: #fff;
+}
+
+.btn-notify-coord {
+  border: 1.5px solid #cbd5e1;
+  background: #fff;
+  color: #334155;
+  font-weight: 600;
+  font-size: 0.84rem;
+  border-radius: 0.75rem;
+  padding: 0.48rem 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  transition: all 0.15s;
+}
+
+.btn-notify-coord:hover {
+  border-color: var(--cl-gold);
+  background: var(--cl-gold-soft);
+  color: var(--cl-gold-dark);
+}
+
+.btn-wa-direct {
+  background: #25D366;
+  color: #fff;
+  font-weight: 700;
+  border: none;
+  border-radius: 0.75rem;
+  padding: 0.6rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  text-decoration: none;
+  box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);
+}
+
+.btn-wa-direct:hover {
+  background: #1ebe5b;
+  color: #fff;
+}
+
+/* ── Mapa visual del salón (Clases de Pago — solo consulta) ── */
+.prepaid-session-card {
+  background: #fff;
+  border: 2px solid #e2e8f0;
+  border-radius: 1rem;
+  padding: 0.85rem 1rem;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: left;
+  width: 100%;
+}
+
+.prepaid-session-card:hover {
+  border-color: #c4b5fd;
+  background: #faf5ff;
+}
+
+.prepaid-session-card.active {
+  border-color: #7c3aed;
+  background: #f5f3ff;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.14);
+}
+
+.salon-stage {
+  background: linear-gradient(135deg, #0c3b2e, #145a43);
+  color: #fff;
+  border-radius: 0.85rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  margin-bottom: 1rem;
+}
+
+.salon-grid {
+  display: grid;
+  gap: 0.65rem;
+}
+
+@media (max-width: 576px) {
+  .salon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+.spot-tile {
+  border-radius: 0.9rem;
+  padding: 0.65rem 0.5rem;
+  text-align: center;
+  border: 2px solid transparent;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  min-height: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.spot-tile.spot-free {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+
+.spot-tile.spot-reserved {
+  background: #fef9c3;
+  border-color: #facc15;
+  color: #854d0e;
+}
+
+.spot-tile.spot-attended {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+  box-shadow: 0 4px 12px rgba(34, 197, 94, 0.18);
+}
+
+.spot-tile.spot-instructor {
+  background: linear-gradient(135deg, #0c3b2e, #145a43);
+  border-color: var(--cl-gold);
+  color: #fff;
+}
+
+.spot-tile.spot-empty {
+  background: transparent;
+  border-color: transparent;
+  pointer-events: none;
+}
+
+@media (max-width: 576px) {
+  .spot-tile.spot-empty {
+    display: none;
+  }
+}
+
+.spot-label {
+  font-weight: 800;
+  font-size: 0.86rem;
+  line-height: 1.1;
+}
+
+.spot-socio {
+  font-size: 0.72rem;
+  margin-top: 0.2rem;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Filas de alumnos y tarjetas de destinatarios ── */
+.student-row {
+  background: #fff;
+  border: 1px solid var(--cl-border);
+  border-radius: 0.9rem;
+  padding: 0.8rem 1rem;
+}
+
+.coord-recipient-box {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.85rem;
+  padding: 0.7rem 0.9rem;
+}
+
+/* ── Escáner QR de Pantalla Completa ── */
+.qr-fullscreen-overlay {
+  position: fixed;
+  inset: 0;
+  background: #0b1411;
+  color: #fff;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+}
+
+.qr-camera-box {
+  position: relative;
+  width: min(310px, 80vw);
+  height: min(310px, 80vw);
+  border-radius: 1.5rem;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background:
+    radial-gradient(circle at center, rgba(20, 90, 67, 0.22) 0%, rgba(11, 20, 17, 0.92) 75%),
+    repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 16px);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.qr-reader-mount {
+  position: absolute !important;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+:host ::ng-deep #instructor-qr-reader video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+}
+
+.qr-laser {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, #34d399, var(--cl-gold), #34d399, transparent);
+  box-shadow: 0 0 14px #34d399;
+  animation: scanLaser 2.2s ease-in-out infinite;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@keyframes scanLaser {
+  0%, 100% { top: 14%; }
+  50% { top: 84%; }
+}
+
+.qr-result-card {
+  border-radius: 1.25rem;
+  padding: 1.15rem 1.25rem;
+  transition: all 0.25s ease;
+}
+
+.qr-result-card.state-green {
+  background: linear-gradient(135deg, #065f46 0%, #047857 100%);
+  border: 2px solid #34d399;
+}
+
+.qr-result-card.state-blue {
+  background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+  border: 2px solid #60a5fa;
+}
+
+.qr-result-card.state-red {
+  background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 100%);
+  border: 2px solid #f87171;
+}
+
+/* ── Backdrop de Modales ── */
+.cl-modal-backdrop {
+  background: rgba(15, 23, 42, 0.58);
+  backdrop-filter: blur(4px);
+  z-index: 1060;
+}

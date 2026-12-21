@@ -12,11 +12,12 @@ import {
   UserPrepaidPackage,
 } from './prepaid-class.model';
 import { PrepaidInscribirWizardComponent } from './inscribir-wizard/prepaid-inscribir-wizard';
+import { InstructorRequestReviewModalComponent } from '../shared/instructor-request-review-modal/instructor-request-review-modal.component';
 
 @Component({
   selector: 'app-deportivo-clases-prepagadas',
   standalone: true,
-  imports: [CommonModule, FormsModule, NgSelectModule, PrepaidInscribirWizardComponent],
+  imports: [CommonModule, FormsModule, NgSelectModule, PrepaidInscribirWizardComponent, InstructorRequestReviewModalComponent],
   templateUrl: './deportivo-clases-prepagadas.html',
   styleUrls: ['./deportivo-clases-prepagadas.scss'],
 })
@@ -541,13 +542,57 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
       });
   }
 
+  layoutRows = signal<number>(0);
+
+  sessionGridCells = computed<AreaLayoutSpot[]>(() => {
+    const spots = this.sessionSpots();
+    const rows = this.layoutRows();
+    const cols = this.layoutColumns();
+    if (rows > 0 && cols > 0 && spots.length > 0) {
+      const byCoord = new Map<string, AreaLayoutSpot>();
+      for (const sp of spots) {
+        byCoord.set(`${sp.fila_index}:${sp.columna_index}`, sp);
+      }
+      const grid: AreaLayoutSpot[] = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const found = byCoord.get(`${r}:${c}`);
+          if (found) {
+            grid.push(found);
+          } else {
+            grid.push({
+              position_id: -(r * 100 + c + 1),
+              fila_index: r,
+              columna_index: c,
+              etiqueta: '',
+              tipo: 'vacio',
+              status: 'vacio',
+            });
+          }
+        }
+      }
+      return grid;
+    }
+    return spots;
+  });
+
+  eligibleEnrollmentsForReserve = computed(() =>
+    this.enrollments().filter(
+      (e) =>
+        e.payment_status === 'paid' &&
+        (e.status === 'active' || e.status === 'active_unused') &&
+        Number(e.remaining_classes || 0) > 0
+    )
+  );
+
   selectSession(session: PrepaidClassSession): void {
     this.selectedSession.set(session);
     this.selectedSpot.set(null);
     this.http.get<any>(`${this.apiUrl}/sesiones/${session.id}/lugares`).subscribe({
       next: (res) => {
         const data = res?.data;
-        this.layoutColumns.set(data?.layout?.columnas || 5);
+        this.layoutRows.set(Number(data?.layout?.filas || 0));
+        this.layoutColumns.set(Number(data?.layout?.columnas || 5));
         this.sessionSpots.set(data?.positions || []);
       },
       error: () => {},
@@ -560,6 +605,7 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     const userPkgId = this.reserveUserPkgId();
     if (!session || !spot || !userPkgId) return;
 
+    this.errorMessage.set(null);
     this.http
       .post<any>(`${this.apiUrl}/reservas`, {
         user_prepaid_package_id: Number(userPkgId),
@@ -571,7 +617,10 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
           this.successMessage.set(`Lugar ${spot.etiqueta} reservado (-1 clase)`);
           this.selectSession(session);
           const pkg = this.selectedPackage();
-          if (pkg) this.loadEnrollments(pkg.id);
+          if (pkg) {
+            this.loadSessions(pkg.id);
+            this.loadEnrollments(pkg.id);
+          }
         },
         error: (err) => this.errorMessage.set(err?.error?.message || 'Error al reservar lugar'),
       });
@@ -579,12 +628,16 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
 
   cancelSpotManual(reservationId: number): void {
     const session = this.selectedSession();
+    this.errorMessage.set(null);
     this.http.post<any>(`${this.apiUrl}/reservas/${reservationId}/cancelar`, {}).subscribe({
       next: () => {
         this.successMessage.set('Reserva cancelada (+1 clase devuelta al saldo)');
         if (session) this.selectSession(session);
         const pkg = this.selectedPackage();
-        if (pkg) this.loadEnrollments(pkg.id);
+        if (pkg) {
+          this.loadSessions(pkg.id);
+          this.loadEnrollments(pkg.id);
+        }
       },
       error: (err) => this.errorMessage.set(err?.error?.message || 'Error al cancelar'),
     });

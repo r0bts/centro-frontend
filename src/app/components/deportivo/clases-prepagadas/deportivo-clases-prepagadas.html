@@ -594,33 +594,61 @@
 
       <div class="col-md-8" *ngIf="selectedSession() as ses">
         <div class="card shadow-sm border-0 p-3 mb-3">
-          <h6 class="fw-bold mb-2">Mapa Real de Lugares ({{ ses.session_date }})</h6>
-          <div class="spot-grid" [style.gridTemplateColumns]="'repeat(' + layoutColumns() + ', 1fr)'">
-            <div
-              *ngFor="let spot of sessionSpots()"
-              class="spot-cell"
-              [ngClass]="spot.status"
-              [class.selected]="selectedSpot()?.position_id === spot.position_id"
-              (click)="spot.tipo === 'lugar' && selectedSpot.set(spot)"
-            >
-              <div class="fw-bold">{{ spot.etiqueta }}</div>
-              <div style="font-size: 0.68rem;">{{ spot.status }}</div>
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <h6 class="fw-bold mb-0">Mapa Real de Lugares ({{ ses.session_date }} · {{ formatTime(ses.start_time) }})</h6>
+            <div class="d-flex gap-2 small">
+              <span class="badge bg-success-subtle text-success border border-success-subtle">● Presente QR</span>
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">● Reservado</span>
+              <span class="badge bg-light text-secondary border">● Disponible</span>
             </div>
+          </div>
+          <div class="spot-grid" [style.gridTemplateColumns]="'repeat(' + layoutColumns() + ', minmax(0, 1fr))'">
+            <ng-container *ngFor="let spot of sessionGridCells()">
+              <div
+                *ngIf="spot.tipo === 'vacio'"
+                class="spot-cell"
+                style="visibility: hidden; pointer-events: none;"
+              ></div>
+              <div
+                *ngIf="spot.tipo !== 'vacio'"
+                class="spot-cell"
+                [ngClass]="spot.status"
+                [class.selected]="selectedSpot()?.position_id === spot.position_id"
+                (click)="spot.tipo === 'lugar' && selectedSpot.set(spot)"
+              >
+                <div class="fw-bold">{{ spot.etiqueta }}</div>
+                <div *ngIf="spot.tipo === 'instructor'" style="font-size: 0.68rem;">Instructor</div>
+                <div *ngIf="spot.tipo === 'lugar'" class="text-truncate px-1" style="font-size: 0.70rem;">
+                  {{ spot.socio_name || 'Disponible' }}
+                </div>
+                <div *ngIf="spot.tipo === 'lugar'" style="font-size: 0.64rem; opacity: 0.85;">
+                  {{ spot.status === 'attended' ? 'Presente QR' : (spot.status === 'reserved' ? 'Reservado' : 'Libre') }}
+                </div>
+              </div>
+            </ng-container>
           </div>
         </div>
 
         <div class="card shadow-sm border-0 p-3" *ngIf="selectedSpot() as sp">
-          <h6 class="fw-bold mb-2">Acción Manual — Lugar {{ sp.etiqueta }}</h6>
+          <h6 class="fw-bold mb-2">
+            Acción Administrativa — Lugar {{ sp.etiqueta }}
+            <span *ngIf="sp.socio_name" class="text-primary fw-normal">· {{ sp.socio_name }} ({{ sp.membership_number || 'Socio' }})</span>
+          </h6>
           <div *ngIf="sp.status === 'available'" class="d-flex gap-2 align-items-center">
             <select class="form-select form-select-sm" [ngModel]="reserveUserPkgId()" (ngModelChange)="reserveUserPkgId.set($event)">
-              <option [ngValue]="null">Selecciona socio con saldo...</option>
-              <option *ngFor="let e of enrollments()" [ngValue]="e.id">Socio #{{ e.socio_id }} ({{ e.remaining_classes }}/{{ e.total_classes }})</option>
+              <option [ngValue]="null">Selecciona socio pagado con saldo...</option>
+              <option *ngFor="let e of eligibleEnrollmentsForReserve()" [ngValue]="e.id">
+                {{ e.full_name || ('Socio #' + e.socio_id) }} ({{ e.entityid || e.membership_number }}) — {{ e.remaining_classes }}/{{ e.total_classes }} clases
+              </option>
             </select>
-            <button class="btn btn-primary btn-sm text-nowrap" (click)="reserveSpotManual()">Reservar (-1)</button>
+            <button class="btn btn-primary btn-sm text-nowrap" [disabled]="!reserveUserPkgId()" (click)="reserveSpotManual()">Reservar (-1)</button>
           </div>
           <div *ngIf="sp.reservation_id" class="d-flex gap-2">
             <button *ngIf="sp.status === 'reserved'" class="btn btn-success btn-sm" (click)="markAttendanceManual(sp.reservation_id!)">Marcar Asistencia</button>
-            <button class="btn btn-outline-danger btn-sm" (click)="cancelSpotManual(sp.reservation_id!)">Cancelar (+1 clase)</button>
+            <button *ngIf="sp.status === 'reserved'" class="btn btn-outline-danger btn-sm" (click)="cancelSpotManual(sp.reservation_id!)">Cancelar (+1 clase)</button>
+            <span *ngIf="sp.status === 'attended'" class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+              <i class="bi bi-check-circle-fill me-1"></i>Asistencia ya registrada
+            </span>
           </div>
         </div>
       </div>
@@ -890,4 +918,6 @@
       </div>
     </div>
   </div>
+
+  <app-instructor-request-review-modal (resolved)="loadPackages()" />
 </div>

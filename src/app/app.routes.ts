@@ -35,6 +35,28 @@ export const routes: Routes = [
     redirectTo: '/tutor-portal/login',
     pathMatch: 'full'
   },
+  // ── Portal Aislado de Instructores (Opción 3: fuera del shell Arzsuite) ──
+  {
+    path: 'instructor-portal/login',
+    loadComponent: () =>
+      import('./components/instructor-portal/login/instructor-portal-login.component').then(
+        m => m.InstructorPortalLoginComponent
+      ),
+    canActivate: [() => import('./guards/instructor-auth.guard').then(m => m.instructorLoginGuard)]
+  },
+  {
+    path: 'instructor-portal',
+    redirectTo: '/instructor-portal/agenda',
+    pathMatch: 'full'
+  },
+  {
+    path: 'instructor-portal/:tab',
+    loadComponent: () =>
+      import('./components/instructor-portal/shell/instructor-portal-shell.component').then(
+        m => m.InstructorPortalShellComponent
+      ),
+    canActivate: [() => import('./guards/instructor-auth.guard').then(m => m.instructorAuthGuard)]
+  },
   {
     path: 'pase-salida/:token',
     loadComponent: () => import('./components/pickup-pass-view/pickup-pass-view').then(m => m.PickupPassViewComponent)

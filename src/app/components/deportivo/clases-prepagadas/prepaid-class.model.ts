@@ -49,6 +49,9 @@ export interface AreaLayoutSpot {
   status: 'available' | 'reserved' | 'attended' | 'instructor' | 'vacio';
   reservation_id?: number | null;
   socio_id?: number | null;
+  socio_name?: string | null;
+  membership_number?: string | null;
+  attended_at?: string | null;
 }
 
 export interface UserPrepaidPackage {

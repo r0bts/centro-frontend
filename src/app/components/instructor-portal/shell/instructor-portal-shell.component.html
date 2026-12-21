@@ -1,0 +1,1687 @@
+<div class="inst-portal-root">
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       CABECERA SUPERIOR (Logo Centro Libanés + Nav Tablet/PC + Avatar Menú)
+       ══════════════════════════════════════════════════════════════════════ -->
+  <header class="cl-topbar py-2 px-3">
+    <div class="container-xl d-flex align-items-center justify-content-between gap-2">
+      <!-- Marca Institucional -->
+      <div class="d-flex align-items-center gap-2" role="button" (click)="switchTab('agenda')">
+        <img
+          src="assets/images/logo-centro-libanes.png"
+          alt="Centro Libanés"
+          class="cl-brand-logo"
+          onerror="this.style.display='none'"
+        />
+        <div>
+          <div class="fw-bold lh-sm" style="font-size: 0.98rem;">Portal de Instructores</div>
+          <div class="text-white-50" style="font-size: 0.74rem;">
+            Centro Libanés · {{ profile()?.location_name || 'Coordinación Deportiva' }}
+          </div>
+        </div>
+      </div>
+
+      <!-- Navegación Principal en Tablet / Escritorio (4 secciones) -->
+      <nav class="cl-desktop-nav d-none d-md-flex align-items-center gap-1">
+        <button type="button" class="nav-btn" [class.active]="activeTab() === 'agenda'" (click)="switchTab('agenda')">
+          <i class="bi bi-calendar2-week"></i> Agenda y Horario
+        </button>
+        <button type="button" class="nav-btn" [class.active]="activeTab() === 'clinicas'" (click)="switchTab('clinicas')">
+          <i class="bi bi-trophy"></i> Mis Clínicas
+        </button>
+        <button type="button" class="nav-btn" [class.active]="activeTab() === 'clases-pago'" (click)="switchTab('clases-pago')">
+          <i class="bi bi-ticket-perforated"></i> Clases de Pago
+        </button>
+        <button type="button" class="nav-btn" [class.active]="activeTab() === 'actividades'" (click)="switchTab('actividades')">
+          <i class="bi bi-person-arms-up"></i> Mis Actividades
+        </button>
+      </nav>
+
+      <!-- Botón Rápido Mis Avisos + Avatar con Menú Desplegable -->
+      <div class="d-flex align-items-center gap-2">
+        <button
+          type="button"
+          class="btn btn-sm btn-top-avisos position-relative rounded-pill px-3 py-1"
+          (click)="openMisAvisosFromDropdown()"
+          title="Ver estatus de mis avisos enviados a Coordinación"
+        >
+          <i class="bi bi-send-exclamation me-1"></i>
+          <span class="d-none d-lg-inline small fw-semibold">Mis Avisos</span>
+          @if (pendingCount() > 0) {
+            <span class="badge rounded-pill bg-warning text-dark ms-1">{{ pendingCount() }}</span>
+          }
+        </button>
+
+        <div class="position-relative avatar-dropdown-wrap">
+          <button
+            type="button"
+            class="avatar-trigger"
+            (click)="toggleAvatarMenu($event)"
+            [attr.aria-expanded]="showAvatarMenu()"
+          >
+            <span class="avatar-circle">{{ initials() }}</span>
+            <div class="d-none d-sm-block text-start lh-1">
+              <div class="fw-semibold" style="font-size: 0.84rem;">
+                {{ profile()?.full_name || profile()?.username }}
+              </div>
+              <small class="text-white-50" style="font-size: 0.7rem;">
+                {{ profile()?.specialty || (profile()?.is_super_admin ? 'Super Admin' : 'Instructor') }}
+                @if (profile()?.number_employee) {
+                  · #{{ profile()?.number_employee }}
+                }
+              </small>
+            </div>
+            <i class="bi bi-chevron-down small opacity-75"></i>
+          </button>
+
+          @if (showAvatarMenu()) {
+            <div class="avatar-dropdown-menu">
+              <div class="px-3 py-2 border-bottom mb-1">
+                <div class="fw-bold text-dark">{{ profile()?.full_name || profile()?.username }}</div>
+                <div class="small text-muted">
+                  {{ profile()?.specialty ? 'Instructor de ' + profile()?.specialty : (profile()?.is_super_admin ? 'Super Administrador' : 'Instructor Deportivo') }}
+                </div>
+                <span class="badge bg-success-subtle text-success-emphasis mt-1">
+                  {{ profile()?.location_name || 'Centro Libanés' }}
+                  @if (profile()?.number_employee) {
+                    · Colaborador #{{ profile()?.number_employee }}
+                  }
+                </span>
+              </div>
+
+              <button type="button" class="dropdown-item" (click)="openAvisoModal()">
+                <i class="bi bi-megaphone me-2 text-warning-emphasis"></i>Avisar Cambio / Ausencia
+              </button>
+              <button type="button" class="dropdown-item" (click)="openMisAvisosFromDropdown()">
+                <i class="bi bi-clock-history me-2 text-primary"></i>Mis Avisos a Coordinación
+                @if (pendingCount() > 0) {
+                  <span class="badge rounded-pill bg-warning text-dark ms-auto">{{ pendingCount() }}</span>
+                }
+              </button>
+              <button type="button" class="dropdown-item" (click)="openProfileFromDropdown()">
+                <i class="bi bi-person-gear me-2 text-success"></i>Mi Perfil y Contraseña
+              </button>
+
+              <hr class="my-1 opacity-25" />
+
+              <button type="button" class="dropdown-item text-danger fw-semibold" (click)="logout()">
+                <i class="bi bi-box-arrow-right me-2"></i>Cerrar Sesión
+              </button>
+            </div>
+          }
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       CONTENIDO PRINCIPAL
+       ══════════════════════════════════════════════════════════════════════ -->
+  <main class="container-xl py-3 py-md-4">
+
+    @if (isLoading()) {
+      <div class="text-center py-5">
+        <div class="spinner-border text-success"></div>
+        <div class="small text-muted mt-2">Cargando tu agenda e información deportiva...</div>
+      </div>
+    } @else {
+
+      <!-- ──────────────────────────────────────────────────────────────────
+           SECCIÓN 1: MI AGENDA DE HOY + HORARIO SEMANAL (Lunes a Domingo)
+           ────────────────────────────────────────────────────────────────── -->
+      @if (activeTab() === 'agenda') {
+        <section class="section-fade">
+          <!-- Saludo y Acciones Superiores -->
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h4 class="fw-bold mb-0" style="color: var(--cl-green-dark);">Hola, {{ greetingName() }}</h4>
+              <small class="text-muted">
+                {{ todayDayLabel() }} · Tienes
+                <strong>{{ todayTimelineItems().length }} sesiones programadas</strong> hoy
+                @if (todaySubstitutionsCount() > 0) {
+                  <span>({{ todaySubstitutionsCount() }} {{ todaySubstitutionsCount() === 1 ? 'suplencia' : 'suplencias' }})</span>
+                }
+              </small>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" class="btn-notify-coord" (click)="openAvisoModal()">
+                <i class="bi bi-person-exclamation text-warning-emphasis"></i> Avisar Cambio a Coordinación
+              </button>
+
+              <div class="segmented-toggle">
+                <button type="button" [class.active]="agendaMode() === 'hoy'" (click)="switchAgendaMode('hoy')">
+                  <i class="bi bi-sun me-1"></i>Hoy
+                </button>
+                <button type="button" [class.active]="agendaMode() === 'semana'" (click)="switchAgendaMode('semana')">
+                  <i class="bi bi-calendar3-week me-1"></i>Horario Semanal
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Avisos Destacados: Suplencias, Cambios de Cancha y Solicitudes Pendientes -->
+          @if ((agendaData()?.notices?.length || 0) > 0) {
+            <div class="row g-2 mb-4">
+              @for (n of agendaData().notices.slice(0, 3); track $index) {
+                <div class="col-12 col-lg-4">
+                  @if (n.type === 'suplencia') {
+                    <div class="notice-banner suplencia d-flex align-items-start gap-3 h-100">
+                      <div class="rounded-circle bg-primary bg-opacity-10 text-primary p-2 d-flex">
+                        <i class="bi bi-arrow-left-right fs-5"></i>
+                      </div>
+                      <div class="small">
+                        <div class="fw-bold text-primary-emphasis">{{ n.title }}</div>
+                        <div class="text-secondary mt-1">{{ n.message }}</div>
+                      </div>
+                    </div>
+                  } @else if (n.type === 'cancha') {
+                    <div class="notice-banner cancha d-flex align-items-start gap-3 h-100">
+                      <div class="rounded-circle bg-warning bg-opacity-10 text-warning-emphasis p-2 d-flex">
+                        <i class="bi bi-geo-alt-fill fs-5"></i>
+                      </div>
+                      <div class="small">
+                        <div class="fw-bold text-warning-emphasis">{{ n.title }}</div>
+                        <div class="text-secondary mt-1">{{ n.message }}</div>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="notice-banner pendiente d-flex align-items-start gap-3 h-100">
+                      <div class="rounded-circle bg-warning bg-opacity-25 text-dark p-2 d-flex">
+                        <i class="bi bi-hourglass-split fs-5"></i>
+                      </div>
+                      <div class="small flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center gap-1">
+                          <span class="fw-bold text-dark">{{ n.title }}</span>
+                          <span class="badge bg-warning text-dark">Pendiente</span>
+                        </div>
+                        <div class="text-secondary mt-1">{{ n.message }}</div>
+                        <button
+                          type="button"
+                          class="btn btn-link btn-sm p-0 mt-1 fw-semibold text-decoration-none"
+                          (click)="openMisAvisosFromDropdown()"
+                        >
+                          Ver detalle / abrir WhatsApp →
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          }
+
+          <!-- SUBVISTA A: LÍNEA DE TIEMPO DE HOY -->
+          @if (agendaMode() === 'hoy') {
+            <div class="d-flex flex-column gap-3">
+              @for (item of todayTimelineItems(); track $index) {
+                @if (item.entryType === 'clinic') {
+                  <div class="agenda-card" [ngClass]="item.cardClass">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-bold fs-6 text-dark">
+                          <i class="bi bi-clock me-1" [ngClass]="item.isSub ? 'text-primary' : 'text-success'"></i>
+                          {{ item.startTime || 'Horario' }}{{ item.endTime ? ' – ' + item.endTime : '' }}
+                        </span>
+                        <span class="pill-type" [ngClass]="item.pillClass">{{ item.pillLabel }}</span>
+                        @if (item.raw.has_pending_request) {
+                          <span class="badge bg-warning text-dark">Aviso Pendiente</span>
+                        }
+                      </div>
+                      @if (item.isSub && item.raw.titular_name) {
+                        <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3 py-1">
+                          Titular: {{ item.raw.titular_name }}
+                        </span>
+                      } @else {
+                        <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-1">
+                          <i class="bi bi-people-fill me-1"></i>{{ item.raw.current_enrolled_count || 0 }} / {{ item.raw.max_capacity || 0 }} inscritos
+                        </span>
+                      }
+                    </div>
+
+                    <h5 class="fw-bold mb-1">{{ item.raw.name }}</h5>
+                    <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
+                      <span><i class="bi bi-building me-1"></i>{{ item.raw.location_name || 'Centro Libanés' }}</span>
+                      <span>
+                        <i class="bi bi-pin-map-fill me-1" [ngClass]="item.isSub ? 'text-primary' : 'text-success'"></i>
+                        {{ item.raw.active_substitution?.substitute_area_name || item.raw.area_name || 'Área asignada' }}
+                      </span>
+                      <span>
+                        <i class="bi bi-calendar-range me-1"></i>Ciclo {{ item.raw.current_cycle || 1 }}:
+                        {{ item.raw.start_date }} – {{ item.raw.end_date }}
+                      </span>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn-qr-scan" (click)="openClinicQrScanner(item.raw)">
+                        <i class="bi bi-qr-code-scan"></i> Pasar Lista QR
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline-secondary btn-sm rounded-3 fw-semibold px-3"
+                        (click)="openClinicDetail(item.raw.id)"
+                      >
+                        <i class="bi bi-list-ul me-1"></i>Ver Alumnos ({{ item.raw.current_enrolled_count || 0 }})
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-notify-coord ms-md-auto"
+                        (click)="openAvisoModal('clinic', item.raw.id)"
+                      >
+                        <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
+                      </button>
+                    </div>
+                  </div>
+                } @else if (item.entryType === 'prepaid') {
+                  <div class="agenda-card" [ngClass]="item.cardClass">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-bold fs-6 text-dark">
+                          <i class="bi bi-clock me-1" style="color: #7c3aed;"></i>
+                          {{ item.startTime }} – {{ item.endTime }}
+                        </span>
+                        <span class="pill-type" [ngClass]="item.pillClass">
+                          <i class="bi bi-ticket-perforated-fill me-1"></i>{{ item.pillLabel }}
+                        </span>
+                      </div>
+                      <span class="badge rounded-pill px-3 py-1" style="background: #f3e8ff; color: #6d28d9;">
+                        <i class="bi bi-grid-3x2-gap-fill me-1"></i>{{ item.raw.booked_count || 0 }} / {{ item.raw.max_capacity || 0 }} lugares reservados
+                      </span>
+                    </div>
+
+                    <h5 class="fw-bold mb-1">{{ item.raw.package_name }}</h5>
+                    <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
+                      <span><i class="bi bi-building me-1"></i>{{ item.raw.location_name || 'Centro Libanés' }}</span>
+                      <span>
+                        <i class="bi bi-pin-map-fill me-1" style="color: #7c3aed;"></i>{{ item.raw.area_name || 'Salón asignado' }}
+                      </span>
+                      <span><i class="bi bi-shield-check me-1"></i>Solo el socio reserva lugar · Entrada 100% QR</span>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn-qr-scan" (click)="openPrepaidQrScanner(item.raw)">
+                        <i class="bi bi-qr-code-scan"></i> Escanear QR (Entrada)
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline-secondary btn-sm rounded-3 fw-semibold px-3"
+                        (click)="openPrepaidMapFromAgenda(item.raw.session_id)"
+                      >
+                        <i class="bi bi-grid-3x2-gap me-1"></i>Ver Mapa de Lugares ({{ item.raw.booked_count || 0 }}/{{ item.raw.max_capacity || 0 }})
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-notify-coord ms-md-auto"
+                        (click)="openAvisoModal('prepaid_session', item.raw.session_id)"
+                      >
+                        <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
+                      </button>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="agenda-card type-actividad">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                      <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <span class="fw-bold fs-6 text-dark">
+                          <i class="bi bi-clock me-1 text-warning-emphasis"></i>
+                          {{ item.startTime }} – {{ item.endTime }}
+                        </span>
+                        <span class="pill-type pill-actividad">{{ item.pillLabel }}</span>
+                        @if (item.raw.sub_area_name) {
+                          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                            <i class="bi bi-exclamation-circle me-1"></i>Área reasignada hoy
+                          </span>
+                        }
+                      </div>
+                    </div>
+
+                    <h5 class="fw-bold mb-1">
+                      {{ item.raw.actividad_nombre || 'Actividad Deportiva' }}
+                      @if (item.raw.equipo_nombre) {
+                        <span>— {{ item.raw.equipo_nombre }}</span>
+                      }
+                    </h5>
+                    <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
+                      <span><i class="bi bi-building me-1"></i>{{ profile()?.location_name || 'Centro Libanés' }}</span>
+                      @if (item.raw.sub_area_name) {
+                        <span class="fw-semibold text-dark">
+                          <i class="bi bi-pin-map-fill me-1 text-warning-emphasis"></i>{{ item.raw.sub_area_name }}
+                          @if (item.raw.area_name || item.raw.lugar) {
+                            <del class="text-muted fw-normal ms-1">({{ item.raw.area_name || item.raw.lugar }})</del>
+                          }
+                        </span>
+                      } @else {
+                        <span>
+                          <i class="bi bi-pin-map-fill me-1"></i>{{ item.raw.area_name || item.raw.lugar || 'Área deportiva' }}
+                        </span>
+                      }
+                      <span><i class="bi bi-calendar-week me-1"></i>{{ dayShortName(item.raw.dia_semana) }}</span>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        class="btn-notify-coord"
+                        (click)="openAvisoModal('schedule', item.raw.id)"
+                      >
+                        <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
+                      </button>
+                    </div>
+                  </div>
+                }
+              }
+
+              @if (todayTimelineItems().length === 0) {
+                <div class="card border-0 shadow-sm rounded-4 p-4 text-center">
+                  <i class="bi bi-calendar2-check fs-1 text-success"></i>
+                  <h6 class="fw-bold mt-2 mb-1">Sin sesiones programadas para hoy</h6>
+                  <p class="small text-muted mb-3">
+                    Consulta tu calendario completo de Lunes a Domingo o revisa tus Clínicas y Clases de Pago.
+                  </p>
+                  <div>
+                    <button type="button" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold" (click)="switchAgendaMode('semana')">
+                      <i class="bi bi-calendar3-week me-1"></i>Ver mi Horario Semanal
+                    </button>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- SUBVISTA B: HORARIO SEMANAL COMPLETO (LUNES A DOMINGO) -->
+          @if (agendaMode() === 'semana') {
+            <div>
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="small text-muted fw-semibold">
+                  Semana del <strong>{{ agendaData().week_start }}</strong> al <strong>{{ agendaData().week_end }}</strong>
+                </div>
+                <div class="btn-group btn-group-sm">
+                  <button type="button" class="btn btn-outline-secondary" (click)="shiftWeek(-1)">
+                    <i class="bi bi-chevron-left"></i> Semana ant.
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary" (click)="resetToCurrentWeek()">
+                    Semana actual
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary" (click)="shiftWeek(1)">
+                    Sig. semana <i class="bi bi-chevron-right"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 7 Píldoras de Día (Lun - Dom) -->
+              <div class="d-flex gap-2 overflow-auto pb-2 mb-3">
+                @for (wd of agendaData().week_days || []; track wd.date) {
+                  <button
+                    type="button"
+                    class="week-day-pill"
+                    [class.active]="selectedWeekDate() ? selectedWeekDate() === wd.date : wd.is_today"
+                    (click)="selectWeekDayPill(wd.date)"
+                  >
+                    <div class="small opacity-75">{{ wd.day_short }}</div>
+                    <div class="fw-bold">{{ wd.day_num }}</div>
+                    <div class="mt-1" style="font-size: 0.68rem;">
+                      {{ wd.items?.length || 0 }} {{ (wd.items?.length || 0) === 1 ? 'clase' : 'clases' }}
+                    </div>
+                  </button>
+                }
+              </div>
+
+              <!-- Tabla Resumen Semanal Unificado -->
+              <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+                <div class="card-header bg-white py-3 px-4 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                  <div class="fw-bold">
+                    <i class="bi bi-grid-3x3-gap me-2 text-success"></i>Resumen Semanal Unificado (Lunes a Domingo)
+                  </div>
+                  <div class="d-flex flex-wrap gap-2 small">
+                    <span class="badge rounded-pill pill-clinica">● Clínicas</span>
+                    <span class="badge rounded-pill pill-prepaid">● Clases de Pago</span>
+                    <span class="badge rounded-pill pill-actividad">● Actividades / Equipos</span>
+                    <span class="badge rounded-pill pill-suplencia">● Suplencias</span>
+                  </div>
+                </div>
+
+                <div class="table-responsive">
+                  <table class="table align-middle mb-0">
+                    <thead class="table-light small text-uppercase text-muted">
+                      <tr>
+                        <th style="min-width: 120px;">Día</th>
+                        <th style="min-width: 120px;">Horario</th>
+                        <th>Programa / Grupo</th>
+                        <th style="min-width: 140px;">Tipo / Estatus</th>
+                        <th style="min-width: 170px;">Sede y Cancha</th>
+                      </tr>
+                    </thead>
+                    <tbody class="small">
+                      @for (wd of agendaData().week_days || []; track wd.date) {
+                        @if (!selectedWeekDate() || selectedWeekDate() === wd.date) {
+                          <tr [class.table-success]="wd.is_today">
+                            <td class="fw-bold" [class.text-success]="wd.is_today" [class.text-muted]="!wd.items?.length">
+                              {{ wd.day_name }}
+                              @if (wd.is_today) {
+                                <span class="d-block small fw-semibold">(Hoy)</span>
+                              }
+                            </td>
+
+                            @if (!wd.items?.length) {
+                              <td colspan="4" class="text-muted fst-italic">
+                                Sin actividades, clases de pago ni clínicas asignadas
+                              </td>
+                            } @else {
+                              <td>
+                                @for (it of wd.items; track $index) {
+                                  <div class="py-1">{{ it.start_time ? (it.start_time + (it.end_time ? ' – ' + it.end_time : '')) : 'Por definir' }}</div>
+                                }
+                              </td>
+                              <td>
+                                @for (it of wd.items; track $index) {
+                                  <div class="py-1">
+                                    <strong>{{ it.title }}</strong>
+                                    @if (it.subtitle) {
+                                      <span class="text-muted ms-1">({{ it.subtitle }})</span>
+                                    }
+                                    @if (it.has_pending) {
+                                      <span class="badge bg-warning text-dark ms-1">Aviso Pendiente</span>
+                                    }
+                                  </div>
+                                }
+                              </td>
+                              <td>
+                                @for (it of wd.items; track $index) {
+                                  <div class="py-1">
+                                    <span
+                                      class="pill-type"
+                                      [class.pill-clinica]="it.kind === 'clinica'"
+                                      [class.pill-prepaid]="it.kind === 'prepaid'"
+                                      [class.pill-suplencia]="it.kind === 'suplencia'"
+                                      [class.pill-actividad]="it.kind === 'actividad'"
+                                    >
+                                      {{ it.badge }}
+                                    </span>
+                                  </div>
+                                }
+                              </td>
+                              <td>
+                                @for (it of wd.items; track $index) {
+                                  <div class="py-1 text-secondary">
+                                    {{ it.location ? it.location + ' · ' : '' }}{{ it.area || 'Área deportiva' }}
+                                    @if (it.area_change) {
+                                      <span title="Cancha reasignada">⚠️</span>
+                                    }
+                                  </div>
+                                }
+                              </td>
+                            }
+                          </tr>
+                        }
+                      }
+                    </tbody>
+                  </table>
+                </div>
+
+                @if (selectedWeekDate()) {
+                  <div class="card-footer bg-light border-top text-center py-2">
+                    <button type="button" class="btn btn-link btn-sm text-decoration-none fw-semibold" (click)="selectedWeekDate.set('')">
+                      Mostrar los 7 días de la semana
+                    </button>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- ──────────────────────────────────────────────────────────────────
+           SECCIÓN 2: MIS CLÍNICAS + PADRÓN DEL CICLO (CERO COSTOS) + QR
+           ────────────────────────────────────────────────────────────────── -->
+      @if (activeTab() === 'clinicas') {
+        <section class="section-fade">
+          @if (isLoadingClinicDetail()) {
+            <div class="text-center py-5">
+              <div class="spinner-border text-success"></div>
+              <div class="small text-muted mt-2">Cargando padrón de alumnos del ciclo...</div>
+            </div>
+          } @else if (!selectedClinicDetail()) {
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <div>
+                <h4 class="fw-bold mb-0" style="color: var(--cl-green-dark);">Mis Clínicas Asignadas</h4>
+                <small class="text-muted">
+                  Consulta tus alumnos del ciclo actual, pasa lista QR o envía aviso a tu coordinador
+                </small>
+              </div>
+              <div class="segmented-toggle">
+                <button
+                  type="button"
+                  [class.active]="clinicsFilter() === 'active'"
+                  (click)="setClinicsFilter('active')"
+                >
+                  Vigentes ({{ activeClinicsList().length }})
+                </button>
+                <button
+                  type="button"
+                  [class.active]="clinicsFilter() === 'substitutions'"
+                  (click)="setClinicsFilter('substitutions')"
+                >
+                  Suplencias ({{ subClinicsList().length }})
+                </button>
+              </div>
+            </div>
+
+            <div class="row g-3">
+              @for (c of displayedClinics(); track c.id) {
+                <div class="col-12 col-md-6">
+                  <div
+                    class="agenda-card h-100 d-flex flex-column justify-content-between"
+                    [ngClass]="c.is_substitute ? 'type-suplencia' : 'type-clinica'"
+                  >
+                    <div>
+                      <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        @if (c.is_substitute) {
+                          <span class="pill-type pill-suplencia">Suplencia Autorizada · Ciclo {{ c.current_cycle || 1 }}</span>
+                          <span class="badge bg-primary rounded-pill">Cobertura activa</span>
+                        } @else {
+                          <span class="pill-type pill-clinica">Titular · Ciclo Activo {{ c.current_cycle || 1 }}</span>
+                          <span class="badge bg-success rounded-pill">
+                            {{ c.status === 'ongoing' ? 'En curso' : (c.status === 'upcoming' ? 'Próxima' : c.status) }}
+                          </span>
+                        }
+                      </div>
+
+                      <h5 class="fw-bold mb-1">{{ c.name }}</h5>
+                      <p class="text-muted small mb-2">
+                        @if (c.is_substitute && c.titular_name) {
+                          <span>Titular: {{ c.titular_name }} · </span>
+                        } @else if (c.activity_name) {
+                          <span>{{ c.activity_name }} · </span>
+                        }
+                        {{ c.location_name || 'Centro Libanés' }} · <strong>{{ c.area_name || 'Área asignada' }}</strong>
+                      </p>
+
+                      <div class="small text-secondary mb-3">
+                        @if (c.is_substitute && c.sub_start_date) {
+                          <div>
+                            <i class="bi bi-calendar-check me-1"></i>
+                            <strong>Periodo de cobertura:</strong> {{ c.sub_start_date }} al {{ c.sub_end_date }}
+                          </div>
+                        } @else {
+                          <div>
+                            <i class="bi bi-calendar-event me-1"></i>
+                            <strong>Vigencia Ciclo {{ c.current_cycle || 1 }}:</strong> {{ c.start_date }} al {{ c.end_date }}
+                          </div>
+                        }
+                        <div>
+                          <i class="bi bi-clock me-1"></i>
+                          <strong>Horario:</strong> {{ c.days_of_week || 'Por definir' }} ·
+                          {{ fmtTime(c.start_time) }}{{ c.end_time ? ' a ' + fmtTime(c.end_time) : '' }}
+                        </div>
+
+                        <div class="mt-2">
+                          <div class="d-flex justify-content-between small fw-semibold mb-1">
+                            <span>Ocupación del Ciclo {{ c.current_cycle || 1 }}</span>
+                            <span>{{ c.current_enrolled_count || 0 }} / {{ c.max_capacity || 0 }} alumnos habilitados</span>
+                          </div>
+                          <div class="progress" style="height: 7px;">
+                            <div
+                              class="progress-bar"
+                              [ngClass]="c.is_substitute ? 'bg-primary' : 'bg-success'"
+                              [style.width.%]="occupationPercent(c.current_enrolled_count, c.max_capacity)"
+                            ></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+                      <button
+                        type="button"
+                        class="btn-qr-scan flex-grow-1 justify-content-center"
+                        (click)="openClinicQrScanner(c)"
+                      >
+                        <i class="bi bi-qr-code-scan"></i> Escanear QR
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-outline-dark rounded-3 fw-semibold"
+                        (click)="openClinicDetail(c.id)"
+                      >
+                        <i class="bi bi-people me-1"></i>Alumnos ({{ c.current_enrolled_count || 0 }})
+                      </button>
+                      <button
+                        type="button"
+                        class="btn-notify-coord w-100 justify-content-center mt-1"
+                        (click)="openAvisoModal('clinic', c.id)"
+                      >
+                        <i class="bi bi-person-exclamation"></i> Avisar Cambio de Profesor a Coordinación
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              }
+
+              @if (displayedClinics().length === 0) {
+                <div class="col-12">
+                  <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+                    <i class="bi bi-trophy fs-2 mb-2 text-secondary"></i>
+                    <div>
+                      {{ clinicsFilter() === 'substitutions'
+                        ? 'No tienes suplencias activas de clínicas en este momento.'
+                        : 'No tienes clínicas titulares vigentes asignadas.' }}
+                    </div>
+                  </div>
+                </div>
+              }
+            </div>
+          } @else {
+            <!-- Subvista Detalle de Alumnos Inscritos del Ciclo (CERO COSTOS, SIN CHECK MANUAL) -->
+            <button
+              type="button"
+              class="btn btn-sm btn-link text-decoration-none ps-0 mb-2 fw-semibold text-secondary"
+              (click)="closeClinicDetail()"
+            >
+              <i class="bi bi-arrow-left me-1"></i>Volver a Mis Clínicas
+            </button>
+
+            <div class="card border-0 shadow-sm rounded-4 p-3 p-md-4 mb-3">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                  <span class="pill-type pill-clinica mb-1 d-inline-block">
+                    Ciclo Activo {{ selectedClinicDetail().clinic?.current_cycle || 1 }} ·
+                    {{ selectedClinicDetail().clinic?.start_date }} – {{ selectedClinicDetail().clinic?.end_date }}
+                  </span>
+                  <h4 class="fw-bold mb-1">{{ selectedClinicDetail().clinic?.name }}</h4>
+                  <div class="small text-muted">
+                    {{ selectedClinicDetail().clinic?.location_name || 'Centro Libanés' }} ·
+                    {{ selectedClinicDetail().clinic?.area_name || 'Área asignada' }} ·
+                    {{ selectedClinicDetail().clinic?.days_of_week || '' }}
+                    ({{ fmtTime(selectedClinicDetail().clinic?.start_time) }} – {{ fmtTime(selectedClinicDetail().clinic?.end_time) }})
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    class="btn-notify-coord"
+                    (click)="openAvisoModal('clinic', selectedClinicDetail().clinic?.id)"
+                  >
+                    <i class="bi bi-person-exclamation"></i> Avisar Cambio
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-qr-scan"
+                    (click)="openClinicQrScanner(selectedClinicDetail().clinic)"
+                  >
+                    <i class="bi bi-qr-code-scan"></i> Abrir Escáner QR
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3 KPIs de Asistencia del Ciclo -->
+              <div class="row g-2 mt-3">
+                <div class="col-4">
+                  <div class="p-2 rounded-3 bg-light text-center">
+                    <div class="fw-bold fs-5 text-dark">{{ (selectedClinicDetail().students || []).length }}</div>
+                    <div class="text-muted" style="font-size: 0.75rem;">
+                      Inscritos Ciclo {{ selectedClinicDetail().clinic?.current_cycle || 1 }}
+                    </div>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="p-2 rounded-3 bg-success-subtle text-center">
+                    <div class="fw-bold fs-5 text-success-emphasis">{{ clinicPresentTodayCount() }}</div>
+                    <div class="text-success-emphasis" style="font-size: 0.75rem;">Presentes Hoy</div>
+                  </div>
+                </div>
+                <div class="col-4">
+                  <div class="p-2 rounded-3 bg-warning-subtle text-center">
+                    <div class="fw-bold fs-5 text-warning-emphasis">{{ clinicPendingTodayCount() }}</div>
+                    <div class="text-warning-emphasis" style="font-size: 0.75rem;">Por Escanear</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="alert alert-light border small py-2 px-3 mt-3 mb-0 d-flex align-items-center gap-2 text-secondary">
+                <i class="bi bi-info-circle-fill text-success"></i>
+                <span>
+                  La asistencia de clínicas se registra <strong>exclusivamente escaneando el código QR</strong> de cada alumno (sin montos ni check manual).
+                </span>
+              </div>
+            </div>
+
+            <!-- Buscador de Alumnos -->
+            <div class="input-group mb-3">
+              <span class="input-group-text bg-white border-end-0 rounded-start-3">
+                <i class="bi bi-search text-muted"></i>
+              </span>
+              <input
+                type="text"
+                class="form-control border-start-0 rounded-end-3"
+                placeholder="Buscar alumno por nombre o número de membresía..."
+                [ngModel]="studentSearchQuery()"
+                (ngModelChange)="studentSearchQuery.set($event)"
+              />
+            </div>
+
+            <!-- Lista de Alumnos del Ciclo -->
+            <div class="d-flex flex-column gap-2">
+              @for (st of filteredClinicStudents(); track st.id) {
+                <div class="student-row d-flex align-items-center justify-content-between gap-2">
+                  <div class="d-flex align-items-center gap-3">
+                    <div
+                      class="avatar-circle"
+                      [ngClass]="st.attended_today_at ? 'bg-success text-white' : 'bg-success-subtle text-success-emphasis'"
+                    >
+                      {{ makeInitials(st.full_name) }}
+                    </div>
+                    <div>
+                      <div class="fw-bold">{{ st.full_name }}</div>
+                      <div class="small text-muted">
+                        Membresía: <strong>{{ st.member_number || 'S/N' }}</strong> ·
+                        {{ st.total_attendances || 0 }} {{ (st.total_attendances || 0) === 1 ? 'sesión asistida' : 'sesiones asistidas' }}
+                        en C{{ st.cycle_number || selectedClinicDetail().clinic?.current_cycle || 1 }}
+                      </div>
+                    </div>
+                  </div>
+
+                  @if (st.attended_today_at) {
+                    <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-2">
+                      <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(st.attended_today_at) }}
+                    </span>
+                  } @else {
+                    <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2">
+                      <i class="bi bi-qr-code me-1"></i>Pendiente hoy
+                    </span>
+                  }
+                </div>
+              }
+
+              @if (filteredClinicStudents().length === 0) {
+                <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted small">
+                  {{ studentSearchQuery()
+                    ? 'No se encontraron alumnos que coincidan con tu búsqueda.'
+                    : 'Aún no hay alumnos con inscripción vigente en este ciclo.' }}
+                </div>
+              }
+            </div>
+          }
+        </section>
+      }
+
+      <!-- ──────────────────────────────────────────────────────────────────
+           SECCIÓN 3: MIS CLASES DE PAGO / PREPAGADAS (Múltiples Sesiones + Mapa 2D)
+           ────────────────────────────────────────────────────────────────── -->
+      @if (activeTab() === 'clases-pago') {
+        <section class="section-fade">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <div>
+              <h4 class="fw-bold mb-0" style="color: var(--cl-green-dark);">Mis Clases de Pago (Prepagadas)</h4>
+              <small class="text-muted">
+                Selecciona la clase y horario para ver su mapa de lugares y escanear QR · <strong>Solo el socio</strong> reserva o cancela
+              </small>
+            </div>
+
+            <div class="segmented-toggle">
+              <button
+                type="button"
+                [class.active]="prepaidFilter() === 'today'"
+                (click)="setPrepaidFilter('today')"
+              >
+                <i class="bi bi-sun me-1"></i>Hoy ({{ prepaidTodayList().length }})
+              </button>
+              <button
+                type="button"
+                [class.active]="prepaidFilter() === 'upcoming'"
+                (click)="setPrepaidFilter('upcoming')"
+              >
+                <i class="bi bi-calendar3 me-1"></i>Próximas ({{ prepaidUpcomingList().length }})
+              </button>
+              <button
+                type="button"
+                [class.active]="prepaidFilter() === 'all'"
+                (click)="setPrepaidFilter('all')"
+              >
+                Todas ({{ prepaidAllList().length }})
+              </button>
+            </div>
+          </div>
+
+          <!-- Selector de múltiples sesiones (diferentes disciplinas u horarios) -->
+          <div class="row g-2 mb-3">
+            @for (s of displayedPrepaidSessions(); track s.session_id) {
+              <div class="col-12 col-md-4">
+                <button
+                  type="button"
+                  class="prepaid-session-card"
+                  [class.active]="selectedPrepaidId() === s.session_id"
+                  (click)="selectPrepaidSession(s.session_id)"
+                >
+                  <div class="d-flex justify-content-between align-items-center mb-1 gap-1">
+                    <span class="fw-bold small" style="color: #6d28d9;">
+                      <i class="bi bi-clock-fill me-1"></i>{{ s.session_date }} · {{ fmtTime(s.start_time) }} – {{ fmtTime(s.end_time) }}
+                    </span>
+                    @if (s.is_substitute) {
+                      <span class="badge rounded-pill" style="background: #dbeafe; color: #1d4ed8;">
+                        Suplencia · {{ s.booked_count || 0 }} / {{ s.max_capacity || 0 }}
+                      </span>
+                    } @else {
+                      <span class="badge rounded-pill" style="background: #f3e8ff; color: #6d28d9;">
+                        {{ s.booked_count || 0 }} / {{ s.max_capacity || 0 }} lugares
+                      </span>
+                    }
+                  </div>
+                  <div class="fw-bold text-dark">{{ s.package_name }}</div>
+                  <div class="small text-muted mt-1">
+                    <i class="bi bi-pin-map me-1"></i>{{ s.area_name || 'Salón asignado' }} · {{ s.location_name || 'Centro Libanés' }}
+                  </div>
+                </button>
+              </div>
+            }
+
+            @if (displayedPrepaidSessions().length === 0) {
+              <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+                  <i class="bi bi-ticket-perforated fs-2 mb-2 text-secondary"></i>
+                  <div>No hay sesiones de clases de pago en este filtro.</div>
+                </div>
+              </div>
+            }
+          </div>
+
+          <!-- Detalle Dinámico de la Sesión Seleccionada -->
+          @if (isLoadingPrepaidDetail()) {
+            <div class="text-center py-4"><div class="spinner-border spinner-border-sm text-secondary"></div></div>
+          } @else if (selectedPrepaidDetail()) {
+            <div class="agenda-card type-prepaid">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="pill-type pill-prepaid">
+                    <i class="bi bi-ticket-perforated-fill me-1"></i>
+                    {{ selectedPrepaidDetail().session.session_date }} ·
+                    {{ fmtTime(selectedPrepaidDetail().session.start_time) }} – {{ fmtTime(selectedPrepaidDetail().session.end_time) }}
+                  </span>
+                  <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-1">
+                    <i class="bi bi-check2-circle me-1"></i>Presentes QR:
+                    <strong>{{ prepaidAttendedCount() }}</strong> /
+                    <span>{{ (selectedPrepaidDetail().reservations || []).length }}</span> reservados
+                  </span>
+                </div>
+                <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
+                  <i class="bi bi-eye me-1"></i>Sin precios ni costos visibles
+                </span>
+              </div>
+
+              <h5 class="fw-bold mb-1">{{ selectedPrepaidDetail().session.package_name }}</h5>
+              <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
+                <span><i class="bi bi-building me-1"></i>{{ selectedPrepaidDetail().session.location_name || 'Centro Libanés' }}</span>
+                <span>
+                  <i class="bi bi-pin-map-fill me-1" style="color: #7c3aed;"></i>
+                  {{ selectedPrepaidDetail().session.area_name || 'Salón asignado' }}
+                  ({{ selectedPrepaidDetail().session.max_capacity || 0 }} lugares)
+                </span>
+                <span><i class="bi bi-lock-fill me-1"></i>Reserva exclusiva del socio</span>
+              </div>
+
+              <div class="d-flex flex-wrap gap-2 mb-4">
+                <button
+                  type="button"
+                  class="btn-qr-scan"
+                  (click)="openPrepaidQrScanner(selectedPrepaidDetail().session)"
+                >
+                  <i class="bi bi-qr-code-scan"></i> Escanear QR de Esta Sesión
+                </button>
+                <button
+                  type="button"
+                  class="btn-notify-coord ms-md-auto"
+                  (click)="openAvisoModal('prepaid_session', selectedPrepaidDetail().session.session_id)"
+                >
+                  <i class="bi bi-person-exclamation"></i> Avisar Cambio de Profesor
+                </button>
+              </div>
+
+              <!-- Mapa visual 2D del salón (filas × columnas real, solo consulta) -->
+              <div class="bg-light border rounded-4 p-3 mb-3">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                  <div class="fw-bold small text-dark">
+                    <i class="bi bi-grid-3x2-gap-fill me-1" style="color: #7c3aed;"></i>
+                    Mapa del Salón en Tiempo Real (Solo Consulta)
+                  </div>
+                  <div class="d-flex flex-wrap gap-2 small">
+                    <span class="badge rounded-pill" style="background: #dcfce7; color: #166534; border: 1px solid #22c55e;">
+                      ● Presente (QR escaneado)
+                    </span>
+                    <span class="badge rounded-pill" style="background: #fef9c3; color: #854d0e; border: 1px solid #facc15;">
+                      ● Reservada (Por llegar)
+                    </span>
+                    <span class="badge rounded-pill" style="background: #f8fafc; color: #64748b; border: 1px solid #cbd5e1;">
+                      ● Libre
+                    </span>
+                  </div>
+                </div>
+
+                <div class="salon-stage">
+                  <i class="bi bi-person-workspace me-1"></i>Frente del Salón — Posición del Instructor
+                </div>
+
+                <div
+                  class="salon-grid"
+                  [style.grid-template-columns]="'repeat(' + salonGridCols() + ', minmax(0, 1fr))'"
+                >
+                  @for (cell of salonGridCells(); track cell.key) {
+                    @if (cell.kind === 'empty') {
+                      <div class="spot-tile spot-empty" aria-hidden="true"></div>
+                    } @else if (cell.kind === 'instructor') {
+                      <div class="spot-tile spot-instructor">
+                        <div class="spot-label"><i class="bi bi-person-standing me-1"></i>{{ cell.label }}</div>
+                        <div class="spot-socio opacity-75">Tarima</div>
+                      </div>
+                    } @else {
+                      <div class="spot-tile" [ngClass]="cell.tileClass">
+                        <div class="spot-label">{{ cell.label }}</div>
+                        <div class="spot-socio">{{ cell.socioShort }}</div>
+                        <span class="badge mt-1" [ngClass]="cell.badgeClass" style="font-size: 0.65rem;">
+                          {{ cell.timeLabel }}
+                        </span>
+                      </div>
+                    }
+                  }
+                </div>
+              </div>
+
+              <!-- Lista informativa de socios reservados (Solo Consulta) -->
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                <h6 class="fw-bold small text-uppercase text-muted mb-0">
+                  Socios con Reserva en Esta Sesión (Solo Consulta)
+                </h6>
+                <span class="small text-muted">
+                  <i class="bi bi-qr-code me-1"></i>La entrada se marca únicamente escaneando el QR
+                </span>
+              </div>
+
+              <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                  <thead class="table-light small">
+                    <tr>
+                      <th>Lugar</th>
+                      <th>Socio</th>
+                      <th>Membresía</th>
+                      <th class="text-end">Entrada QR</th>
+                    </tr>
+                  </thead>
+                  <tbody class="small">
+                    @for (r of selectedPrepaidDetail().reservations || []; track r.reservation_id) {
+                      <tr>
+                        <td>
+                          <span
+                            class="badge fw-bold"
+                            [ngClass]="r.status === 'attended' ? 'bg-success-subtle text-success-emphasis' : 'bg-warning-subtle text-warning-emphasis'"
+                          >
+                            {{ r.spot_label }}
+                          </span>
+                        </td>
+                        <td class="fw-semibold">{{ r.socio_name }}</td>
+                        <td class="text-muted">{{ r.membership_number || '—' }}</td>
+                        <td class="text-end">
+                          @if (r.status === 'attended') {
+                            <span class="badge bg-success-subtle text-success-emphasis rounded-pill">
+                              <i class="bi bi-check-circle-fill me-1"></i>QR {{ fmtTimestampClock(r.attended_at) }}
+                            </span>
+                          } @else {
+                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">
+                              <i class="bi bi-clock me-1"></i>Esperando QR
+                            </span>
+                          }
+                        </td>
+                      </tr>
+                    }
+                    @if ((selectedPrepaidDetail().reservations || []).length === 0) {
+                      <tr>
+                        <td colspan="4" class="text-center text-muted py-3">
+                          Aún no hay socios con lugar reservado en esta sesión.
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          }
+        </section>
+      }
+
+      <!-- ──────────────────────────────────────────────────────────────────
+           SECCIÓN 4: MIS ACTIVIDADES Y GRUPOS (Solo consulta, cero costos)
+           ────────────────────────────────────────────────────────────────── -->
+      @if (activeTab() === 'actividades') {
+        <section class="section-fade">
+          <div class="mb-3">
+            <h4 class="fw-bold mb-0" style="color: var(--cl-green-dark);">Mis Actividades y Grupos</h4>
+            <small class="text-muted">Consulta informativa de tus disciplinas, grupos, canchas y horarios regulares</small>
+          </div>
+
+          <div class="row g-3">
+            @for (act of actividades(); track act.id) {
+              <div class="col-12 col-md-6">
+                <div class="agenda-card type-actividad h-100 d-flex flex-column justify-content-between">
+                  <div>
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                      <span class="pill-type pill-actividad">{{ act.tipo || 'Actividad Regular' }}</span>
+                      @if (act.sub_area_today) {
+                        <span class="badge bg-warning-subtle text-warning-emphasis">
+                          Cambio hoy: {{ act.sub_area_today }}
+                        </span>
+                      } @else {
+                        <span class="badge bg-success-subtle text-success-emphasis">Activa</span>
+                      }
+                    </div>
+
+                    <h5 class="fw-bold mb-1">{{ act.nombre }}</h5>
+                    <p class="small text-muted mb-3">
+                      {{ act.descripcion || 'Actividad deportiva institucional asignada.' }}
+                    </p>
+
+                    <div class="bg-light rounded-3 p-3 small d-flex flex-column gap-1 mb-3">
+                      <div>
+                        <i class="bi bi-building me-2 text-secondary"></i>
+                        <strong>Sede:</strong> {{ profile()?.location_name || 'Centro Libanés' }}
+                      </div>
+                      <div>
+                        <i class="bi bi-pin-map me-2 text-secondary"></i>
+                        <strong>Área habitual:</strong> {{ act.areas_summary || 'Área deportiva' }}
+                        @if (act.sub_area_today) {
+                          <em class="text-warning-emphasis ms-1">(Hoy: {{ act.sub_area_today }})</em>
+                        }
+                      </div>
+                      <div>
+                        <i class="bi bi-calendar-week me-2 text-secondary"></i>
+                        <strong>Días:</strong> {{ act.days_summary || 'Según rol semanal' }}
+                      </div>
+                      <div>
+                        <i class="bi bi-clock me-2 text-secondary"></i>
+                        <strong>Horario:</strong> {{ act.time_summary ? act.time_summary + ' hrs' : 'Consultar horario semanal' }}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    class="btn-notify-coord w-100 justify-content-center"
+                    (click)="openAvisoModal(act.schedules?.length ? 'schedule' : 'activity', act.schedules?.length ? act.schedules[0].id : act.id)"
+                  >
+                    <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia a Coordinación
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (actividades().length === 0) {
+              <div class="col-12">
+                <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
+                  No tienes actividades regulares registradas.
+                </div>
+              </div>
+            }
+          </div>
+        </section>
+      }
+
+    }
+  </main>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       BARRA INFERIOR MÓVIL (< 768px) — 4 Secciones
+       ══════════════════════════════════════════════════════════════════════ -->
+  <nav class="cl-bottom-nav d-md-none">
+    <button type="button" [class.active]="activeTab() === 'agenda'" (click)="switchTab('agenda')">
+      <i class="bi bi-calendar2-week"></i>
+      <span>Agenda</span>
+    </button>
+    <button type="button" [class.active]="activeTab() === 'clinicas'" (click)="switchTab('clinicas')">
+      <i class="bi bi-trophy"></i>
+      <span>Clínicas</span>
+    </button>
+    <button type="button" [class.active]="activeTab() === 'clases-pago'" (click)="switchTab('clases-pago')">
+      <i class="bi bi-ticket-perforated"></i>
+      <span>Clases Pago</span>
+    </button>
+    <button type="button" [class.active]="activeTab() === 'actividades'" (click)="switchTab('actividades')">
+      <i class="bi bi-person-arms-up"></i>
+      <span>Actividades</span>
+    </button>
+  </nav>
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       ESCÁNER QR DE PANTALLA COMPLETA (Cámara Html5Qrcode + Verde / Azul / Rojo)
+       ══════════════════════════════════════════════════════════════════════ -->
+  @if (showQrModal()) {
+    <div class="qr-fullscreen-overlay">
+      <!-- Barra Superior del Escáner -->
+      <div class="d-flex align-items-center justify-content-between p-3 border-bottom border-secondary border-opacity-25">
+        <div>
+          <div class="fw-bold">{{ qrTargetTitle() }}</div>
+          <div class="small text-white-50">
+            <span class="badge me-1" [ngClass]="qrMode() === 'prepaid' ? 'bg-primary' : 'bg-success'">
+              {{ qrTargetBadge() }}
+            </span>
+            <span>{{ qrTargetArea() }}</span>
+          </div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-light text-dark rounded-pill px-3 py-2">
+            <i class="bi bi-check2-all text-success me-1"></i>Presentes hoy:
+            <strong>{{ qrPresentCount() }} / {{ qrTotalCount() }}</strong>
+          </span>
+          <button
+            type="button"
+            class="btn btn-outline-light btn-sm rounded-circle"
+            style="width: 38px; height: 38px;"
+            (click)="closeQrModal()"
+            title="Cerrar cámara"
+          >
+            <i class="bi bi-x-lg"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Visor Central + Tarjeta de Resultado + Respaldo Manual -->
+      <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center p-3 gap-3 overflow-auto">
+        <div class="qr-camera-box">
+          <div id="instructor-qr-reader" class="qr-reader-mount"></div>
+          <div class="qr-laser"></div>
+
+          @if (!qrCameraActive()) {
+            <div class="text-center opacity-75 px-3 position-relative" style="z-index: 2;">
+              <i class="bi bi-qr-code-scan display-4"></i>
+              <div class="small mt-2">
+                {{ qrCameraStarting() ? 'Activando cámara...' : (qrCameraError() || 'Apunta al código QR del socio') }}
+              </div>
+              @if (!qrCameraStarting() && qrCameraError()) {
+                <button
+                  type="button"
+                  class="btn btn-outline-light btn-sm rounded-pill mt-2 px-3"
+                  (click)="startQrCamera()"
+                >
+                  <i class="bi bi-camera-video me-1"></i>Reintentar cámara
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        <div class="w-100" style="max-width: 470px;">
+          <!-- Tarjeta de Resultado (Verde / Azul Cupón / Rojo Rechazado) -->
+          @if (qrResult(); as res) {
+            <div
+              class="qr-result-card mb-3"
+              [class.state-green]="res.state === 'green'"
+              [class.state-blue]="res.state === 'blue'"
+              [class.state-red]="res.state === 'red'"
+            >
+              <div class="d-flex align-items-center gap-3">
+                <div
+                  class="avatar-circle"
+                  style="width: 52px; height: 52px; font-size: 1.05rem; background: #fff;"
+                  [style.color]="res.state === 'green' ? '#065f46' : (res.state === 'blue' ? '#1e3a8a' : '#7f1d1d')"
+                >
+                  {{ res.initials }}
+                </div>
+                <div class="flex-grow-1">
+                  <div class="fw-bold text-uppercase small opacity-90">{{ res.statusHeader }}</div>
+                  <div class="fs-5 fw-bold lh-sm">{{ res.name }}</div>
+                  <div class="small opacity-90 mt-1">{{ res.meta }}</div>
+                </div>
+                <i class="bi fs-1" [ngClass]="res.icon"></i>
+              </div>
+            </div>
+          }
+
+          <!-- Entrada de respaldo / lector óptico USB o captura de token -->
+          <div class="bg-dark bg-opacity-75 border border-secondary border-opacity-25 rounded-4 p-3">
+            <div class="small text-white-50 mb-2">
+              <i class="bi bi-upc-scan me-1"></i>Respaldo lector óptico / código QR manual:
+            </div>
+            <div class="input-group input-group-sm">
+              <input
+                type="text"
+                class="form-control bg-dark text-white border-secondary"
+                placeholder="Escanea o pega el token QR (ej. ENR-... / CUP-... / PPK-...)"
+                [ngModel]="qrTokenInput()"
+                (ngModelChange)="qrTokenInput.set($event)"
+                (keyup.enter)="submitQrValidation()"
+              />
+              <button
+                type="button"
+                class="btn btn-success fw-semibold px-3"
+                (click)="submitQrValidation()"
+                [disabled]="isValidatingQr() || !qrTokenInput().trim()"
+              >
+                @if (isValidatingQr()) {
+                  <span class="spinner-border spinner-border-sm"></span>
+                } @else {
+                  Validar QR
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       MODAL: AVISAR CAMBIO DE PROFESOR / AUSENCIA A COORDINACIÓN
+       - Notifica a AMBOS niveles: coordinadores_actividad + reports_to / Depto. 6
+       - Catálogo oficial motivos_cancelacion_horarios + Motivo detallado
+       - WhatsApp por link directo wa.me (SIN Yupio)
+       - Queda Pendiente hasta que Coordinación lo autorice en su modal
+       ══════════════════════════════════════════════════════════════════════ -->
+  @if (showAvisoModal()) {
+    <div class="modal fade show d-block cl-modal-backdrop" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow">
+          <div class="modal-header border-bottom pb-3" style="background: var(--cl-green-soft);">
+            <div>
+              <span class="badge bg-white text-success border mb-1">Solicitud sujeta a autorización</span>
+              <h5 class="modal-title fw-bold mb-0" style="color: var(--cl-green-dark);">
+                <i class="bi bi-person-exclamation me-1"></i>Avisar Cambio de Profesor / Ausencia
+              </h5>
+            </div>
+            <button type="button" class="btn-close" (click)="closeAvisoModal()" aria-label="Cerrar"></button>
+          </div>
+
+          <div class="modal-body p-3 p-md-4">
+            @if (!avisoSuccessData()) {
+              <!-- PASO 1: CAPTURA DEL AVISO -->
+              <div class="mb-3">
+                <label class="form-label small fw-bold text-uppercase text-muted mb-2">
+                  <i class="bi bi-diagram-3 me-1"></i>Se notificará automáticamente a Coordinación Deportiva:
+                </label>
+                <div class="row g-2">
+                  @for (rc of resolvedModalRecipients(); track rc.id) {
+                    <div class="col-12 col-md-6">
+                      <div class="coord-recipient-box h-100 d-flex align-items-center gap-2">
+                        <span
+                          class="avatar-circle"
+                          [style.background]="rc.level === 'activity' ? '#dbeafe' : 'var(--cl-gold-soft)'"
+                          [style.color]="rc.level === 'activity' ? '#1e40af' : 'var(--cl-gold-dark)'"
+                          style="width: 36px; height: 36px;"
+                        >
+                          {{ makeInitials(rc.name) }}
+                        </span>
+                        <div class="small lh-sm overflow-hidden">
+                          <div class="fw-bold text-dark text-truncate">{{ rc.name }}</div>
+                          <div
+                            class="fw-semibold"
+                            [ngClass]="rc.level === 'activity' ? 'text-primary' : 'text-warning-emphasis'"
+                            style="font-size: 0.74rem;"
+                          >
+                            {{ rc.source }}
+                          </div>
+                          <div class="text-muted text-truncate" style="font-size: 0.73rem;">
+                            {{ rc.email || 'Sin correo' }}
+                            @if (rc.phone) {
+                              <span> · WA: {{ rc.phone }}</span>
+                            }
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  }
+                  @if (resolvedModalRecipients().length === 0) {
+                    <div class="col-12">
+                      <div class="coord-recipient-box small text-muted">
+                        Se notificará al Coordinador de la Actividad y a Jefatura de Coordinación Deportiva (Depto. 6).
+                      </div>
+                    </div>
+                  }
+                </div>
+              </div>
+
+              @if (avisoError()) {
+                <div class="alert alert-danger py-2 small">{{ avisoError() }}</div>
+              }
+
+              <!-- Selector de Clase / Clínica / Actividad afectada -->
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">
+                  Clínica, Clase de Pago o Actividad afectada <span class="text-danger">*</span>
+                </label>
+                <select
+                  class="form-select"
+                  [ngModel]="selectedAvisoOptionKey()"
+                  (ngModelChange)="selectedAvisoOptionKey.set($event)"
+                >
+                  @for (opt of avisoTargetOptions(); track opt.key) {
+                    <option [ngValue]="opt.key">{{ opt.label }}</option>
+                  }
+                </select>
+              </div>
+
+              <!-- Rango de fechas -->
+              <div class="row g-2 mb-3">
+                <div class="col-6">
+                  <label class="form-label fw-semibold small">Fecha inicio <span class="text-danger">*</span></label>
+                  <input
+                    type="date"
+                    class="form-control"
+                    [ngModel]="avisoStartDate()"
+                    (ngModelChange)="onAvisoStartDateChange($event)"
+                  />
+                </div>
+                <div class="col-6">
+                  <label class="form-label fw-semibold small">Fecha fin <span class="text-danger">*</span></label>
+                  <input
+                    type="date"
+                    class="form-control"
+                    [min]="avisoStartDate()"
+                    [ngModel]="avisoEndDate()"
+                    (ngModelChange)="avisoEndDate.set($event)"
+                  />
+                </div>
+              </div>
+
+              <!-- Catálogo Oficial motivos_cancelacion_horarios -->
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">
+                  Causa oficial del catálogo <span class="text-danger">*</span>
+                  <span class="text-muted fw-normal ms-1">(mismo catálogo de cambio/reactivación)</span>
+                </label>
+                <select
+                  class="form-select"
+                  [ngModel]="avisoReasonId()"
+                  (ngModelChange)="avisoReasonId.set($event)"
+                >
+                  @for (c of causasCambio(); track c.id) {
+                    <option [ngValue]="c.id">[{{ c.categoria }}] {{ c.nombre }}</option>
+                  }
+                </select>
+              </div>
+
+              <!-- Motivo detallado -->
+              <div class="mb-3">
+                <label class="form-label fw-semibold small">
+                  Motivo detallado de tu aviso para Coordinación <span class="text-danger">*</span>
+                </label>
+                <textarea
+                  class="form-control"
+                  rows="3"
+                  placeholder="Explica el motivo de tu ausencia o solicitud de cambio (ej. cita médica, torneo externo, apoyo requerido)..."
+                  [ngModel]="avisoReasonDetail()"
+                  (ngModelChange)="avisoReasonDetail.set($event)"
+                ></textarea>
+              </div>
+
+              <div class="alert alert-warning border-warning-subtle small py-2 px-3 mb-3 d-flex align-items-start gap-2">
+                <i class="bi bi-shield-exclamation fs-5 text-warning-emphasis mt-1"></i>
+                <div>
+                  <strong>Importante:</strong> Este aviso se registrará como <strong>Pendiente de autorización</strong>.
+                  La clase no cambia ni se notifica a los socios hasta que tu Coordinador Deportivo o Jefe Directo lo confirme y asigne suplente en su modal de gestión.
+                </div>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2">
+                <button type="button" class="btn btn-light rounded-3 px-3" (click)="closeAvisoModal()">
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  class="btn text-white fw-bold rounded-3 px-4"
+                  style="background: var(--cl-green);"
+                  (click)="submitAvisoCambio()"
+                  [disabled]="isSendingAviso()"
+                >
+                  @if (isSendingAviso()) {
+                    <span class="spinner-border spinner-border-sm me-1"></span>Enviando...
+                  } @else {
+                    <i class="bi bi-send-check me-1"></i>Enviar Aviso a Coordinación
+                  }
+                </button>
+              </div>
+            } @else {
+              <!-- PASO 2: CONFIRMACIÓN + ENLACE DIRECTO WHATSAPP (wa.me SIN YUPIO) -->
+              <div class="text-center mb-3">
+                <div
+                  class="d-inline-flex align-items-center justify-content-center rounded-circle bg-warning-subtle text-warning-emphasis mb-2"
+                  style="width: 60px; height: 60px;"
+                >
+                  <i class="bi bi-hourglass-top fs-2"></i>
+                </div>
+                <h5 class="fw-bold mb-1">Aviso registrado · Pendiente de Autorización</h5>
+                <p class="small text-muted mb-0">
+                  @if ((avisoSuccessData().notified_emails || []).length > 0) {
+                    Se envió notificación institucional por correo a:
+                    <strong>{{ (avisoSuccessData().notified_emails || []).join(', ') }}</strong>
+                  } @else {
+                    La solicitud quedó registrada en espera de confirmación por Coordinación Deportiva.
+                  }
+                </p>
+              </div>
+
+              <!-- Vista previa del mensaje de WhatsApp directo -->
+              <div class="bg-light border rounded-4 p-3 mb-3">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="small fw-bold text-success">
+                    <i class="bi bi-whatsapp me-1"></i>Mensaje listo para abrir en WhatsApp directo (sin Yupio):
+                  </span>
+                  <span class="badge bg-secondary-subtle text-secondary">Enlace wa.me</span>
+                </div>
+                <pre class="small text-dark mb-0" style="white-space: pre-wrap; font-family: inherit;">{{ avisoSuccessData().wa_message }}</pre>
+              </div>
+
+              <div class="row g-2 mb-3">
+                @for (w of avisoSuccessData().whatsapp_links || []; track $index) {
+                  <div class="col-12 col-sm-6">
+                    <a
+                      [href]="w.wa_url"
+                      target="_blank"
+                      rel="noopener"
+                      class="btn-wa-direct w-100"
+                      [style.background]="$index % 2 === 1 ? '#128C7E' : '#25D366'"
+                    >
+                      <i class="bi bi-whatsapp fs-5"></i>
+                      <span class="text-truncate">Abrir WhatsApp · {{ w.name }}</span>
+                    </a>
+                  </div>
+                }
+              </div>
+
+              <div class="text-center">
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm rounded-3 px-4"
+                  (click)="closeAvisoModal()"
+                >
+                  Entendido, cerrar ventana
+                </button>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       MODAL: BANDEJA DE MIS AVISOS ENVIADOS A COORDINACIÓN DEPORTIVA
+       ══════════════════════════════════════════════════════════════════════ -->
+  @if (showMisAvisosModal()) {
+    <div class="modal fade show d-block cl-modal-backdrop" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 rounded-4 shadow">
+          <div class="modal-header border-bottom">
+            <h5 class="modal-title fw-bold" style="color: var(--cl-green-dark);">
+              <i class="bi bi-send-exclamation me-2"></i>Mis Avisos a Coordinación Deportiva
+            </h5>
+            <button type="button" class="btn-close" (click)="showMisAvisosModal.set(false)" aria-label="Cerrar"></button>
+          </div>
+
+          <div class="modal-body p-3 p-md-4">
+            <div class="d-flex flex-column gap-3">
+              @for (a of avisosCambio(); track a.id) {
+                <div
+                  class="border rounded-4 p-3"
+                  [ngClass]="a.status === 'pending' ? 'bg-warning bg-opacity-10 border-warning-subtle' : 'bg-white'"
+                >
+                  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                    <span class="fw-bold text-dark">
+                      Folio #{{ a.id }} · {{ avisoTargetTitle(a) }}
+                    </span>
+                    @if (a.status === 'pending') {
+                      <span class="badge bg-warning text-dark">
+                        <i class="bi bi-hourglass-split me-1"></i>Pendiente de autorización
+                      </span>
+                    } @else if (a.status === 'approved') {
+                      <span class="badge bg-success-subtle text-success-emphasis">
+                        <i class="bi bi-check-circle-fill me-1"></i>Autorizado en Coordinación
+                      </span>
+                    } @else {
+                      <span class="badge bg-danger-subtle text-danger-emphasis">
+                        <i class="bi bi-x-circle-fill me-1"></i>Rechazado
+                      </span>
+                    }
+                  </div>
+
+                  <div class="small text-secondary mb-2">
+                    <strong>Fecha solicitada:</strong>
+                    {{ a.start_date === a.end_date ? a.start_date : (a.start_date + ' al ' + a.end_date) }} ·
+                    <strong>Causa:</strong> {{ a.reason_name || 'Cambio de Instructor' }}<br />
+                    <strong>Motivo enviado:</strong> {{ a.reason_detail }}
+                    @if ((a.notified_emails || []).length > 0) {
+                      <br />
+                      <strong>Notificados:</strong> {{ a.notified_emails.join(', ') }}
+                    }
+                    @if (a.status !== 'pending') {
+                      <div class="mt-2 pt-2 border-top">
+                        <strong>Resolución en Coordinación:</strong>
+                        {{ a.status === 'approved' ? 'Autorizado' : 'Rechazado' }}
+                        @if (a.resolved_by_name) {
+                          <span> por <strong>{{ a.resolved_by_name }}</strong></span>
+                        }
+                        @if (a.substitute_name) {
+                          <span> · <strong>Suplente asignado:</strong> {{ a.substitute_name }}</span>
+                        }
+                        @if (a.resolution_notes) {
+                          <div class="text-muted mt-1">
+                            <strong>{{ a.status === 'approved' ? 'Observaciones:' : 'Motivo del rechazo:' }}</strong>
+                            {{ a.resolution_notes }}
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  @if (a.status === 'pending') {
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top border-warning-subtle">
+                      <small class="text-muted">
+                        <i class="bi bi-lock me-1"></i>Sin cambios activos hasta que Coordinación lo autorice en su modal.
+                      </small>
+                      @if ((a.whatsapp_links || []).length > 0) {
+                        <a
+                          [href]="a.whatsapp_links[0].wa_url"
+                          target="_blank"
+                          rel="noopener"
+                          class="btn btn-sm btn-success rounded-pill px-3 fw-semibold"
+                        >
+                          <i class="bi bi-whatsapp me-1"></i>Abrir link WhatsApp
+                        </a>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
+              @if (avisosCambio().length === 0) {
+                <div class="text-center text-muted py-4 small">
+                  Aún no has enviado avisos de ausencia o cambio a Coordinación Deportiva.
+                </div>
+              }
+            </div>
+          </div>
+
+          <div class="modal-footer border-top py-2">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm rounded-3 px-4"
+              (click)="showMisAvisosModal.set(false)"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- ══════════════════════════════════════════════════════════════════════
+       MODAL: MI PERFIL Y CAMBIO DE CONTRASEÑA
+       ══════════════════════════════════════════════════════════════════════ -->
+  @if (showProfileModal()) {
+    <div class="modal fade show d-block cl-modal-backdrop" tabindex="-1">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 rounded-4 shadow">
+          <div class="modal-header border-bottom-0 pb-0">
+            <h5 class="modal-title fw-bold" style="color: var(--cl-green-dark);">Mi Perfil de Instructor</h5>
+            <button type="button" class="btn-close" (click)="showProfileModal.set(false)" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <div class="d-flex align-items-center gap-3 p-3 rounded-4 bg-light mb-3">
+              <div class="avatar-circle" style="width: 56px; height: 56px; font-size: 1.2rem;">
+                {{ initials() }}
+              </div>
+              <div>
+                <div class="fw-bold fs-6">{{ profile()?.full_name || profile()?.username }}</div>
+                <div class="small text-muted">
+                  Especialidad: {{ profile()?.specialty || 'Deportes' }}
+                  @if (profile()?.number_employee) {
+                    · Colaborador #{{ profile()?.number_employee }}
+                  }
+                </div>
+                <div class="small text-muted">
+                  {{ profile()?.email || 'Sin correo registrado' }}
+                  @if (profile()?.location_name) {
+                    · {{ profile()?.location_name }}
+                  }
+                </div>
+              </div>
+            </div>
+
+            <h6 class="fw-bold small text-uppercase text-muted mb-2">Cambiar Contraseña</h6>
+            @if (passwordErr()) {
+              <div class="alert alert-danger py-2 small">{{ passwordErr() }}</div>
+            }
+            @if (passwordMsg()) {
+              <div class="alert alert-success py-2 small">{{ passwordMsg() }}</div>
+            }
+
+            <div class="mb-2">
+              <label class="form-label small mb-1">Contraseña actual</label>
+              <input
+                type="password"
+                class="form-control"
+                [(ngModel)]="currentPassword"
+                placeholder="••••••••"
+              />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small mb-1">Nueva contraseña</label>
+              <input
+                type="password"
+                class="form-control"
+                [(ngModel)]="newPassword"
+                placeholder="Mínimo 6 caracteres"
+              />
+            </div>
+            <button
+              type="button"
+              class="btn w-100 text-white fw-semibold rounded-3 py-2"
+              style="background: var(--cl-green);"
+              (click)="submitChangePassword()"
+              [disabled]="isChangingPassword()"
+            >
+              {{ isChangingPassword() ? 'Guardando...' : 'Guardar Nueva Contraseña' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+</div>
