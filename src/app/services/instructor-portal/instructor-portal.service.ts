@@ -67,6 +67,7 @@ export class InstructorPortalService {
   }
 
   login(username: string, password: string): Observable<any> {
+    this.logout(false);
     return this.http.post<any>(`${this.baseUrl}/auth/login`, { username, password }).pipe(
       tap(res => {
         if (res?.success && res?.data?.access_token) {
