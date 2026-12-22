@@ -14,6 +14,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Html5Qrcode } from 'html5-qrcode';
+import { Subject, Subscription, of } from 'rxjs';
+import { debounceTime, switchMap, catchError } from 'rxjs/operators';
 import { InstructorPortalService } from '../../../services/instructor-portal/instructor-portal.service';
 
 export type PortalTab = 'agenda' | 'clinicas' | 'clases-pago' | 'actividades';
@@ -36,6 +38,10 @@ export interface QrScanFeedback {
   name: string;
   meta: string;
   icon: string;
+  needsSpotSelection?: boolean;
+  walkinUserPackageId?: number | null;
+  walkinSocioName?: string | null;
+  walkinMembership?: string | null;
 }
 
 @Component({
@@ -82,6 +88,7 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
   selectedClinicDetail = signal<any | null>(null);
   isLoadingClinicDetail = signal<boolean>(false);
   studentSearchQuery = signal<string>('');
+  busyAttendanceKey = signal<string | null>(null);
 
   // ── Sección 3: Mis Clases de Pago (Prepagadas) ────────────────────────────
   prepaidAllList = signal<any[]>([]);
@@ -95,7 +102,7 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
   causasCambio = signal<any[]>([]);
   avisosCambio = signal<any[]>([]);
 
-  // ── Escáner QR de Pantalla Completa (Html5Qrcode + Fallback Manual) ───────
+  // ── Buscador / Escáner Unificado Spotlight (Patrón Servicio Médico) ───────
   showQrModal = signal<boolean>(false);
   qrMode = signal<'clinic' | 'prepaid'>('clinic');
   qrTargetId = signal<number>(0);
@@ -107,15 +114,43 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
   qrCameraActive = signal<boolean>(false);
   qrCameraStarting = signal<boolean>(false);
   qrCameraError = signal<string | null>(null);
+  qrNeedsPermissionBtn = signal<boolean>(false);
   qrTokenInput = signal<string>('');
   isValidatingQr = signal<boolean>(false);
   qrResult = signal<QrScanFeedback | null>(null);
+
+  // Resultados Spotlight (búsqueda por número de socio/membresía o nombre + asignación walk-in)
+  spotlightQuery = signal<string>('');
+  isSearchingSpotlight = signal<boolean>(false);
+  hasSearchedSpotlight = signal<boolean>(false);
+  spotlightResults = signal<any[]>([]);
+  spotlightAvailableSpots = signal<Array<{ position_id: number; etiqueta: string }>>([]);
+  selectedWalkinPositionByPkg = signal<Record<number, number>>({});
+  isProcessingWalkin = signal<boolean>(false);
+
+  private spotlightSearchSubject = new Subject<string>();
+  private spotlightSearchSub?: Subscription;
 
   private html5QrCode: Html5Qrcode | null = null;
   private isQrRunning = false;
   private lastDecodedToken = '';
   private lastDecodedTime = 0;
   private readonly QR_READER_ID = 'instructor-qr-reader';
+
+  // ── Reloj sincronizado con servidor (para personal que NO refresca página) ─
+  nowMs = signal<number>(Date.now());
+  qrTargetWindowCloseMs = signal<number | null>(null);
+  scheduleNotice = signal<string | null>(null);
+  private serverOffsetMs = 0;
+  private lastAgendaSyncAt = 0;
+  private clockTimer: ReturnType<typeof setInterval> | null = null;
+  private silentRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  private scheduleNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly onVisibilityChange = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+      this.handleResumeFromIdle();
+    }
+  };
 
   // ── Modal Avisar Cambio / Ausencia + WhatsApp Directo wa.me ───────────────
   showAvisoModal = signal<boolean>(false);
@@ -448,7 +483,20 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     }
   }
 
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showQrModal()) {
+      this.closeQrModal();
+    }
+  }
+
+  @HostListener('window:focus')
+  onWindowFocus(): void {
+    this.handleResumeFromIdle();
+  }
+
   ngOnInit(): void {
+    this.setupSpotlightSearch();
     const validTabs: PortalTab[] = ['agenda', 'clinicas', 'clases-pago', 'actividades'];
     this.route.paramMap.subscribe(pm => {
       const rawTab = (pm.get('tab') || 'agenda') as PortalTab;
@@ -460,14 +508,120 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       }
     });
     this.loadInitialData();
+
+    // Reloj reactivo cada 15s para abrir/cerrar clases automáticamente sin refrescar página
+    this.clockTimer = setInterval(() => {
+      const current = Date.now() + this.serverOffsetMs;
+      this.nowMs.set(current);
+      const closeMs = this.qrTargetWindowCloseMs();
+      if (this.showQrModal() && closeMs !== null && current > closeMs) {
+        this.closeQrModal();
+        this.showScheduleNotice('El horario de esta clase finalizó. Se cerró el escáner automáticamente.');
+      }
+    }, 15_000);
+
+    // Refresco silencioso cada 5 minutos si la pestaña está visible
+    this.silentRefreshTimer = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        this.loadAgenda(this.currentWeekStart() || undefined, true);
+      }
+    }, 5 * 60_000);
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', this.onVisibilityChange);
+    }
   }
 
   ngOnDestroy(): void {
+    this.spotlightSearchSub?.unsubscribe();
+    if (this.clockTimer) clearInterval(this.clockTimer);
+    if (this.silentRefreshTimer) clearInterval(this.silentRefreshTimer);
+    if (this.scheduleNoticeTimer) clearTimeout(this.scheduleNoticeTimer);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    }
     this.stopQrCamera();
     if (typeof document !== 'undefined') {
       document.body.classList.remove('modal-open');
       document.body.style.overflow = '';
     }
+  }
+
+  private syncServerClock(serverNowIso?: string | null): void {
+    if (!serverNowIso) return;
+    const parsed = Date.parse(serverNowIso);
+    if (!Number.isNaN(parsed)) {
+      this.serverOffsetMs = parsed - Date.now();
+      this.nowMs.set(Date.now() + this.serverOffsetMs);
+    }
+  }
+
+  private handleResumeFromIdle(): void {
+    const current = Date.now() + this.serverOffsetMs;
+    this.nowMs.set(current);
+
+    const closeMs = this.qrTargetWindowCloseMs();
+    if (this.showQrModal() && closeMs !== null && current > closeMs) {
+      this.closeQrModal();
+      this.showScheduleNotice('El horario de esta clase finalizó. Se cerró el escáner automáticamente.');
+    }
+
+    const nowDateStr = new Date(current).toISOString().slice(0, 10);
+    const agendaDateStr = this.agendaData()?.date || '';
+    const staleMs = Date.now() - this.lastAgendaSyncAt;
+    if ((agendaDateStr && nowDateStr !== agendaDateStr) || staleMs > 5 * 60_000) {
+      this.loadAgenda(undefined, true);
+    }
+  }
+
+  showScheduleNotice(msg: string): void {
+    this.scheduleNotice.set(msg);
+    if (this.scheduleNoticeTimer) clearTimeout(this.scheduleNoticeTimer);
+    this.scheduleNoticeTimer = setTimeout(() => {
+      this.scheduleNotice.set(null);
+    }, 5000);
+  }
+
+  getAttendanceWindowState(item: any): {
+    status: 'upcoming' | 'open' | 'closed';
+    canTakeAttendance: boolean;
+    reason: string | null;
+  } {
+    const now = this.nowMs();
+    const openAt = item?.window_open_at ? Date.parse(item.window_open_at) : NaN;
+    const closeAt = item?.window_close_at ? Date.parse(item.window_close_at) : NaN;
+
+    if (!Number.isNaN(openAt) && !Number.isNaN(closeAt)) {
+      if (now < openAt) {
+        const dt = new Date(openAt);
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        return {
+          status: 'upcoming',
+          canTakeAttendance: false,
+          reason: `Disponible a partir de las ${hh}:${mm} hrs.`,
+        };
+      }
+      if (now > closeAt) {
+        const dt = new Date(closeAt);
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        return {
+          status: 'closed',
+          canTakeAttendance: false,
+          reason: `Horario cerrado (finalizó a las ${hh}:${mm} hrs).`,
+        };
+      }
+      return { status: 'open', canTakeAttendance: true, reason: null };
+    }
+
+    const status = (item?.attendance_status || 'open') as 'upcoming' | 'open' | 'closed';
+    const can = item?.can_take_attendance !== undefined ? !!item.can_take_attendance : status === 'open';
+    return {
+      status,
+      canTakeAttendance: can,
+      reason: item?.window_reason || (can ? null : 'Fuera del horario permitido para pasar lista.'),
+    };
   }
 
   toggleAvatarMenu(event: MouseEvent): void {
@@ -530,17 +684,27 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     this.loadAvisos();
   }
 
-  loadAgenda(weekStart?: string): void {
+  loadAgenda(weekStart?: string, silent = false): void {
     this.service.getAgenda(undefined, weekStart).subscribe({
       next: res => {
         if (res?.success && res?.data) {
           this.agendaData.set(res.data);
+          this.syncServerClock(res.data.server_now);
+          this.lastAgendaSyncAt = Date.now();
           this.currentWeekStart.set(res.data.week_start || '');
-          this.selectedWeekDate.set('');
+          if (!silent) {
+            this.selectedWeekDate.set('');
+          }
         }
-        this.isLoading.set(false);
+        if (!silent) {
+          this.isLoading.set(false);
+        }
       },
-      error: () => this.isLoading.set(false),
+      error: () => {
+        if (!silent) {
+          this.isLoading.set(false);
+        }
+      },
     });
   }
 
@@ -695,15 +859,18 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
         : 'Disponible';
     const timeLabel = isAttended
       ? sp.attended_at
-        ? `QR ${this.fmtTimestampClock(sp.attended_at)}`
-        : 'Presente QR'
+        ? `Presente ${this.fmtTimestampClock(sp.attended_at)}`
+        : 'Presente'
       : isReserved
-      ? 'Esperando QR'
+      ? 'Toca para lista'
       : 'Libre';
 
     return {
       kind: 'spot',
       key: `s-${sp.position_id || sp.etiqueta}`,
+      positionId: sp.position_id ? Number(sp.position_id) : null,
+      reservationId: sp.reservation_id ? Number(sp.reservation_id) : null,
+      status: st,
       label: sp.etiqueta || 'Lugar',
       socioShort: shortName,
       tileClass,
@@ -712,13 +879,355 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     };
   }
 
-  // ── Escáner QR de Pantalla Completa (Cámara Html5Qrcode + Beep + 3 Estados) ─
-  openClinicQrScanner(clinic: any): void {
+  // ── Pase de Lista Escolar Directo (Niños sin celular / Reservados sin celular) ─
+  toggleClinicManualAttendance(clinicId: number, student: any, present: boolean): void {
+    const key = `clinic-enr-${student.id}`;
+    if (this.busyAttendanceKey() === key) return;
+    this.busyAttendanceKey.set(key);
+
+    this.service
+      .manualClinicAttendance(Number(clinicId), {
+        enrollment_id: Number(student.id),
+        present,
+      })
+      .subscribe({
+        next: () => {
+          this.busyAttendanceKey.set(null);
+          if (present) this.playTone(880, 110);
+          this.refreshClinicDetailSilently(Number(clinicId));
+        },
+        error: () => this.busyAttendanceKey.set(null),
+      });
+  }
+
+  redeemClinicCouponManual(clinicId: number, coupon: any): void {
+    const key = `clinic-coup-${coupon.coupon_id}`;
+    if (this.busyAttendanceKey() === key) return;
+    this.busyAttendanceKey.set(key);
+
+    this.service
+      .manualClinicAttendance(Number(clinicId), {
+        coupon_id: Number(coupon.coupon_id),
+        present: true,
+      })
+      .subscribe({
+        next: () => {
+          this.busyAttendanceKey.set(null);
+          this.playTone(740, 130);
+          this.refreshClinicDetailSilently(Number(clinicId));
+        },
+        error: () => this.busyAttendanceKey.set(null),
+      });
+  }
+
+  togglePrepaidManualAttendance(sessionId: number, reservationId: number, present: boolean): void {
+    const key = `prepaid-res-${reservationId}`;
+    if (this.busyAttendanceKey() === key || !reservationId) return;
+    this.busyAttendanceKey.set(key);
+
+    this.service.manualPrepaidAttendance(Number(sessionId), Number(reservationId), present).subscribe({
+      next: () => {
+        this.busyAttendanceKey.set(null);
+        if (present) this.playTone(880, 110);
+        if (this.selectedPrepaidId() === Number(sessionId)) {
+          this.refreshPrepaidDetailSilently(Number(sessionId));
+        }
+        this.loadAllPrepaidSessions();
+      },
+      error: () => this.busyAttendanceKey.set(null),
+    });
+  }
+
+  onSpotTileClick(cell: any): void {
+    const sid = this.selectedPrepaidId();
+    if (!sid || !cell || cell.kind !== 'spot') return;
+    if (cell.status === 'reserved' && cell.reservationId) {
+      this.togglePrepaidManualAttendance(sid, cell.reservationId, true);
+    }
+  }
+
+  private refreshPrepaidDetailSilently(sessionId: number): void {
+    this.service.getClasePagoSessionDetail(sessionId).subscribe({
+      next: res => {
+        if (res?.data) {
+          this.selectedPrepaidDetail.set(res.data);
+          if (Array.isArray(res.data.available_spots) && this.qrMode() === 'prepaid' && this.qrTargetId() === sessionId) {
+            this.spotlightAvailableSpots.set(res.data.available_spots);
+          }
+        }
+      },
+      error: () => {},
+    });
+  }
+
+  // ── Buscador / Escáner Unificado Spotlight (Patrón Servicio Médico) ────────
+  private setupSpotlightSearch(): void {
+    this.spotlightSearchSub = this.spotlightSearchSubject
+      .pipe(
+        debounceTime(240),
+        switchMap(rawTerm => {
+          const clean = (rawTerm || '').trim();
+          if (!this.showQrModal()) return of(null);
+
+          // Si parece lectura directa de pistola QR (MEMBER:..., CUP-..., URL o token largo)
+          if (this.looksLikeDirectQrScan(clean)) {
+            this.executeQrValidation(clean);
+            return of(null);
+          }
+
+          const isNumeric = /^\d+$/.test(clean);
+          if (!clean || (!isNumeric && clean.length < 2)) {
+            this.isSearchingSpotlight.set(false);
+            this.hasSearchedSpotlight.set(false);
+            this.spotlightResults.set([]);
+            return of(null);
+          }
+
+          this.isSearchingSpotlight.set(true);
+          this.hasSearchedSpotlight.set(true);
+
+          if (this.qrMode() === 'clinic') {
+            return this.service
+              .searchSociosForClinic(this.qrTargetId(), clean)
+              .pipe(catchError(() => of({ success: false, data: { results: [] } })));
+          }
+          return this.service
+            .searchSociosForPrepaidSession(this.qrTargetId(), clean)
+            .pipe(catchError(() => of({ success: false, data: { results: [], available_spots: [] } })));
+        })
+      )
+      .subscribe((res: any) => {
+        this.isSearchingSpotlight.set(false);
+        if (!res) return;
+
+        const list = Array.isArray(res?.data?.results) ? res.data.results : [];
+        this.spotlightResults.set(list);
+
+        if (Array.isArray(res?.data?.available_spots)) {
+          this.spotlightAvailableSpots.set(res.data.available_spots);
+          const firstSpot = res.data.available_spots[0]?.position_id;
+          if (firstSpot) {
+            const nextMap = { ...this.selectedWalkinPositionByPkg() };
+            for (const item of list) {
+              if (item.user_prepaid_package_id && !nextMap[item.user_prepaid_package_id]) {
+                nextMap[item.user_prepaid_package_id] = Number(firstSpot);
+              }
+            }
+            this.selectedWalkinPositionByPkg.set(nextMap);
+          }
+        }
+      });
+  }
+
+  private looksLikeDirectQrScan(val: string): boolean {
+    if (!val) return false;
+    const upper = val.toUpperCase();
+    return (
+      upper.startsWith('MEMBER:') ||
+      upper.startsWith('CUP-') ||
+      upper.startsWith('ENR-') ||
+      upper.startsWith('PPK-') ||
+      upper.startsWith('CLN-') ||
+      val.includes('http://') ||
+      val.includes('https://') ||
+      (val.length >= 24 && !val.includes(' '))
+    );
+  }
+
+  onSpotlightInputChange(val: string): void {
+    this.spotlightQuery.set(val);
+    this.qrTokenInput.set(val);
+    this.spotlightSearchSubject.next(val);
+  }
+
+  onSpotlightEnter(): void {
+    const val = (this.spotlightQuery() || '').trim();
+    if (!val) return;
+    if (this.looksLikeDirectQrScan(val)) {
+      this.executeQrValidation(val);
+      return;
+    }
+    // Si ya hay un único resultado elegible inmediato, ejecutar o forzar búsqueda
+    this.spotlightSearchSubject.next(val);
+  }
+
+  clearSpotlightQuery(): void {
+    this.spotlightQuery.set('');
+    this.qrTokenInput.set('');
+    this.spotlightResults.set([]);
+    this.hasSearchedSpotlight.set(false);
+    this.isSearchingSpotlight.set(false);
+    this.focusSpotlightInput();
+  }
+
+  private focusSpotlightInput(): void {
+    setTimeout(() => {
+      if (typeof document !== 'undefined') {
+        const el = document.getElementById('inst-spotlight-input') as HTMLInputElement | null;
+        el?.focus();
+      }
+    }, 80);
+  }
+
+  setWalkinSpotForPkg(userPkgId: number, posId: any): void {
+    this.selectedWalkinPositionByPkg.update(curr => ({
+      ...curr,
+      [Number(userPkgId)]: Number(posId),
+    }));
+  }
+
+  checkInFromSpotlightItem(item: any): void {
+    const targetId = this.qrTargetId();
+    const nowStr = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+
+    if (this.qrMode() === 'clinic') {
+      if (item.enrollment_id) {
+        this.service
+          .manualClinicAttendance(targetId, { enrollment_id: Number(item.enrollment_id), present: true })
+          .subscribe({
+            next: () => {
+              this.playTone(880, 140);
+              this.qrPresentCount.update(n => n + 1);
+              this.qrResult.set({
+                state: 'green',
+                initials: this.makeInitials(item.full_name),
+                statusHeader: 'PASE DE LISTA REGISTRADO · INSCRITO VIGENTE',
+                name: item.full_name,
+                meta: `${item.member_number ? 'Socio #' + item.member_number + ' · ' : ''}Entrada confirmada (${nowStr})`,
+                icon: 'bi-check-circle-fill',
+              });
+              this.refreshClinicDetailSilently(targetId);
+              this.spotlightSearchSubject.next(this.spotlightQuery());
+            },
+            error: err => {
+              this.playTone(240, 220);
+              this.qrResult.set({
+                state: 'red',
+                initials: '!',
+                statusHeader: 'NO SE PUDO REGISTRAR ASISTENCIA',
+                name: item.full_name,
+                meta: err?.error?.message || 'Verifica la inscripción del alumno.',
+                icon: 'bi-x-octagon-fill',
+              });
+            },
+          });
+      } else if (item.coupon_id) {
+        this.service
+          .manualClinicAttendance(targetId, { coupon_id: Number(item.coupon_id), present: true })
+          .subscribe({
+            next: () => {
+              this.playTone(740, 150);
+              this.qrPresentCount.update(n => n + 1);
+              this.qrResult.set({
+                state: 'blue',
+                initials: this.makeInitials(item.full_name),
+                statusHeader: 'PASE REGISTRADO · CUPÓN DE EXCEPCIÓN',
+                name: item.full_name,
+                meta: `Cupón ${item.member_number || ''} · Entrada confirmada (${nowStr})`,
+                icon: 'bi-ticket-perforated-fill',
+              });
+              this.refreshClinicDetailSilently(targetId);
+              this.spotlightSearchSubject.next(this.spotlightQuery());
+            },
+          });
+      }
+      return;
+    }
+
+    // Modo Clases de Pago: socio que ya tenía reserva activa en la sesión
+    if (item.reservation_id) {
+      this.service.manualPrepaidAttendance(targetId, Number(item.reservation_id), true).subscribe({
+        next: res => {
+          const d = res?.data || {};
+          this.playTone(880, 140);
+          this.qrPresentCount.update(n => n + 1);
+          this.qrResult.set({
+            state: 'green',
+            initials: this.makeInitials(item.full_name),
+            statusHeader: `ASISTENCIA CONFIRMADA · LUGAR: ${String(d.spot_label || item.spot_label || '').toUpperCase()}`,
+            name: item.full_name,
+            meta: `${item.member_number ? 'Socio #' + item.member_number + ' · ' : ''}Entrada manual (${nowStr})`,
+            icon: 'bi-check-circle-fill',
+          });
+          if (this.selectedPrepaidId() === targetId) {
+            this.refreshPrepaidDetailSilently(targetId);
+          }
+          this.loadAllPrepaidSessions();
+          this.spotlightSearchSubject.next(this.spotlightQuery());
+        },
+      });
+    }
+  }
+
+  confirmWalkInPrepaidFromSpotlight(userPkgId: number, socioName: string, memberNumber?: string): void {
+    const sessionId = this.qrTargetId();
+    const chosenPos =
+      this.selectedWalkinPositionByPkg()[Number(userPkgId)] ||
+      this.spotlightAvailableSpots()[0]?.position_id ||
+      0;
+
+    if (!userPkgId || !chosenPos || this.isProcessingWalkin()) return;
+    this.isProcessingWalkin.set(true);
+
+    this.service.walkInPrepaidSession(sessionId, Number(userPkgId), Number(chosenPos)).subscribe({
+      next: res => {
+        this.isProcessingWalkin.set(false);
+        const d = res?.data || {};
+        const nowStr = new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+        this.playTone(880, 160);
+        this.qrPresentCount.update(n => n + 1);
+        this.qrTotalCount.update(n => n + 1);
+        this.qrResult.set({
+          state: 'green',
+          initials: this.makeInitials(socioName || d.socio_name || 'SC'),
+          statusHeader: `INGRESO Y LUGAR ASIGNADO: ${String(d.spot_label || '').toUpperCase()}`,
+          name: d.socio_name || socioName,
+          meta: `${(d.membership_number || memberNumber) ? 'Socio #' + (d.membership_number || memberNumber) + ' · ' : ''}1 clase descontada (quedan ${d.remaining_classes ?? 0}) · Entrada ${nowStr}`,
+          icon: 'bi-check-circle-fill',
+        });
+
+        // Quitar el lugar recién ocupado de la lista local de disponibles
+        this.spotlightAvailableSpots.update(spots =>
+          spots.filter(s => Number(s.position_id) !== Number(chosenPos))
+        );
+        if (this.selectedPrepaidId() === sessionId) {
+          this.refreshPrepaidDetailSilently(sessionId);
+        }
+        this.loadAllPrepaidSessions();
+        if (this.spotlightQuery().trim()) {
+          this.spotlightSearchSubject.next(this.spotlightQuery());
+        }
+      },
+      error: err => {
+        this.isProcessingWalkin.set(false);
+        this.playTone(240, 240);
+        this.qrResult.set({
+          state: 'red',
+          initials: '!',
+          statusHeader: 'NO SE PUDO ASIGNAR EL LUGAR',
+          name: socioName,
+          meta: err?.error?.message || 'Verifica que aún haya lugares libres y saldo activo.',
+          icon: 'bi-x-octagon-fill',
+        });
+      },
+    });
+  }
+
+  openClinicQrScanner(clinic: any, openCameraImmediately = false): void {
+    const win = this.getAttendanceWindowState(clinic);
+    if (!win.canTakeAttendance) {
+      this.showScheduleNotice(win.reason || 'Solo puedes pasar lista en el horario actual de esta clase.');
+      return;
+    }
+
     const total = Number(clinic.current_enrolled_count || 0);
     const present =
       this.selectedClinicDetail()?.clinic?.id === clinic.id
         ? this.clinicPresentTodayCount()
         : 0;
+    const closeAt = clinic?.window_close_at ? Date.parse(clinic.window_close_at) : NaN;
+    this.qrTargetWindowCloseMs.set(Number.isNaN(closeAt) ? null : closeAt);
+
     this.openQrOverlay(
       'clinic',
       Number(clinic.id),
@@ -726,17 +1235,36 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       `Ciclo ${clinic.current_cycle || 1}`,
       clinic.area_name || clinic.location_name || 'Área asignada',
       present,
-      total
+      total,
+      openCameraImmediately
     );
+
+    this.service.startScanSession('clinic', Number(clinic.id), 'qr_modal').subscribe({
+      error: (err) => {
+        if (err?.status === 403 && err?.error?.code === 'OUTSIDE_SCHEDULE_WINDOW') {
+          this.closeQrModal();
+          this.showScheduleNotice(err?.error?.message || 'Fuera del horario permitido.');
+        }
+      },
+    });
   }
 
-  openPrepaidQrScanner(session: any): void {
+  openPrepaidQrScanner(session: any, openCameraImmediately = false): void {
+    const win = this.getAttendanceWindowState(session);
+    if (!win.canTakeAttendance) {
+      this.showScheduleNotice(win.reason || 'Solo puedes pasar lista en el horario actual de esta clase.');
+      return;
+    }
+
     const sid = Number(session.session_id);
     const total = Number(session.booked_count || 0);
     const present =
       this.selectedPrepaidId() === sid
         ? this.prepaidAttendedCount()
         : Number(session.attended_count || 0);
+    const closeAt = session?.window_close_at ? Date.parse(session.window_close_at) : NaN;
+    this.qrTargetWindowCloseMs.set(Number.isNaN(closeAt) ? null : closeAt);
+
     this.openQrOverlay(
       'prepaid',
       sid,
@@ -744,8 +1272,28 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       `Clase de Pago · ${this.fmtTime(session.start_time)} – ${this.fmtTime(session.end_time)}`,
       session.area_name || session.location_name || 'Salón asignado',
       present,
-      total
+      total,
+      openCameraImmediately
     );
+
+    this.service.startScanSession('prepaid_session', sid, 'qr_modal').subscribe({
+      error: (err) => {
+        if (err?.status === 403 && err?.error?.code === 'OUTSIDE_SCHEDULE_WINDOW') {
+          this.closeQrModal();
+          this.showScheduleNotice(err?.error?.message || 'Fuera del horario permitido.');
+        }
+      },
+    });
+
+    // Pre-cargar lugares libres reales de la sesión para asignaciones walk-in inmediatas
+    this.service.searchSociosForPrepaidSession(sid, '').subscribe({
+      next: res => {
+        if (Array.isArray(res?.data?.available_spots)) {
+          this.spotlightAvailableSpots.set(res.data.available_spots);
+        }
+      },
+      error: () => {},
+    });
   }
 
   private openQrOverlay(
@@ -755,7 +1303,8 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     badge: string,
     area: string,
     present: number,
-    total: number
+    total: number,
+    openCameraImmediately = false
   ): void {
     this.qrMode.set(mode);
     this.qrTargetId.set(targetId);
@@ -765,60 +1314,120 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     this.qrPresentCount.set(present);
     this.qrTotalCount.set(total);
     this.qrTokenInput.set('');
+    this.spotlightQuery.set('');
+    this.spotlightResults.set([]);
+    this.hasSearchedSpotlight.set(false);
+    this.isSearchingSpotlight.set(false);
     this.qrResult.set(null);
     this.qrCameraError.set(null);
+    this.qrNeedsPermissionBtn.set(false);
     this.lastDecodedToken = '';
     this.showQrModal.set(true);
 
-    setTimeout(() => this.startQrCamera(), 180);
+    this.focusSpotlightInput();
+    if (openCameraImmediately) {
+      setTimeout(() => this.startQrCamera(), 180);
+    }
   }
 
   closeQrModal(): void {
+    const targetId = this.qrTargetId();
+    if (this.showQrModal() && targetId > 0) {
+      const targetType = this.qrMode() === 'clinic' ? 'clinic' : 'prepaid_session';
+      this.service.endScanSession(targetType, targetId).subscribe({ error: () => {} });
+    }
+    this.qrTargetWindowCloseMs.set(null);
     this.stopQrCamera();
     this.showQrModal.set(false);
   }
 
-  startQrCamera(): void {
-    if (this.isQrRunning || this.qrCameraStarting() || !this.showQrModal()) return;
-    if (typeof document === 'undefined' || !document.getElementById(this.QR_READER_ID)) return;
+  toggleSpotlightCamera(): void {
+    if (this.qrCameraActive() || this.qrCameraStarting()) {
+      this.stopQrCamera();
+    } else {
+      this.startQrCamera();
+    }
+  }
 
-    this.qrCameraError.set(null);
-    this.qrCameraStarting.set(true);
-
-    try {
-      this.html5QrCode = new Html5Qrcode(this.QR_READER_ID);
-      this.html5QrCode
-        .start(
-          { facingMode: 'environment' },
-          { fps: 10, qrbox: { width: 220, height: 220 } },
-          (decodedText: string) => {
-            this.ngZone.run(() => this.onCameraQrDecoded(decodedText));
-          },
-          () => {}
-        )
-        .then(() => {
-          this.ngZone.run(() => {
-            this.isQrRunning = true;
-            this.qrCameraActive.set(true);
-            this.qrCameraStarting.set(false);
-          });
+  requestCameraPermissionExplicit(): void {
+    if (typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia) {
+      navigator.mediaDevices
+        .getUserMedia({ video: true })
+        .then(stream => {
+          stream.getTracks().forEach(t => t.stop());
+          this.qrNeedsPermissionBtn.set(false);
+          this.startQrCamera();
         })
         .catch(() => {
-          this.ngZone.run(() => {
-            this.isQrRunning = false;
-            this.qrCameraActive.set(false);
-            this.qrCameraStarting.set(false);
-            this.qrCameraError.set('Cámara no disponible en este dispositivo. Puedes validar el código debajo.');
-            this.html5QrCode = null;
-          });
+          this.qrCameraError.set('El navegador bloqueó el permiso de cámara. Usa el buscador por número de socio o pistola arriba.');
         });
-    } catch {
-      this.isQrRunning = false;
-      this.qrCameraActive.set(false);
-      this.qrCameraStarting.set(false);
-      this.qrCameraError.set('Cámara no disponible en este navegador.');
-      this.html5QrCode = null;
+    } else {
+      this.startQrCamera();
     }
+  }
+
+  startQrCamera(): void {
+    if (this.isQrRunning || this.qrCameraStarting() || !this.showQrModal()) return;
+
+    this.qrCameraError.set(null);
+    this.qrNeedsPermissionBtn.set(false);
+    this.qrCameraStarting.set(true);
+
+    setTimeout(() => {
+      if (typeof document === 'undefined' || !document.getElementById(this.QR_READER_ID)) {
+        this.qrCameraStarting.set(false);
+        return;
+      }
+
+      try {
+        this.html5QrCode = new Html5Qrcode(this.QR_READER_ID);
+        const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+
+        const tryStart = (facingMode: 'environment' | 'user') =>
+          this.html5QrCode!.start(
+            { facingMode },
+            config,
+            (decodedText: string) => {
+              this.ngZone.run(() => this.onCameraQrDecoded(decodedText));
+            },
+            () => {}
+          );
+
+        // Igual que el Escáner de Servicio Médico: intenta trasera ('environment') y si falla cae a frontal ('user')
+        tryStart('environment')
+          .catch(() => tryStart('user'))
+          .then(() => {
+            this.ngZone.run(() => {
+              this.isQrRunning = true;
+              this.qrCameraActive.set(true);
+              this.qrCameraStarting.set(false);
+            });
+          })
+          .catch((err: any) => {
+            this.ngZone.run(() => {
+              this.isQrRunning = false;
+              this.qrCameraActive.set(false);
+              this.qrCameraStarting.set(false);
+              const isPerm =
+                err?.name === 'NotAllowedError' ||
+                String(err?.message || '').toLowerCase().includes('permission');
+              if (isPerm) {
+                this.qrNeedsPermissionBtn.set(true);
+                this.qrCameraError.set('La cámara está bloqueada por el navegador. Autoriza el acceso o busca por número de socio arriba.');
+              } else {
+                this.qrCameraError.set('No se detectó cámara disponible. Puedes buscar por número de socio, nombre o usar pistola lectora arriba.');
+              }
+              this.html5QrCode = null;
+            });
+          });
+      } catch {
+        this.isQrRunning = false;
+        this.qrCameraActive.set(false);
+        this.qrCameraStarting.set(false);
+        this.qrCameraError.set('No se pudo inicializar el lector de cámara. Usa el buscador de socio arriba.');
+        this.html5QrCode = null;
+      }
+    }, 120);
   }
 
   stopQrCamera(): void {
@@ -859,20 +1468,33 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
   }
 
   submitQrValidation(): void {
-    const token = this.extractQrToken(this.qrTokenInput());
+    const token = this.extractQrToken(this.qrTokenInput() || this.spotlightQuery());
     if (!token || this.isValidatingQr()) return;
     this.executeQrValidation(token);
   }
 
+  /**
+   * Parseo de códigos QR idéntico a Servicio Médico (`openDirectQrToken` / `onScan`):
+   *  - Preserva formato `MEMBER:xxx:id` para que el backend identifique el carnet del socio
+   *  - Extrae parámetro final tras `=` o segmento final tras `/` en URLs
+   */
   private extractQrToken(raw: string): string {
-    const trimmed = (raw || '').trim();
+    let trimmed = (raw || '').trim();
     if (!trimmed) return '';
     try {
       if (trimmed.startsWith('{')) {
         const parsed = JSON.parse(trimmed);
-        return String(parsed.qr_token || parsed.token || parsed.code || trimmed).trim();
+        trimmed = String(parsed.qr_token || parsed.token || parsed.code || trimmed).trim();
       }
     } catch {}
+    if (trimmed.toUpperCase().startsWith('MEMBER:')) {
+      return trimmed;
+    }
+    if (trimmed.includes('=')) {
+      trimmed = trimmed.split('=').pop()?.trim() || trimmed;
+    } else if (trimmed.includes('/')) {
+      trimmed = trimmed.replace(/\/+$/, '').split('/').pop()?.trim() || trimmed;
+    }
     return trimmed;
   }
 
@@ -888,6 +1510,8 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       next: res => {
         this.isValidatingQr.set(false);
         this.qrTokenInput.set('');
+        this.spotlightQuery.set('');
+        this.spotlightResults.set([]);
         const d = res?.data || {};
         const isCoupon = d.type === 'coupon';
         const personName = d.student_name || d.socio_name || 'Socio Verificado';
@@ -905,11 +1529,11 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
             initials: this.makeInitials(personName),
             statusHeader: `ACCESO PERMITIDO · LUGAR ASIGNADO: ${String(d.spot_label || 'VERIFICADO').toUpperCase()}`,
             name: personName,
-            meta: `${mem ? 'Membresía ' + mem + ' · ' : ''}${d.already_checked ? 'Entrada ya registrada hoy' : 'Entrada QR sellada (' + nowStr + ')'} · ${this.qrTargetArea()}`,
+            meta: `${mem ? 'Socio #' + mem + ' · ' : ''}${d.already_checked ? 'Entrada ya registrada hoy' : 'Entrada QR sellada (' + nowStr + ')'} · ${this.qrTargetArea()}`,
             icon: 'bi-check-circle-fill',
           });
           if (this.selectedPrepaidId() === this.qrTargetId()) {
-            this.selectPrepaidSession(this.qrTargetId());
+            this.refreshPrepaidDetailSilently(this.qrTargetId());
           }
           this.loadAllPrepaidSessions();
         } else if (isCoupon) {
@@ -932,7 +1556,7 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
             initials: this.makeInitials(personName),
             statusHeader: 'ACCESO PERMITIDO · INSCRITO VIGENTE',
             name: personName,
-            meta: `${mem ? 'Membresía ' + mem + ' · ' : ''}Ciclo ${d.cycle_number || ''} · ${d.already_checked ? 'Ya registrado hoy' : 'Entrada ' + nowStr + ' hrs'}`,
+            meta: `${mem ? 'Socio #' + mem + ' · ' : ''}Ciclo ${d.cycle_number || ''} · ${d.already_checked ? 'Ya registrado hoy' : 'Entrada ' + nowStr + ' hrs'}`,
             icon: 'bi-check-circle-fill',
           });
           if (this.selectedClinicDetail()?.clinic?.id === this.qrTargetId()) {
@@ -942,18 +1566,41 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       },
       error: err => {
         this.isValidatingQr.set(false);
+        const errPayload = err?.error || {};
+        if (errPayload?.needs_spot_selection && errPayload?.user_prepaid_package_id) {
+          this.playTone(620, 140);
+          const pkgId = Number(errPayload.user_prepaid_package_id);
+          const firstSpot = this.spotlightAvailableSpots()[0]?.position_id;
+          if (firstSpot && !this.selectedWalkinPositionByPkg()[pkgId]) {
+            this.setWalkinSpotForPkg(pkgId, firstSpot);
+          }
+          this.qrResult.set({
+            state: 'blue',
+            initials: this.makeInitials(errPayload.socio_name || 'SC'),
+            statusHeader: 'PAQUETE ACTIVO SIN LUGAR APARTADO · ASIGNAR LUGAR',
+            name: errPayload.socio_name || 'Socio con saldo',
+            meta: errPayload.message || 'Selecciona un lugar libre para registrar su entrada.',
+            icon: 'bi-geo-alt-fill',
+            needsSpotSelection: true,
+            walkinUserPackageId: pkgId,
+            walkinSocioName: errPayload.socio_name,
+            walkinMembership: errPayload.membership_number,
+          });
+          return;
+        }
+
         this.playTone(240, 260);
         const msg =
-          err?.error?.message ||
+          errPayload?.message ||
           (this.qrMode() === 'prepaid'
-            ? 'No cuenta con lugar reservado en esta sesión o su vigencia expiró. Solo el socio puede reservar.'
+            ? 'No cuenta con reserva ni paquete vigente para esta sesión.'
             : 'Código QR no válido o pertenece a un ciclo vencido.');
         this.qrResult.set({
           state: 'red',
           initials: 'QR',
           statusHeader:
             this.qrMode() === 'prepaid'
-              ? 'ACCESO DENEGADO · SIN RESERVA O SIN VIGENCIA'
+              ? 'ACCESO DENEGADO · SIN RESERVA O SIN CRÉDITOS'
               : 'ACCESO DENEGADO · PASE NO VÁLIDO / CICLO VENCIDO',
           name: 'Validación Rechazada',
           meta: msg,

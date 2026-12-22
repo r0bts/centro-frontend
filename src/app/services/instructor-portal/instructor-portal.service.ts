@@ -133,6 +133,24 @@ export class InstructorPortalService {
     );
   }
 
+  manualClinicAttendance(
+    clinicId: number,
+    payload: { enrollment_id?: number; coupon_id?: number; present?: boolean }
+  ): Observable<any> {
+    return this.http.post<any>(
+      `${this.baseUrl}/clinicas/${clinicId}/asistencia-manual`,
+      payload,
+      { headers: this.authHeaders() }
+    );
+  }
+
+  searchSociosForClinic(clinicId: number, q: string): Observable<any> {
+    return this.http.get<any>(
+      `${this.baseUrl}/clinicas/${clinicId}/buscar-socio?q=${encodeURIComponent(q)}`,
+      { headers: this.authHeaders() }
+    );
+  }
+
   getClasesPago(filter: 'today' | 'upcoming' | 'past' | 'all' = 'upcoming'): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/clases-pago?filter=${filter}`, { headers: this.authHeaders() });
   }
@@ -145,6 +163,36 @@ export class InstructorPortalService {
     return this.http.post<any>(
       `${this.baseUrl}/clases-pago/sesiones/${sessionId}/validate-qr`,
       { qr_token: qrToken },
+      { headers: this.authHeaders() }
+    );
+  }
+
+  manualPrepaidAttendance(sessionId: number, reservationId: number, present = true): Observable<any> {
+    return this.http.post<any>(
+      `${this.baseUrl}/clases-pago/sesiones/${sessionId}/asistencia-manual`,
+      { reservation_id: reservationId, present },
+      { headers: this.authHeaders() }
+    );
+  }
+
+  searchSociosForPrepaidSession(sessionId: number, q: string): Observable<any> {
+    return this.http.get<any>(
+      `${this.baseUrl}/clases-pago/sesiones/${sessionId}/buscar-socio?q=${encodeURIComponent(q)}`,
+      { headers: this.authHeaders() }
+    );
+  }
+
+  walkInPrepaidSession(
+    sessionId: number,
+    userPrepaidPackageId: number,
+    areaLayoutPositionId: number
+  ): Observable<any> {
+    return this.http.post<any>(
+      `${this.baseUrl}/clases-pago/sesiones/${sessionId}/ingreso-directo`,
+      {
+        user_prepaid_package_id: userPrepaidPackageId,
+        area_layout_position_id: areaLayoutPositionId,
+      },
       { headers: this.authHeaders() }
     );
   }
@@ -174,5 +222,30 @@ export class InstructorPortalService {
     reason_detail: string;
   }): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/avisos-cambio`, payload, { headers: this.authHeaders() });
+  }
+
+  startScanSession(
+    targetType: 'clinic' | 'prepaid_session',
+    targetId: number,
+    openedVia: 'qr_modal' | 'manual_list' = 'qr_modal'
+  ): Observable<any> {
+    return this.http.post<any>(
+      `${this.baseUrl}/scan-session/start`,
+      { target_type: targetType, target_id: targetId, opened_via: openedVia },
+      { headers: this.authHeaders() }
+    );
+  }
+
+  endScanSession(targetType: 'clinic' | 'prepaid_session', targetId: number): Observable<any> {
+    return this.http.post<any>(
+      `${this.baseUrl}/scan-session/end`,
+      { target_type: targetType, target_id: targetId },
+      { headers: this.authHeaders() }
+    );
+  }
+
+  getScanLogs(date?: string): Observable<any> {
+    const q = date ? `?date=${encodeURIComponent(date)}` : '';
+    return this.http.get<any>(`${this.baseUrl}/scan-session/logs${q}`, { headers: this.authHeaders() });
   }
 }

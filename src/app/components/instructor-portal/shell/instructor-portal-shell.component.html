@@ -1,22 +1,16 @@
 <div class="inst-portal-root">
 
   <!-- ══════════════════════════════════════════════════════════════════════
-       CABECERA SUPERIOR (Logo Centro Libanés + Nav Tablet/PC + Avatar Menú)
+       CABECERA SUPERIOR (Portal de Instructores + Nav Tablet/PC + Avatar Menú)
        ══════════════════════════════════════════════════════════════════════ -->
   <header class="cl-topbar py-2 px-3">
     <div class="container-xl d-flex align-items-center justify-content-between gap-2">
-      <!-- Marca Institucional -->
+      <!-- Encabezado del Portal (sin logo) -->
       <div class="d-flex align-items-center gap-2" role="button" (click)="switchTab('agenda')">
-        <img
-          src="assets/images/logo-centro-libanes.png"
-          alt="Centro Libanés"
-          class="cl-brand-logo"
-          onerror="this.style.display='none'"
-        />
         <div>
           <div class="fw-bold lh-sm" style="font-size: 0.98rem;">Portal de Instructores</div>
           <div class="text-white-50" style="font-size: 0.74rem;">
-            Centro Libanés · {{ profile()?.location_name || 'Coordinación Deportiva' }}
+            {{ profile()?.location_name || 'Coordinación Deportiva' }}
           </div>
         </div>
       </div>
@@ -82,7 +76,7 @@
                   {{ profile()?.specialty ? 'Instructor de ' + profile()?.specialty : (profile()?.is_super_admin ? 'Super Administrador' : 'Instructor Deportivo') }}
                 </div>
                 <span class="badge bg-success-subtle text-success-emphasis mt-1">
-                  {{ profile()?.location_name || 'Centro Libanés' }}
+                  {{ profile()?.location_name || 'Sede asignada' }}
                   @if (profile()?.number_employee) {
                     · Colaborador #{{ profile()?.number_employee }}
                   }
@@ -241,7 +235,7 @@
 
                     <h5 class="fw-bold mb-1">{{ item.raw.name }}</h5>
                     <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
-                      <span><i class="bi bi-building me-1"></i>{{ item.raw.location_name || 'Centro Libanés' }}</span>
+                      <span><i class="bi bi-building me-1"></i>{{ item.raw.location_name || 'Sede asignada' }}</span>
                       <span>
                         <i class="bi bi-pin-map-fill me-1" [ngClass]="item.isSub ? 'text-primary' : 'text-success'"></i>
                         {{ item.raw.active_substitution?.substitute_area_name || item.raw.area_name || 'Área asignada' }}
@@ -291,7 +285,7 @@
 
                     <h5 class="fw-bold mb-1">{{ item.raw.package_name }}</h5>
                     <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
-                      <span><i class="bi bi-building me-1"></i>{{ item.raw.location_name || 'Centro Libanés' }}</span>
+                      <span><i class="bi bi-building me-1"></i>{{ item.raw.location_name || 'Sede asignada' }}</span>
                       <span>
                         <i class="bi bi-pin-map-fill me-1" style="color: #7c3aed;"></i>{{ item.raw.area_name || 'Salón asignado' }}
                       </span>
@@ -342,7 +336,7 @@
                       }
                     </h5>
                     <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
-                      <span><i class="bi bi-building me-1"></i>{{ profile()?.location_name || 'Centro Libanés' }}</span>
+                      <span><i class="bi bi-building me-1"></i>{{ profile()?.location_name || 'Sede asignada' }}</span>
                       @if (item.raw.sub_area_name) {
                         <span class="fw-semibold text-dark">
                           <i class="bi bi-pin-map-fill me-1 text-warning-emphasis"></i>{{ item.raw.sub_area_name }}
@@ -594,7 +588,7 @@
                         } @else if (c.activity_name) {
                           <span>{{ c.activity_name }} · </span>
                         }
-                        {{ c.location_name || 'Centro Libanés' }} · <strong>{{ c.area_name || 'Área asignada' }}</strong>
+                        {{ c.location_name || 'Sede asignada' }} · <strong>{{ c.area_name || 'Área asignada' }}</strong>
                       </p>
 
                       <div class="small text-secondary mb-3">
@@ -672,7 +666,7 @@
               }
             </div>
           } @else {
-            <!-- Subvista Detalle de Alumnos Inscritos del Ciclo (CERO COSTOS, SIN CHECK MANUAL) -->
+            <!-- Subvista Detalle de Alumnos Inscritos del Ciclo (Pase de Lista Escolar + Escáner Spotlight) -->
             <button
               type="button"
               class="btn btn-sm btn-link text-decoration-none ps-0 mb-2 fw-semibold text-secondary"
@@ -690,7 +684,7 @@
                   </span>
                   <h4 class="fw-bold mb-1">{{ selectedClinicDetail().clinic?.name }}</h4>
                   <div class="small text-muted">
-                    {{ selectedClinicDetail().clinic?.location_name || 'Centro Libanés' }} ·
+                    {{ selectedClinicDetail().clinic?.location_name || 'Sede asignada' }} ·
                     {{ selectedClinicDetail().clinic?.area_name || 'Área asignada' }} ·
                     {{ selectedClinicDetail().clinic?.days_of_week || '' }}
                     ({{ fmtTime(selectedClinicDetail().clinic?.start_time) }} – {{ fmtTime(selectedClinicDetail().clinic?.end_time) }})
@@ -710,7 +704,7 @@
                     class="btn-qr-scan"
                     (click)="openClinicQrScanner(selectedClinicDetail().clinic)"
                   >
-                    <i class="bi bi-qr-code-scan"></i> Abrir Escáner QR
+                    <i class="bi bi-search me-1"></i> Buscador / Escáner QR
                   </button>
                 </div>
               </div>
@@ -734,20 +728,20 @@
                 <div class="col-4">
                   <div class="p-2 rounded-3 bg-warning-subtle text-center">
                     <div class="fw-bold fs-5 text-warning-emphasis">{{ clinicPendingTodayCount() }}</div>
-                    <div class="text-warning-emphasis" style="font-size: 0.75rem;">Por Escanear</div>
+                    <div class="text-warning-emphasis" style="font-size: 0.75rem;">Por Pasar Lista</div>
                   </div>
                 </div>
               </div>
 
               <div class="alert alert-light border small py-2 px-3 mt-3 mb-0 d-flex align-items-center gap-2 text-secondary">
-                <i class="bi bi-info-circle-fill text-success"></i>
+                <i class="bi bi-clipboard2-check-fill text-success"></i>
                 <span>
-                  La asistencia de clínicas se registra <strong>exclusivamente escaneando el código QR</strong> de cada alumno (sin montos ni check manual).
+                  Puedes <strong>marcar Presente directo en la lista</strong> (ideal para niños sin celular) o abrir el <strong>Buscador / Escáner QR</strong> para buscar por número de socio o escanear con cámara/pistola.
                 </span>
               </div>
             </div>
 
-            <!-- Buscador de Alumnos -->
+            <!-- Filtro instantáneo de alumnos inscritos -->
             <div class="input-group mb-3">
               <span class="input-group-text bg-white border-end-0 rounded-start-3">
                 <i class="bi bi-search text-muted"></i>
@@ -755,16 +749,56 @@
               <input
                 type="text"
                 class="form-control border-start-0 rounded-end-3"
-                placeholder="Buscar alumno por nombre o número de membresía..."
+                placeholder="Filtrar lista por nombre o número de socio/membresía..."
                 [ngModel]="studentSearchQuery()"
                 (ngModelChange)="studentSearchQuery.set($event)"
               />
             </div>
 
-            <!-- Lista de Alumnos del Ciclo -->
+            <!-- Cupones autorizados específicamente para hoy (si existen) -->
+            @if ((selectedClinicDetail().coupons_today || []).length > 0) {
+              <div class="mb-3">
+                <div class="small fw-bold text-uppercase text-primary mb-2">
+                  <i class="bi bi-ticket-perforated-fill me-1"></i>Cupones Autorizados para Hoy
+                </div>
+                <div class="d-flex flex-column gap-2">
+                  @for (cp of selectedClinicDetail().coupons_today; track cp.coupon_id) {
+                    <div class="student-row d-flex flex-wrap align-items-center justify-content-between gap-2 border-primary border-opacity-25">
+                      <div class="d-flex align-items-center gap-3">
+                        <div class="avatar-circle bg-primary text-white">
+                          {{ makeInitials(cp.student_name) }}
+                        </div>
+                        <div>
+                          <div class="fw-bold">{{ cp.student_name }}</div>
+                          <div class="small text-muted">
+                            Cupón: <strong>{{ cp.coupon_code }}</strong> · {{ cp.reason }}
+                          </div>
+                        </div>
+                      </div>
+                      @if (cp.is_redeemed == 1) {
+                        <span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3 py-2">
+                          <i class="bi bi-check-circle-fill me-1"></i>Presente (Cupón)
+                        </span>
+                      } @else {
+                        <button
+                          type="button"
+                          class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"
+                          [disabled]="busyAttendanceKey() === 'clinic-coup-' + cp.coupon_id"
+                          (click)="redeemClinicCouponManual(selectedClinicDetail().clinic?.id, cp)"
+                        >
+                          <i class="bi bi-check2-circle me-1"></i>Marcar Presente
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- Lista de Alumnos del Ciclo (Pase de Lista Escolar) -->
             <div class="d-flex flex-column gap-2">
               @for (st of filteredClinicStudents(); track st.id) {
-                <div class="student-row d-flex align-items-center justify-content-between gap-2">
+                <div class="student-row d-flex flex-wrap align-items-center justify-content-between gap-2">
                   <div class="d-flex align-items-center gap-3">
                     <div
                       class="avatar-circle"
@@ -775,29 +809,50 @@
                     <div>
                       <div class="fw-bold">{{ st.full_name }}</div>
                       <div class="small text-muted">
-                        Membresía: <strong>{{ st.member_number || 'S/N' }}</strong> ·
+                        Socio / Membresía: <strong>{{ st.member_number || 'S/N' }}</strong> ·
                         {{ st.total_attendances || 0 }} {{ (st.total_attendances || 0) === 1 ? 'sesión asistida' : 'sesiones asistidas' }}
                         en C{{ st.cycle_number || selectedClinicDetail().clinic?.current_cycle || 1 }}
                       </div>
                     </div>
                   </div>
 
-                  @if (st.attended_today_at) {
-                    <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-2">
-                      <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(st.attended_today_at) }}
-                    </span>
-                  } @else {
-                    <span class="badge bg-secondary-subtle text-secondary rounded-pill px-3 py-2">
-                      <i class="bi bi-qr-code me-1"></i>Pendiente hoy
-                    </span>
-                  }
+                  <div class="d-flex align-items-center gap-2 ms-auto">
+                    @if (st.attended_today_at) {
+                      <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-2">
+                        <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(st.attended_today_at) }}
+                      </span>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1"
+                        title="Desmarcar asistencia de hoy"
+                        [disabled]="busyAttendanceKey() === 'clinic-enr-' + st.id"
+                        (click)="toggleClinicManualAttendance(selectedClinicDetail().clinic?.id, st, false)"
+                      >
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                      </button>
+                    } @else {
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-success rounded-pill px-3 py-1 fw-semibold"
+                        [disabled]="busyAttendanceKey() === 'clinic-enr-' + st.id"
+                        (click)="toggleClinicManualAttendance(selectedClinicDetail().clinic?.id, st, true)"
+                      >
+                        @if (busyAttendanceKey() === 'clinic-enr-' + st.id) {
+                          <span class="spinner-border spinner-border-sm me-1"></span>
+                        } @else {
+                          <i class="bi bi-check2-circle me-1"></i>
+                        }
+                        Marcar Presente
+                      </button>
+                    }
+                  </div>
                 </div>
               }
 
               @if (filteredClinicStudents().length === 0) {
                 <div class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted small">
                   {{ studentSearchQuery()
-                    ? 'No se encontraron alumnos que coincidan con tu búsqueda.'
+                    ? 'No se encontraron alumnos en la lista con ese criterio. Usa "Buscador / Escáner QR" arriba para buscar en todo el padrón.'
                     : 'Aún no hay alumnos con inscripción vigente en este ciclo.' }}
                 </div>
               }
@@ -807,7 +862,7 @@
       }
 
       <!-- ──────────────────────────────────────────────────────────────────
-           SECCIÓN 3: MIS CLASES DE PAGO / PREPAGADAS (Múltiples Sesiones + Mapa 2D)
+           SECCIÓN 3: MIS CLASES DE PAGO / PREPAGADAS (Múltiples Sesiones + Mapa 2D + Walk-in)
            ────────────────────────────────────────────────────────────────── -->
       @if (activeTab() === 'clases-pago') {
         <section class="section-fade">
@@ -815,7 +870,7 @@
             <div>
               <h4 class="fw-bold mb-0" style="color: var(--cl-green-dark);">Mis Clases de Pago (Prepagadas)</h4>
               <small class="text-muted">
-                Selecciona la clase y horario para ver su mapa de lugares y escanear QR · <strong>Solo el socio</strong> reserva o cancela
+                Selecciona horario para pasar lista en el mapa o usa el <strong>Buscador / Escáner</strong> para escanear QR o ingresar un socio con paquete activo si hay lugar
               </small>
             </div>
 
@@ -870,7 +925,7 @@
                   </div>
                   <div class="fw-bold text-dark">{{ s.package_name }}</div>
                   <div class="small text-muted mt-1">
-                    <i class="bi bi-pin-map me-1"></i>{{ s.area_name || 'Salón asignado' }} · {{ s.location_name || 'Centro Libanés' }}
+                    <i class="bi bi-pin-map me-1"></i>{{ s.area_name || 'Salón asignado' }} · {{ s.location_name || 'Sede asignada' }}
                   </div>
                 </button>
               </div>
@@ -899,25 +954,24 @@
                     {{ fmtTime(selectedPrepaidDetail().session.start_time) }} – {{ fmtTime(selectedPrepaidDetail().session.end_time) }}
                   </span>
                   <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-1">
-                    <i class="bi bi-check2-circle me-1"></i>Presentes QR:
+                    <i class="bi bi-check2-circle me-1"></i>Presentes:
                     <strong>{{ prepaidAttendedCount() }}</strong> /
                     <span>{{ (selectedPrepaidDetail().reservations || []).length }}</span> reservados
                   </span>
                 </div>
                 <span class="badge bg-light text-dark border rounded-pill px-3 py-1">
-                  <i class="bi bi-eye me-1"></i>Sin precios ni costos visibles
+                  <i class="bi bi-door-open me-1"></i>{{ (selectedPrepaidDetail().available_spots || []).length }} lugares libres
                 </span>
               </div>
 
               <h5 class="fw-bold mb-1">{{ selectedPrepaidDetail().session.package_name }}</h5>
               <div class="text-muted small mb-3 d-flex flex-wrap gap-3">
-                <span><i class="bi bi-building me-1"></i>{{ selectedPrepaidDetail().session.location_name || 'Centro Libanés' }}</span>
+                <span><i class="bi bi-building me-1"></i>{{ selectedPrepaidDetail().session.location_name || 'Sede asignada' }}</span>
                 <span>
                   <i class="bi bi-pin-map-fill me-1" style="color: #7c3aed;"></i>
                   {{ selectedPrepaidDetail().session.area_name || 'Salón asignado' }}
                   ({{ selectedPrepaidDetail().session.max_capacity || 0 }} lugares)
                 </span>
-                <span><i class="bi bi-lock-fill me-1"></i>Reserva exclusiva del socio</span>
               </div>
 
               <div class="d-flex flex-wrap gap-2 mb-4">
@@ -926,7 +980,7 @@
                   class="btn-qr-scan"
                   (click)="openPrepaidQrScanner(selectedPrepaidDetail().session)"
                 >
-                  <i class="bi bi-qr-code-scan"></i> Escanear QR de Esta Sesión
+                  <i class="bi bi-search me-1"></i> Buscador / Escáner QR (Agregar Socio o Pasar Lista)
                 </button>
                 <button
                   type="button"
@@ -937,19 +991,19 @@
                 </button>
               </div>
 
-              <!-- Mapa visual 2D del salón (filas × columnas real, solo consulta) -->
+              <!-- Mapa visual 2D del salón (filas × columnas real, clic en reservada para marcar presente) -->
               <div class="bg-light border rounded-4 p-3 mb-3">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                   <div class="fw-bold small text-dark">
                     <i class="bi bi-grid-3x2-gap-fill me-1" style="color: #7c3aed;"></i>
-                    Mapa del Salón en Tiempo Real (Solo Consulta)
+                    Mapa del Salón en Tiempo Real (Toca un lugar amarillo para marcar Presente)
                   </div>
                   <div class="d-flex flex-wrap gap-2 small">
                     <span class="badge rounded-pill" style="background: #dcfce7; color: #166534; border: 1px solid #22c55e;">
-                      ● Presente (QR escaneado)
+                      ● Presente
                     </span>
                     <span class="badge rounded-pill" style="background: #fef9c3; color: #854d0e; border: 1px solid #facc15;">
-                      ● Reservada (Por llegar)
+                      ● Reservada (Toca al llegar)
                     </span>
                     <span class="badge rounded-pill" style="background: #f8fafc; color: #64748b; border: 1px solid #cbd5e1;">
                       ● Libre
@@ -974,7 +1028,12 @@
                         <div class="spot-socio opacity-75">Tarima</div>
                       </div>
                     } @else {
-                      <div class="spot-tile" [ngClass]="cell.tileClass">
+                      <div
+                        class="spot-tile"
+                        [ngClass]="cell.tileClass"
+                        [style.cursor]="cell.status === 'reserved' ? 'pointer' : 'default'"
+                        (click)="onSpotTileClick(cell)"
+                      >
                         <div class="spot-label">{{ cell.label }}</div>
                         <div class="spot-socio">{{ cell.socioShort }}</div>
                         <span class="badge mt-1" [ngClass]="cell.badgeClass" style="font-size: 0.65rem;">
@@ -986,13 +1045,13 @@
                 </div>
               </div>
 
-              <!-- Lista informativa de socios reservados (Solo Consulta) -->
+              <!-- Lista de socios reservados con Pase de Lista directo -->
               <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                 <h6 class="fw-bold small text-uppercase text-muted mb-0">
-                  Socios con Reserva en Esta Sesión (Solo Consulta)
+                  Socios en Esta Sesión (Pase de Lista)
                 </h6>
                 <span class="small text-muted">
-                  <i class="bi bi-qr-code me-1"></i>La entrada se marca únicamente escaneando el QR
+                  <i class="bi bi-person-plus me-1"></i>¿Llegó alguien sin reserva? Usa <strong>Buscador / Escáner QR</strong> arriba
                 </span>
               </div>
 
@@ -1002,8 +1061,8 @@
                     <tr>
                       <th>Lugar</th>
                       <th>Socio</th>
-                      <th>Membresía</th>
-                      <th class="text-end">Entrada QR</th>
+                      <th>No. Socio</th>
+                      <th class="text-end">Asistencia</th>
                     </tr>
                   </thead>
                   <tbody class="small">
@@ -1021,13 +1080,29 @@
                         <td class="text-muted">{{ r.membership_number || '—' }}</td>
                         <td class="text-end">
                           @if (r.status === 'attended') {
-                            <span class="badge bg-success-subtle text-success-emphasis rounded-pill">
-                              <i class="bi bi-check-circle-fill me-1"></i>QR {{ fmtTimestampClock(r.attended_at) }}
-                            </span>
+                            <div class="d-inline-flex align-items-center gap-1">
+                              <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-2 py-1">
+                                <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(r.attended_at) }}
+                              </span>
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0"
+                                title="Desmarcar asistencia"
+                                [disabled]="busyAttendanceKey() === 'prepaid-res-' + r.reservation_id"
+                                (click)="togglePrepaidManualAttendance(selectedPrepaidDetail().session.session_id, r.reservation_id, false)"
+                              >
+                                <i class="bi bi-arrow-counterclockwise"></i>
+                              </button>
+                            </div>
                           } @else {
-                            <span class="badge bg-warning-subtle text-warning-emphasis rounded-pill">
-                              <i class="bi bi-clock me-1"></i>Esperando QR
-                            </span>
+                            <button
+                              type="button"
+                              class="btn btn-sm btn-success rounded-pill px-3 py-1 fw-semibold"
+                              [disabled]="busyAttendanceKey() === 'prepaid-res-' + r.reservation_id"
+                              (click)="togglePrepaidManualAttendance(selectedPrepaidDetail().session.session_id, r.reservation_id, true)"
+                            >
+                              <i class="bi bi-check2-circle me-1"></i>Presente
+                            </button>
                           }
                         </td>
                       </tr>
@@ -1081,7 +1156,7 @@
                     <div class="bg-light rounded-3 p-3 small d-flex flex-column gap-1 mb-3">
                       <div>
                         <i class="bi bi-building me-2 text-secondary"></i>
-                        <strong>Sede:</strong> {{ profile()?.location_name || 'Centro Libanés' }}
+                        <strong>Sede:</strong> {{ profile()?.location_name || 'Sede asignada' }}
                       </div>
                       <div>
                         <i class="bi bi-pin-map me-2 text-secondary"></i>
@@ -1149,119 +1224,315 @@
   </nav>
 
   <!-- ══════════════════════════════════════════════════════════════════════
-       ESCÁNER QR DE PANTALLA COMPLETA (Cámara Html5Qrcode + Verde / Azul / Rojo)
+       BUSCADOR / ESCÁNER UNIFICADO SPOTLIGHT (Patrón Servicio Médico)
+       - Barra única con foco automático: No. Socio, Nombre, Pistola QR o Cupón
+       - Botón "Cámara QR" integrado (Html5Qrcode environment -> user)
+       - Pase de lista directo + Ingreso Walk-in con asignación de lugar libre
        ══════════════════════════════════════════════════════════════════════ -->
   @if (showQrModal()) {
-    <div class="qr-fullscreen-overlay">
-      <!-- Barra Superior del Escáner -->
-      <div class="d-flex align-items-center justify-content-between p-3 border-bottom border-secondary border-opacity-25">
-        <div>
-          <div class="fw-bold">{{ qrTargetTitle() }}</div>
-          <div class="small text-white-50">
-            <span class="badge me-1" [ngClass]="qrMode() === 'prepaid' ? 'bg-primary' : 'bg-success'">
-              {{ qrTargetBadge() }}
-            </span>
-            <span>{{ qrTargetArea() }}</span>
+    <div class="inst-spotlight-backdrop" (click)="closeQrModal()">
+      <div class="inst-spotlight-card" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+
+        <!-- Cabecera del Spotlight -->
+        <div class="inst-spotlight-header">
+          <div class="inst-spotlight-header-info">
+            <div class="inst-spotlight-title" [title]="qrTargetTitle()">{{ qrTargetTitle() }}</div>
+            <div class="inst-spotlight-meta">
+              <span class="badge rounded-pill" [ngClass]="qrMode() === 'prepaid' ? 'bg-primary' : 'bg-success'">
+                {{ qrTargetBadge() }}
+              </span>
+              <span class="text-truncate" style="max-width: 240px;">
+                <i class="bi bi-pin-map me-1"></i>{{ qrTargetArea() }}
+              </span>
+              <span class="badge bg-success-subtle text-success-emphasis rounded-pill">
+                Presentes: <strong>{{ qrPresentCount() }} / {{ qrTotalCount() }}</strong>
+              </span>
+            </div>
           </div>
-        </div>
-        <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-light text-dark rounded-pill px-3 py-2">
-            <i class="bi bi-check2-all text-success me-1"></i>Presentes hoy:
-            <strong>{{ qrPresentCount() }} / {{ qrTotalCount() }}</strong>
-          </span>
+
           <button
             type="button"
-            class="btn btn-outline-light btn-sm rounded-circle"
-            style="width: 38px; height: 38px;"
+            class="inst-spotlight-close-btn"
+            title="Cerrar (Esc)"
             (click)="closeQrModal()"
-            title="Cerrar cámara"
           >
             <i class="bi bi-x-lg"></i>
+            <span>Cerrar</span>
           </button>
         </div>
-      </div>
 
-      <!-- Visor Central + Tarjeta de Resultado + Respaldo Manual -->
-      <div class="flex-grow-1 d-flex flex-column align-items-center justify-content-center p-3 gap-3 overflow-auto">
-        <div class="qr-camera-box">
-          <div id="instructor-qr-reader" class="qr-reader-mount"></div>
-          <div class="qr-laser"></div>
+        <!-- Barra Principal Tipo Spotlight (Patrón Servicio Médico) -->
+        <div class="inst-spotlight-searchbar">
+          <i class="bi bi-search inst-spot-search-icon"></i>
+          <input
+            id="inst-spotlight-input"
+            type="text"
+            class="inst-spot-input"
+            placeholder="Buscar por No. de socio, nombre o escanear QR..."
+            [ngModel]="spotlightQuery()"
+            (ngModelChange)="onSpotlightInputChange($event)"
+            (keyup.enter)="onSpotlightEnter()"
+            autocomplete="off"
+          />
 
-          @if (!qrCameraActive()) {
-            <div class="text-center opacity-75 px-3 position-relative" style="z-index: 2;">
-              <i class="bi bi-qr-code-scan display-4"></i>
-              <div class="small mt-2">
-                {{ qrCameraStarting() ? 'Activando cámara...' : (qrCameraError() || 'Apunta al código QR del socio') }}
-              </div>
-              @if (!qrCameraStarting() && qrCameraError()) {
-                <button
-                  type="button"
-                  class="btn btn-outline-light btn-sm rounded-pill mt-2 px-3"
-                  (click)="startQrCamera()"
-                >
-                  <i class="bi bi-camera-video me-1"></i>Reintentar cámara
-                </button>
-              }
-            </div>
+          @if (spotlightQuery()) {
+            <button
+              type="button"
+              class="inst-spot-clear-btn"
+              title="Limpiar búsqueda"
+              (click)="clearSpotlightQuery()"
+            >
+              <i class="bi bi-x-circle-fill"></i>
+            </button>
           }
+
+          <button
+            type="button"
+            class="inst-spot-qr-btn"
+            [class.active]="qrCameraActive() || qrCameraStarting()"
+            (click)="toggleSpotlightCamera()"
+          >
+            <i class="bi bi-qr-code-scan"></i>
+            <span>{{ (qrCameraActive() || qrCameraStarting()) ? 'Cerrar Cámara' : 'Cámara QR' }}</span>
+          </button>
         </div>
 
-        <div class="w-100" style="max-width: 470px;">
-          <!-- Tarjeta de Resultado (Verde / Azul Cupón / Rojo Rechazado) -->
-          @if (qrResult(); as res) {
+        <!-- Visor de Cámara QR Integrado (Opcional al pulsar "Cámara QR") -->
+        @if (qrCameraActive() || qrCameraStarting() || qrCameraError()) {
+          <div class="inst-spotlight-camera-wrap">
+            <div class="qr-camera-box mx-auto">
+              <div id="instructor-qr-reader" class="qr-reader-mount"></div>
+              @if (qrCameraActive()) {
+                <div class="qr-laser"></div>
+              }
+              @if (!qrCameraActive()) {
+                <div class="text-center text-white px-3 position-relative" style="z-index: 2;">
+                  <i class="bi bi-qr-code-scan fs-1"></i>
+                  <div class="small mt-2">
+                    {{ qrCameraStarting() ? 'Iniciando cámara...' : (qrCameraError() || 'Apunta al código QR del socio') }}
+                  </div>
+                  @if (!qrCameraStarting() && qrNeedsPermissionBtn()) {
+                    <button
+                      type="button"
+                      class="btn btn-warning btn-sm rounded-pill mt-2 px-3 fw-semibold"
+                      (click)="requestCameraPermissionExplicit()"
+                    >
+                      <i class="bi bi-shield-check me-1"></i>Solicitar Acceso a Cámara
+                    </button>
+                  } @else if (!qrCameraStarting() && qrCameraError()) {
+                    <button
+                      type="button"
+                      class="btn btn-outline-light btn-sm rounded-pill mt-2 px-3"
+                      (click)="startQrCamera()"
+                    >
+                      <i class="bi bi-arrow-repeat me-1"></i>Reintentar
+                    </button>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Tarjeta de Resultado de Lectura / Pase de Lista (Verde / Azul / Rojo) -->
+        @if (qrResult(); as res) {
+          <div class="px-3 pt-3">
             <div
-              class="qr-result-card mb-3"
+              class="qr-result-card text-white"
               [class.state-green]="res.state === 'green'"
               [class.state-blue]="res.state === 'blue'"
               [class.state-red]="res.state === 'red'"
             >
               <div class="d-flex align-items-center gap-3">
                 <div
-                  class="avatar-circle"
-                  style="width: 52px; height: 52px; font-size: 1.05rem; background: #fff;"
+                  class="avatar-circle flex-shrink-0"
+                  style="width: 48px; height: 48px; font-size: 1rem; background: #fff;"
                   [style.color]="res.state === 'green' ? '#065f46' : (res.state === 'blue' ? '#1e3a8a' : '#7f1d1d')"
                 >
                   {{ res.initials }}
                 </div>
-                <div class="flex-grow-1">
+                <div class="flex-grow-1 min-w-0">
                   <div class="fw-bold text-uppercase small opacity-90">{{ res.statusHeader }}</div>
-                  <div class="fs-5 fw-bold lh-sm">{{ res.name }}</div>
+                  <div class="fs-6 fw-bold lh-sm">{{ res.name }}</div>
                   <div class="small opacity-90 mt-1">{{ res.meta }}</div>
                 </div>
-                <i class="bi fs-1" [ngClass]="res.icon"></i>
+                <i class="bi fs-2 flex-shrink-0" [ngClass]="res.icon"></i>
+              </div>
+
+              <!-- Si escaneó QR de socio con paquete activo pero sin lugar apartado: asignar lugar libre ahí mismo -->
+              @if (res.needsSpotSelection && res.walkinUserPackageId) {
+                <div class="mt-3 pt-2 border-top border-light border-opacity-25">
+                  @if (spotlightAvailableSpots().length > 0) {
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                      <select
+                        class="form-select form-select-sm rounded-pill"
+                        style="max-width: 170px;"
+                        [ngModel]="selectedWalkinPositionByPkg()[res.walkinUserPackageId] || (spotlightAvailableSpots().length > 0 ? spotlightAvailableSpots()[0].position_id : null)"
+                        (ngModelChange)="setWalkinSpotForPkg(res.walkinUserPackageId, $event)"
+                      >
+                        @for (sp of spotlightAvailableSpots(); track sp.position_id) {
+                          <option [ngValue]="sp.position_id">Lugar {{ sp.etiqueta }} (Libre)</option>
+                        }
+                      </select>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-light text-primary fw-bold rounded-pill px-3"
+                        [disabled]="isProcessingWalkin()"
+                        (click)="confirmWalkInPrepaidFromSpotlight(res.walkinUserPackageId, res.walkinSocioName || res.name, res.walkinMembership || '')"
+                      >
+                        <i class="bi bi-door-open-fill me-1"></i>Asignar Lugar y Entrar
+                      </button>
+                    </div>
+                  } @else {
+                    <div class="small fw-semibold text-warning">
+                      No quedan lugares libres disponibles en este salón.
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Cuerpo de Resultados de Búsqueda Manual de Socios -->
+        <div class="inst-spotlight-body">
+          @if (!hasSearchedSpotlight() && !isSearchingSpotlight() && spotlightResults().length === 0) {
+            <div class="inst-spot-empty-state">
+              <div class="inst-spot-hint-icon">
+                <i class="bi bi-person-bounding-box"></i>
+              </div>
+              <div class="inst-spot-hint-title">
+                Pase de lista manual o escaneo QR
+              </div>
+              <div class="inst-spot-hint-desc">
+                @if (qrMode() === 'prepaid') {
+                  Escribe el <strong>número de socio</strong> o <strong>nombre</strong> para confirmar su asistencia o, si no estaba apuntado y tiene paquete activo, <strong>asignarle un lugar libre</strong> ({{ spotlightAvailableSpots().length }} disponibles). También puedes pulsar <strong>Cámara QR</strong> arriba.
+                } @else {
+                  Escribe el <strong>número de socio</strong> o <strong>nombre del alumno</strong> para pasarle lista sin celular, o pulsa <strong>Cámara QR</strong> para escanear su pase o cupón.
+                }
               </div>
             </div>
           }
 
-          <!-- Entrada de respaldo / lector óptico USB o captura de token -->
-          <div class="bg-dark bg-opacity-75 border border-secondary border-opacity-25 rounded-4 p-3">
-            <div class="small text-white-50 mb-2">
-              <i class="bi bi-upc-scan me-1"></i>Respaldo lector óptico / código QR manual:
+          @if (isSearchingSpotlight()) {
+            <div class="text-center py-4 text-muted small">
+              <div class="spinner-border spinner-border-sm me-2 text-success"></div>
+              Buscando socio...
             </div>
-            <div class="input-group input-group-sm">
-              <input
-                type="text"
-                class="form-control bg-dark text-white border-secondary"
-                placeholder="Escanea o pega el token QR (ej. ENR-... / CUP-... / PPK-...)"
-                [ngModel]="qrTokenInput()"
-                (ngModelChange)="qrTokenInput.set($event)"
-                (keyup.enter)="submitQrValidation()"
-              />
-              <button
-                type="button"
-                class="btn btn-success fw-semibold px-3"
-                (click)="submitQrValidation()"
-                [disabled]="isValidatingQr() || !qrTokenInput().trim()"
-              >
-                @if (isValidatingQr()) {
-                  <span class="spinner-border spinner-border-sm"></span>
-                } @else {
-                  Validar QR
-                }
-              </button>
+          }
+
+          @if (hasSearchedSpotlight() && !isSearchingSpotlight() && spotlightResults().length === 0) {
+            <div class="text-center py-4 px-3 small text-muted">
+              <div class="mb-2">No se encontraron socios para <strong>"{{ spotlightQuery() }}"</strong>.</div>
+              @if (spotlightQuery().trim()) {
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-success rounded-pill px-3"
+                  [disabled]="isValidatingQr()"
+                  (click)="submitQrValidation()"
+                >
+                  <i class="bi bi-qr-code me-1"></i>Validar "{{ spotlightQuery() }}" como código QR / Cupón
+                </button>
+              }
             </div>
-          </div>
+          }
+
+          @if (!isSearchingSpotlight() && spotlightResults().length > 0) {
+            <div class="d-flex flex-column gap-2">
+              @for (item of spotlightResults(); track (item.socio_id || item.enrollment_id || item.coupon_id || $index)) {
+                <div class="inst-spotlight-item">
+                  <div class="inst-spotlight-item-info">
+                    <div
+                      class="avatar-circle flex-shrink-0"
+                      [ngClass]="
+                        item.eligibility === 'already_attended'
+                          ? 'bg-success text-white'
+                          : (item.eligibility === 'walkin_ready' || item.eligibility === 'enrolled_paid' || item.eligibility === 'reserved_in_session' || item.eligibility === 'coupon_today')
+                            ? 'bg-success-subtle text-success-emphasis'
+                            : 'bg-secondary-subtle text-secondary'
+                      "
+                    >
+                      {{ makeInitials(item.full_name) }}
+                    </div>
+                    <div class="min-w-0 flex-grow-1">
+                      <div class="fw-bold text-dark text-truncate">
+                        {{ item.full_name }}
+                        @if (item.member_number) {
+                          <span class="badge bg-light text-dark border ms-1">#{{ item.member_number }}</span>
+                        }
+                      </div>
+                      <div
+                        class="small"
+                        [ngClass]="
+                          (item.eligibility === 'no_credits' || item.eligibility === 'not_enrolled' || item.eligibility === 'session_full' || item.eligibility === 'enrolled_pending_payment')
+                            ? 'text-danger-emphasis'
+                            : 'text-muted'
+                        "
+                      >
+                        {{ item.status_label }}
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Acciones según elegibilidad -->
+                  <div class="inst-spotlight-item-actions">
+                    @if (item.eligibility === 'already_attended') {
+                      <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-2">
+                        <i class="bi bi-check-circle-fill me-1"></i>En clase
+                      </span>
+                    } @else if (item.eligibility === 'enrolled_paid' || item.eligibility === 'coupon_today' || item.eligibility === 'reserved_in_session') {
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-success rounded-pill px-3 fw-semibold"
+                        (click)="checkInFromSpotlightItem(item)"
+                      >
+                        <i class="bi bi-check2-circle me-1"></i>Confirmar Entrada
+                      </button>
+                    } @else if (item.eligibility === 'walkin_ready' && item.user_prepaid_package_id) {
+                      <select
+                        class="form-select form-select-sm rounded-pill"
+                        style="width: auto; min-width: 128px;"
+                        [ngModel]="selectedWalkinPositionByPkg()[item.user_prepaid_package_id] || (spotlightAvailableSpots().length > 0 ? spotlightAvailableSpots()[0].position_id : null)"
+                        (ngModelChange)="setWalkinSpotForPkg(item.user_prepaid_package_id, $event)"
+                      >
+                        @for (sp of spotlightAvailableSpots(); track sp.position_id) {
+                          <option [ngValue]="sp.position_id">Lugar {{ sp.etiqueta }}</option>
+                        }
+                      </select>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-primary rounded-pill px-3 fw-semibold"
+                        [disabled]="isProcessingWalkin() || spotlightAvailableSpots().length === 0"
+                        (click)="confirmWalkInPrepaidFromSpotlight(item.user_prepaid_package_id, item.full_name, item.member_number)"
+                      >
+                        <i class="bi bi-door-open-fill me-1"></i>Meter a Clase
+                      </button>
+                    } @else {
+                      <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill px-3 py-2">
+                        <i class="bi bi-lock-fill me-1"></i>No elegible
+                      </span>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </div>
+
+        <!-- Barra inferior de estado y ayuda rápida -->
+        <div class="inst-spotlight-footer">
+          <span>
+            <i class="bi bi-upc-scan me-1 text-success"></i>Compatible con pistola lectora QR, cámara o búsqueda manual
+          </span>
+          @if (qrMode() === 'prepaid') {
+            <span class="fw-semibold text-dark">
+              Lugares libres: {{ spotlightAvailableSpots().length }}
+            </span>
+          } @else {
+            <span>Pulsa <kbd>Esc</kbd> para cerrar</span>
+          }
+        </div>
+
       </div>
     </div>
   }
@@ -1681,6 +1952,17 @@
           </div>
         </div>
       </div>
+    </div>
+  }
+
+  @if (scheduleNotice()) {
+    <div
+      class="position-fixed bottom-0 end-0 m-3 px-4 py-3 rounded-4 shadow-lg text-white d-flex align-items-center gap-2"
+      style="background: #b45309; z-index: 2000; max-width: 420px; font-size: 0.9rem; font-weight: 600;"
+      role="alert"
+    >
+      <i class="bi bi-clock-history fs-5"></i>
+      <span>{{ scheduleNotice() }}</span>
     </div>
   }
 

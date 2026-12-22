@@ -26,23 +26,11 @@ import { InstructorPortalService } from '../../../services/instructor-portal/ins
               <!-- Card del Formulario -->
               <div class="login-card" [class.no-banner]="!isPruebas()">
                 <div class="login-header text-center mb-4">
-                  <div class="mb-3">
-                    <img
-                      src="/assets/images/logo-centro-libanes.png"
-                      alt="Centro Libanés"
-                      class="login-logo"
-                      (error)="logoError.set(true)"
-                      *ngIf="!logoError()"
-                    />
-                    <div *ngIf="logoError()" class="d-inline-flex align-items-center justify-content-center rounded-circle bg-success bg-opacity-10 p-3">
-                      <i class="bi bi-tree-fill fs-1" style="color: #145a43;"></i>
-                    </div>
-                  </div>
                   <div class="portal-badge">
                     <i class="bi bi-person-badge-fill"></i> Coordinación Deportiva
                   </div>
                   <h2 class="login-title">Portal de Instructores</h2>
-                  <p class="login-subtitle">Centro Libanés — Agenda, Clínicas y Actividades</p>
+                  <p class="login-subtitle">Agenda, Clínicas y Actividades</p>
                 </div>
 
                 <!-- Alerta de error global -->
@@ -202,13 +190,6 @@ import { InstructorPortalService } from '../../../services/instructor-portal/ins
       }
     }
 
-    .login-logo {
-      height: 74px;
-      max-width: 210px;
-      object-fit: contain;
-      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.08));
-    }
-
     .portal-badge {
       display: inline-flex;
       align-items: center;
@@ -329,7 +310,6 @@ export class InstructorPortalLoginComponent {
 
   showPassword = signal(false);
   isLoading = signal(false);
-  logoError = signal(false);
   errorMessage = signal<string | null>(null);
 
   isFieldInvalid(field: string): boolean {
