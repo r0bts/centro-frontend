@@ -931,14 +931,24 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       });
   }
 
+  absentConfirmTarget = signal<{ clinicId: number; student: any } | null>(null);
+
   markClinicAbsent(clinicId: number, student: any): void {
     const key = `clinic-enr-${student.id}`;
     if (this.busyAttendanceKey() === key) return;
+    this.absentConfirmTarget.set({ clinicId: Number(clinicId), student });
+  }
 
-    const ok = window.confirm(
-      `¿Confirmas que ${student.full_name} NO asistió hoy?\n\nEsta acción no se puede revertir y se enviará un correo al socio avisando que puede reclamar su cupón en Administración.`
-    );
-    if (!ok) return;
+  cancelClinicAbsent(): void {
+    this.absentConfirmTarget.set(null);
+  }
+
+  confirmClinicAbsent(): void {
+    const target = this.absentConfirmTarget();
+    if (!target) return;
+    const { clinicId, student } = target;
+    const key = `clinic-enr-${student.id}`;
+    if (this.busyAttendanceKey() === key) return;
 
     this.busyAttendanceKey.set(key);
 
@@ -950,9 +960,13 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
       .subscribe({
         next: () => {
           this.busyAttendanceKey.set(null);
+          this.absentConfirmTarget.set(null);
           this.refreshClinicDetailSilently(Number(clinicId));
         },
-        error: () => this.busyAttendanceKey.set(null),
+        error: () => {
+          this.busyAttendanceKey.set(null);
+          this.absentConfirmTarget.set(null);
+        },
       });
   }
 

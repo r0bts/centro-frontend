@@ -2020,4 +2020,59 @@
     </div>
   }
 
+  @if (absentConfirmTarget(); as target) {
+    <div
+      class="modal fade show d-block"
+      tabindex="-1"
+      role="dialog"
+      style="background: rgba(15, 23, 42, 0.55); z-index: 2050;"
+      (click)="cancelClinicAbsent()"
+    >
+      <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+          <div class="modal-header border-0 bg-danger bg-opacity-10 pb-2">
+            <div class="d-flex align-items-center gap-2">
+              <span class="rounded-circle bg-danger bg-opacity-10 text-danger d-inline-flex align-items-center justify-content-center" style="width: 36px; height: 36px;">
+                <i class="bi bi-person-x-fill"></i>
+              </span>
+              <h5 class="modal-title fw-bold text-danger mb-0">Confirmar inasistencia</h5>
+            </div>
+            <button type="button" class="btn-close" [disabled]="busyAttendanceKey() === 'clinic-enr-' + target.student.id" (click)="cancelClinicAbsent()"></button>
+          </div>
+          <div class="modal-body py-3">
+            <p class="mb-2">
+              ¿Confirmas que <strong class="text-dark">{{ target.student.full_name }}</strong> <strong>NO asistió</strong> hoy?
+            </p>
+            <p class="text-muted small mb-0">
+              Esta acción no se puede revertir y se enviará un correo automático al socio avisando que puede reclamar su cupón de reposición en Administración.
+            </p>
+          </div>
+          <div class="modal-footer border-0 pt-0">
+            <button
+              type="button"
+              class="btn btn-light rounded-pill px-4"
+              [disabled]="busyAttendanceKey() === 'clinic-enr-' + target.student.id"
+              (click)="cancelClinicAbsent()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="btn btn-danger rounded-pill px-4 fw-semibold"
+              [disabled]="busyAttendanceKey() === 'clinic-enr-' + target.student.id"
+              (click)="confirmClinicAbsent()"
+            >
+              @if (busyAttendanceKey() === 'clinic-enr-' + target.student.id) {
+                <span class="spinner-border spinner-border-sm me-2"></span>
+              } @else {
+                <i class="bi bi-person-x me-1"></i>
+              }
+              Confirmar No asistió
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
 </div>
