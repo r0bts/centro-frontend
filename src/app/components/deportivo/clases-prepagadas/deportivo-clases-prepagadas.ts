@@ -364,14 +364,35 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     });
   }
 
+  deleteModalPackage = signal<PrepaidPackage | null>(null);
+  deletingPackage = signal(false);
+
   deletePackage(pkg: PrepaidPackage): void {
-    if (!confirm(`¿Eliminar el paquete "${pkg.name}"?`)) return;
+    this.deleteModalPackage.set(pkg);
+  }
+
+  cancelDeletePackage(): void {
+    if (this.deletingPackage()) return;
+    this.deleteModalPackage.set(null);
+  }
+
+  confirmDeletePackage(): void {
+    const pkg = this.deleteModalPackage();
+    if (!pkg || this.deletingPackage()) return;
+
+    this.deletingPackage.set(true);
     this.http.delete<any>(`${this.apiUrl}/${pkg.id}`).subscribe({
       next: () => {
+        this.deletingPackage.set(false);
+        this.deleteModalPackage.set(null);
         this.successMessage.set('Paquete eliminado correctamente');
         this.loadPackages();
       },
-      error: (err) => this.errorMessage.set(err?.error?.message || 'Error al eliminar'),
+      error: (err) => {
+        this.deletingPackage.set(false);
+        this.deleteModalPackage.set(null);
+        this.errorMessage.set(err?.error?.message || 'Error al eliminar');
+      },
     });
   }
 
