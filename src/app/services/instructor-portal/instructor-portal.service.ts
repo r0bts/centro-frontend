@@ -175,6 +175,14 @@ export class InstructorPortalService {
     );
   }
 
+  redeemPrepaidCouponManual(sessionId: number, couponId: number): Observable<any> {
+    return this.http.post<any>(
+      `${this.baseUrl}/clases-pago/sesiones/${sessionId}/asistencia-manual`,
+      { coupon_id: couponId },
+      { headers: this.authHeaders() }
+    );
+  }
+
   searchSociosForPrepaidSession(sessionId: number, q: string): Observable<any> {
     return this.http.get<any>(
       `${this.baseUrl}/clases-pago/sesiones/${sessionId}/buscar-socio?q=${encodeURIComponent(q)}`,

@@ -396,6 +396,108 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     });
   }
 
+  // ── Cupones de Excepción / Reposición (Clases Prepagadas) ──────────────────
+  couponsModalPkg = signal<PrepaidPackage | null>(null);
+  couponsList = signal<any[]>([]);
+  couponsLoading = signal(false);
+  issuingCoupon = signal(false);
+  couponError = signal<string | null>(null);
+  couponSuccess = signal<string | null>(null);
+  couponStudentName = '';
+  couponEmail = '';
+  couponReason = '';
+  couponDateInput = new Date().toISOString().substring(0, 10);
+  couponDates = signal<string[]>([]);
+
+  openCouponsModal(pkg: PrepaidPackage): void {
+    this.couponsModalPkg.set(pkg);
+    this.couponError.set(null);
+    this.couponSuccess.set(null);
+    this.couponStudentName = '';
+    this.couponEmail = '';
+    this.couponReason = '';
+    this.couponDateInput = new Date().toISOString().substring(0, 10);
+    this.couponDates.set([this.couponDateInput]);
+    this.loadCouponsForPackage(pkg.id);
+  }
+
+  closeCouponsModal(): void {
+    this.couponsModalPkg.set(null);
+    this.couponsList.set([]);
+  }
+
+  loadCouponsForPackage(pkgId: number): void {
+    this.couponsLoading.set(true);
+    this.http.get<any>(`${this.apiUrl}/${pkgId}/cupones`).subscribe({
+      next: (res) => {
+        this.couponsLoading.set(false);
+        this.couponsList.set(Array.isArray(res?.data) ? res.data : []);
+      },
+      error: () => {
+        this.couponsLoading.set(false);
+        this.couponsList.set([]);
+      },
+    });
+  }
+
+  addCouponDate(): void {
+    const d = (this.couponDateInput || '').trim();
+    if (!d) return;
+    if (!this.couponDates().includes(d)) {
+      this.couponDates.set([...this.couponDates(), d].sort());
+    }
+  }
+
+  removeCouponDate(d: string): void {
+    this.couponDates.set(this.couponDates().filter((x) => x !== d));
+  }
+
+  issuePrepaidCoupon(): void {
+    const pkg = this.couponsModalPkg();
+    if (!pkg || this.issuingCoupon()) return;
+    if (!this.couponStudentName.trim() || !this.couponReason.trim()) {
+      this.couponError.set('El nombre del alumno y el motivo son obligatorios.');
+      return;
+    }
+    this.issuingCoupon.set(true);
+    this.couponError.set(null);
+    this.couponSuccess.set(null);
+
+    this.http
+      .post<any>(`${this.apiUrl}/${pkg.id}/cupones`, {
+        target_package_id: pkg.id,
+        student_name: this.couponStudentName.trim(),
+        email: this.couponEmail.trim() || null,
+        reason: this.couponReason.trim(),
+        validity_type: this.couponDates().length > 0 ? 'specific_dates' : 'open',
+        authorized_dates: this.couponDates(),
+      })
+      .subscribe({
+        next: (res) => {
+          this.issuingCoupon.set(false);
+          const code = res?.data?.coupon_code || '';
+          this.couponSuccess.set(`Cupón emitido correctamente: ${code}`);
+          this.couponStudentName = '';
+          this.couponEmail = '';
+          this.couponReason = '';
+          this.loadCouponsForPackage(pkg.id);
+        },
+        error: (err) => {
+          this.issuingCoupon.set(false);
+          this.couponError.set(err?.error?.message || 'Error al emitir el cupón.');
+        },
+      });
+  }
+
+  cancelPrepaidCoupon(couponId: number): void {
+    const pkg = this.couponsModalPkg();
+    if (!pkg) return;
+    this.http.post<any>(`${this.apiUrl}/cupones/${couponId}/cancel`, {}).subscribe({
+      next: () => this.loadCouponsForPackage(pkg.id),
+      error: (err) => this.couponError.set(err?.error?.message || 'Error al cancelar el cupón.'),
+    });
+  }
+
   // ── Helpers visuales idénticos a Clínicas ──────────────────────────────────
   formatDays(raw?: string | null): string {
     if (!raw) return '—';

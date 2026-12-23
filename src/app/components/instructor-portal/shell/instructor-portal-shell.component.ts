@@ -994,6 +994,24 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     });
   }
 
+  redeemPrepaidCouponManual(sessionId: number, coupon: any): void {
+    const key = `prepaid-coup-${coupon.coupon_id}`;
+    if (this.busyAttendanceKey() === key) return;
+    this.busyAttendanceKey.set(key);
+
+    this.service.redeemPrepaidCouponManual(Number(sessionId), Number(coupon.coupon_id)).subscribe({
+      next: () => {
+        this.busyAttendanceKey.set(null);
+        this.playTone(740, 130);
+        if (this.selectedPrepaidId() === Number(sessionId)) {
+          this.refreshPrepaidDetailSilently(Number(sessionId));
+        }
+        this.loadAllPrepaidSessions();
+      },
+      error: () => this.busyAttendanceKey.set(null),
+    });
+  }
+
   onSpotTileClick(cell: any): void {
     const sid = this.selectedPrepaidId();
     if (!sid || !cell || cell.kind !== 'spot') return;
@@ -1081,6 +1099,7 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     return (
       upper.startsWith('MEMBER:') ||
       upper.startsWith('CUP-') ||
+      upper.startsWith('PCUP-') ||
       upper.startsWith('ENR-') ||
       upper.startsWith('PPK-') ||
       upper.startsWith('CLN-') ||

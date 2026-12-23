@@ -269,6 +269,14 @@
                       <i class="bi bi-grid-3x3-gap-fill"></i>
                     </button>
                     <button
+                      class="btn-table-action"
+                      style="background: #fef3c7; color: #b45309;"
+                      title="Cupones de Reposición / Pago Externo"
+                      (click)="openCouponsModal(p)"
+                    >
+                      <i class="bi bi-ticket-perforated-fill"></i>
+                    </button>
+                    <button
                       class="btn-table-action btn-edit"
                       title="Editar Paquete"
                       (click)="openEditModal(p)"
@@ -330,6 +338,9 @@
       </div>
 
       <div class="d-flex gap-2 flex-wrap align-items-center">
+        <button class="btn btn-sm btn-warning text-dark fw-semibold d-flex align-items-center gap-1 shadow-sm px-3" (click)="openCouponsModal(pkg)">
+          <i class="bi bi-ticket-perforated-fill"></i> Cupones
+        </button>
         <button class="btn btn-sm btn-success d-flex align-items-center gap-1 shadow-sm px-3" (click)="showEnrollModal.set(true)">
           <i class="bi bi-person-plus-fill"></i> Nueva inscripción
         </button>
@@ -976,6 +987,109 @@
             <i *ngIf="!deletingPackage()" class="bi bi-trash3 me-1"></i>
             Eliminar
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de Cupones de Reposición / Pago Externo -->
+  <div
+    class="modal fade show d-block"
+    tabindex="-1"
+    role="dialog"
+    style="background: rgba(15, 23, 42, 0.55);"
+    *ngIf="couponsModalPkg() as cPkg"
+    (click)="closeCouponsModal()"
+  >
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable" (click)="$event.stopPropagation()">
+      <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
+        <div class="modal-header border-0 bg-warning bg-opacity-10">
+          <div>
+            <h5 class="modal-title fw-bold text-dark mb-0">
+              <i class="bi bi-ticket-perforated-fill text-warning me-2"></i>Cupones · {{ cPkg.name }}
+            </h5>
+            <div class="small text-muted">Reposición de clases perdidas/vencidas o pagos realizados fuera del sistema</div>
+          </div>
+          <button type="button" class="btn-close" (click)="closeCouponsModal()"></button>
+        </div>
+        <div class="modal-body">
+          <div *ngIf="couponError()" class="alert alert-danger py-2 small">{{ couponError() }}</div>
+          <div *ngIf="couponSuccess()" class="alert alert-success py-2 small">{{ couponSuccess() }}</div>
+
+          <div class="card border rounded-3 p-3 mb-3 bg-light bg-opacity-50">
+            <div class="fw-bold small mb-2">Emitir nuevo cupón</div>
+            <div class="row g-2">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Nombre del socio / alumno *</label>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="couponStudentName" placeholder="Ej. Juan Pérez" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Correo electrónico (opcional, para enviar QR)</label>
+                <input type="email" class="form-control form-control-sm" [(ngModel)]="couponEmail" placeholder="socio@correo.com" />
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Fechas autorizadas</label>
+                <div class="input-group input-group-sm">
+                  <input type="date" class="form-control" [(ngModel)]="couponDateInput" />
+                  <button type="button" class="btn btn-outline-secondary" (click)="addCouponDate()">Agregar</button>
+                </div>
+                <div class="d-flex flex-wrap gap-1 mt-1">
+                  <span *ngFor="let d of couponDates()" class="badge bg-primary-subtle text-primary-emphasis rounded-pill">
+                    {{ d }}
+                    <button type="button" class="btn-close ms-1" style="font-size: 0.55rem;" (click)="removeCouponDate(d)"></button>
+                  </span>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Motivo *</label>
+                <input type="text" class="form-control form-control-sm" [(ngModel)]="couponReason" placeholder="Ej. Reposición por vencimiento / Pago en caja" />
+              </div>
+            </div>
+            <div class="text-end mt-2">
+              <button type="button" class="btn btn-sm btn-warning fw-semibold rounded-pill px-3" [disabled]="issuingCoupon()" (click)="issuePrepaidCoupon()">
+                <span *ngIf="issuingCoupon()" class="spinner-border spinner-border-sm me-1"></span>
+                <i *ngIf="!issuingCoupon()" class="bi bi-plus-circle me-1"></i>Emitir Cupón QR
+              </button>
+            </div>
+          </div>
+
+          <div class="fw-bold small mb-2">Cupones emitidos ({{ couponsList().length }})</div>
+          <div *ngIf="couponsLoading()" class="text-center py-3 text-muted small">Cargando cupones...</div>
+          <div *ngIf="!couponsLoading() && couponsList().length === 0" class="text-center py-3 text-muted small border rounded-3">
+            Aún no hay cupones emitidos para esta clase.
+          </div>
+          <div class="table-responsive" *ngIf="!couponsLoading() && couponsList().length > 0">
+            <table class="table table-sm align-middle mb-0 small">
+              <thead class="table-light">
+                <tr>
+                  <th>Código QR</th>
+                  <th>Alumno</th>
+                  <th>Fechas</th>
+                  <th>Motivo</th>
+                  <th>Estatus</th>
+                  <th class="text-end">Acción</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let c of couponsList()">
+                  <td class="font-monospace fw-bold">{{ c.coupon_code }}</td>
+                  <td>{{ c.student_name }}</td>
+                  <td>{{ (c.authorized_dates?.length ? c.authorized_dates.join(', ') : (c.valid_until || 'Abierto')) }}</td>
+                  <td class="text-muted">{{ c.reason }}</td>
+                  <td>
+                    <span class="badge" [ngClass]="c.status === 'redeemed' ? 'bg-success' : (c.status === 'cancelled' ? 'bg-secondary' : 'bg-warning text-dark')">
+                      {{ c.status === 'redeemed' ? 'Canjeado' : (c.status === 'cancelled' ? 'Cancelado' : 'Emitido') }}
+                    </span>
+                  </td>
+                  <td class="text-end">
+                    <button *ngIf="c.status === 'issued'" type="button" class="btn btn-sm btn-outline-danger py-0 px-2" (click)="cancelPrepaidCoupon(c.id)">
+                      Cancelar
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
