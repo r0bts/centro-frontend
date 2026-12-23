@@ -403,16 +403,24 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   issuingCoupon = signal(false);
   couponError = signal<string | null>(null);
   couponSuccess = signal<string | null>(null);
+  couponSocioQuery = '';
+  couponSocioResults = signal<any[]>([]);
+  couponSocioSearching = signal(false);
+  couponSelectedSocio = signal<any | null>(null);
   couponStudentName = '';
   couponEmail = '';
   couponReason = '';
   couponDateInput = new Date().toISOString().substring(0, 10);
   couponDates = signal<string[]>([]);
+  private couponSearchTimer: any = null;
 
   openCouponsModal(pkg: PrepaidPackage): void {
     this.couponsModalPkg.set(pkg);
     this.couponError.set(null);
     this.couponSuccess.set(null);
+    this.couponSocioQuery = '';
+    this.couponSocioResults.set([]);
+    this.couponSelectedSocio.set(null);
     this.couponStudentName = '';
     this.couponEmail = '';
     this.couponReason = '';
@@ -424,6 +432,52 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   closeCouponsModal(): void {
     this.couponsModalPkg.set(null);
     this.couponsList.set([]);
+    this.couponSocioResults.set([]);
+    this.couponSelectedSocio.set(null);
+  }
+
+  onCouponSocioSearch(term: string): void {
+    this.couponSocioQuery = term;
+    const q = (term || '').trim();
+    if (this.couponSearchTimer) clearTimeout(this.couponSearchTimer);
+    if (q.length < 2) {
+      this.couponSocioResults.set([]);
+      this.couponSocioSearching.set(false);
+      return;
+    }
+    this.couponSocioSearching.set(true);
+    this.couponSearchTimer = setTimeout(() => {
+      const searchUrl = `${environment.apiUrl}/deportivo/clinicas/socios/buscar?q=${encodeURIComponent(q)}`;
+      this.http.get<{ success: boolean; data: any[] }>(searchUrl).subscribe({
+        next: (res) => {
+          this.couponSocioSearching.set(false);
+          this.couponSocioResults.set(Array.isArray(res?.data) ? res.data : []);
+        },
+        error: () => {
+          this.couponSocioSearching.set(false);
+          this.couponSocioResults.set([]);
+        },
+      });
+    }, 250);
+  }
+
+  selectCouponSocio(socio: any): void {
+    this.couponSelectedSocio.set(socio);
+    const fullName =
+      socio.full_name ||
+      socio.fullname ||
+      [socio.first_name, socio.last_name].filter(Boolean).join(' ').trim() ||
+      `Socio #${socio.id}`;
+    this.couponStudentName = fullName;
+    this.couponEmail = socio.email || '';
+    this.couponSocioQuery = '';
+    this.couponSocioResults.set([]);
+  }
+
+  clearCouponSocio(): void {
+    this.couponSelectedSocio.set(null);
+    this.couponStudentName = '';
+    this.couponEmail = '';
   }
 
   loadCouponsForPackage(pkgId: number): void {
@@ -456,16 +510,18 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     const pkg = this.couponsModalPkg();
     if (!pkg || this.issuingCoupon()) return;
     if (!this.couponStudentName.trim() || !this.couponReason.trim()) {
-      this.couponError.set('El nombre del alumno y el motivo son obligatorios.');
+      this.couponError.set('Selecciona un socio (o indica el nombre del alumno) y el motivo.');
       return;
     }
     this.issuingCoupon.set(true);
     this.couponError.set(null);
     this.couponSuccess.set(null);
 
+    const sel = this.couponSelectedSocio();
     this.http
       .post<any>(`${this.apiUrl}/${pkg.id}/cupones`, {
         target_package_id: pkg.id,
+        socio_id: sel ? Number(sel.id) : null,
         student_name: this.couponStudentName.trim(),
         email: this.couponEmail.trim() || null,
         reason: this.couponReason.trim(),
@@ -477,6 +533,7 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
           this.issuingCoupon.set(false);
           const code = res?.data?.coupon_code || '';
           this.couponSuccess.set(`Cupón emitido correctamente: ${code}`);
+          this.couponSelectedSocio.set(null);
           this.couponStudentName = '';
           this.couponEmail = '';
           this.couponReason = '';
