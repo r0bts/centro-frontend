@@ -793,12 +793,21 @@
 
             <div class="row g-3">
               <div class="col-md-6">
-                <label class="form-label fw-semibold small">Hora Inicio <span class="text-danger">*</span></label>
+                <label class="form-label fw-semibold small">
+                  Hora Inicio <span class="text-muted fw-normal">(formato 24 hrs)</span> <span class="text-danger">*</span>
+                </label>
                 <input type="time" class="form-control" [ngModel]="formStartTime()" (ngModelChange)="formStartTime.set($event)" />
               </div>
               <div class="col-md-6">
-                <label class="form-label fw-semibold small">Hora Fin <span class="text-danger">*</span></label>
+                <label class="form-label fw-semibold small">
+                  Hora Fin <span class="text-muted fw-normal">(formato 24 hrs)</span> <span class="text-danger">*</span>
+                </label>
                 <input type="time" class="form-control" [ngModel]="formEndTime()" (ngModelChange)="formEndTime.set($event)" />
+              </div>
+              <div class="col-12 mt-1">
+                <div class="form-text small" style="font-size: 0.72rem;">
+                  <i class="bi bi-clock me-1"></i>Usa reloj de <strong>24 horas</strong> (ej. <code>09:00</code> para 9:00 AM, <code>14:00</code> para 2:00 PM).
+                </div>
               </div>
             </div>
           </div>

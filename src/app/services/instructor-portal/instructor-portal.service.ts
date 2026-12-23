@@ -135,7 +135,7 @@ export class InstructorPortalService {
 
   manualClinicAttendance(
     clinicId: number,
-    payload: { enrollment_id?: number; coupon_id?: number; present?: boolean }
+    payload: { enrollment_id?: number; coupon_id?: number; present?: boolean; status?: 'present' | 'absent' }
   ): Observable<any> {
     return this.http.post<any>(
       `${this.baseUrl}/clinicas/${clinicId}/asistencia-manual`,

@@ -203,11 +203,28 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
 
   todayTimelineItems = computed(() => {
     const ag = this.agendaData();
+    const now = this.nowMs();
+    const todayStr = this.todayIsoDate();
     const items: any[] = [];
+
+    const evalHorarioStatus = (startRaw?: string, endRaw?: string): 'open' | 'upcoming' | 'closed' => {
+      if (!startRaw || !endRaw) return 'upcoming';
+      const st = startRaw.length === 5 ? `${startRaw}:00` : startRaw;
+      const en = endRaw.length === 5 ? `${endRaw}:00` : endRaw;
+      const startMs = Date.parse(`${todayStr}T${st}`);
+      let endMs = Date.parse(`${todayStr}T${en}`);
+      if (Number.isNaN(startMs) || Number.isNaN(endMs)) return 'upcoming';
+      if (endMs <= startMs) endMs = startMs + 60 * 60_000;
+      const openMs = startMs - 15 * 60_000;
+      if (now < openMs) return 'upcoming';
+      if (now > endMs) return 'closed';
+      return 'open';
+    };
 
     for (const c of ag?.clinics || []) {
       if (!c.runs_today) continue;
       const isSub = !!c.is_substitute || !!c.active_substitution;
+      const timeStatus = this.getAttendanceWindowState(c).status;
       items.push({
         entryType: 'clinic',
         cardClass: isSub ? 'type-suplencia' : 'type-clinica',
@@ -218,6 +235,8 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
         startTime: this.fmtTime(c.start_time),
         endTime: this.fmtTime(c.end_time),
         sortKey: String(c.start_time || '00:00'),
+        timeStatus,
+        isPast: timeStatus === 'closed',
         raw: c,
         isSub,
       });
@@ -226,6 +245,7 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     for (const ps of ag?.prepaid_sessions || []) {
       if (!ps.runs_today) continue;
       const isSub = !!ps.is_substitute;
+      const timeStatus = this.getAttendanceWindowState(ps).status;
       items.push({
         entryType: 'prepaid',
         cardClass: isSub ? 'type-suplencia' : 'type-prepaid',
@@ -234,6 +254,8 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
         startTime: this.fmtTime(ps.start_time),
         endTime: this.fmtTime(ps.end_time),
         sortKey: String(ps.start_time || '00:00'),
+        timeStatus,
+        isPast: timeStatus === 'closed',
         raw: ps,
         isSub,
       });
@@ -241,6 +263,7 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
 
     for (const h of ag?.horarios || []) {
       if (!h.runs_today) continue;
+      const timeStatus = evalHorarioStatus(h.hora_inicio, h.hora_fin);
       items.push({
         entryType: 'horario',
         cardClass: 'type-actividad',
@@ -249,12 +272,20 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
         startTime: this.fmtTime(h.hora_inicio),
         endTime: this.fmtTime(h.hora_fin),
         sortKey: String(h.hora_inicio || '00:00'),
+        timeStatus,
+        isPast: timeStatus === 'closed',
         raw: h,
         isSub: false,
       });
     }
 
-    return items.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    const orderRank: Record<string, number> = { open: 0, upcoming: 1, closed: 2 };
+    return items.sort((a, b) => {
+      const ra = orderRank[a.timeStatus] ?? 1;
+      const rb = orderRank[b.timeStatus] ?? 1;
+      if (ra !== rb) return ra - rb;
+      return a.sortKey.localeCompare(b.sortKey);
+    });
   });
 
   todaySubstitutionsCount = computed(() => this.todayTimelineItems().filter(i => i.isSub).length);
@@ -894,6 +925,31 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
         next: () => {
           this.busyAttendanceKey.set(null);
           if (present) this.playTone(880, 110);
+          this.refreshClinicDetailSilently(Number(clinicId));
+        },
+        error: () => this.busyAttendanceKey.set(null),
+      });
+  }
+
+  markClinicAbsent(clinicId: number, student: any): void {
+    const key = `clinic-enr-${student.id}`;
+    if (this.busyAttendanceKey() === key) return;
+
+    const ok = window.confirm(
+      `¿Confirmas que ${student.full_name} NO asistió hoy?\n\nEsta acción no se puede revertir y se enviará un correo al socio avisando que puede reclamar su cupón en Administración.`
+    );
+    if (!ok) return;
+
+    this.busyAttendanceKey.set(key);
+
+    this.service
+      .manualClinicAttendance(Number(clinicId), {
+        enrollment_id: Number(student.id),
+        status: 'absent',
+      })
+      .subscribe({
+        next: () => {
+          this.busyAttendanceKey.set(null);
           this.refreshClinicDetailSilently(Number(clinicId));
         },
         error: () => this.busyAttendanceKey.set(null),

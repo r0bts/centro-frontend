@@ -257,13 +257,19 @@
                       >
                         <i class="bi bi-list-ul me-1"></i>Ver Alumnos ({{ item.raw.current_enrolled_count || 0 }})
                       </button>
-                      <button
-                        type="button"
-                        class="btn-notify-coord ms-md-auto"
-                        (click)="openAvisoModal('clinic', item.raw.id)"
-                      >
-                        <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
-                      </button>
+                      @if (!item.isPast) {
+                        <button
+                          type="button"
+                          class="btn-notify-coord ms-md-auto"
+                          (click)="openAvisoModal('clinic', item.raw.id)"
+                        >
+                          <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
+                        </button>
+                      } @else {
+                        <span class="badge rounded-pill text-bg-light text-muted border ms-md-auto align-self-center">
+                          <i class="bi bi-clock-history me-1"></i>Horario finalizado
+                        </span>
+                      }
                     </div>
                   </div>
                 } @else if (item.entryType === 'prepaid') {
@@ -303,13 +309,19 @@
                       >
                         <i class="bi bi-grid-3x2-gap me-1"></i>Ver Mapa de Lugares ({{ item.raw.booked_count || 0 }}/{{ item.raw.max_capacity || 0 }})
                       </button>
-                      <button
-                        type="button"
-                        class="btn-notify-coord ms-md-auto"
-                        (click)="openAvisoModal('prepaid_session', item.raw.session_id)"
-                      >
-                        <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
-                      </button>
+                      @if (!item.isPast) {
+                        <button
+                          type="button"
+                          class="btn-notify-coord ms-md-auto"
+                          (click)="openAvisoModal('prepaid_session', item.raw.session_id)"
+                        >
+                          <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
+                        </button>
+                      } @else {
+                        <span class="badge rounded-pill text-bg-light text-muted border ms-md-auto align-self-center">
+                          <i class="bi bi-clock-history me-1"></i>Horario finalizado
+                        </span>
+                      }
                     </div>
                   </div>
                 } @else {
@@ -353,13 +365,19 @@
                     </div>
 
                     <div class="d-flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        class="btn-notify-coord"
-                        (click)="openAvisoModal('schedule', item.raw.id)"
-                      >
-                        <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
-                      </button>
+                      @if (!item.isPast) {
+                        <button
+                          type="button"
+                          class="btn-notify-coord"
+                          (click)="openAvisoModal('schedule', item.raw.id)"
+                        >
+                          <i class="bi bi-person-exclamation"></i> Avisar Cambio / Ausencia
+                        </button>
+                      } @else {
+                        <span class="badge rounded-pill text-bg-light text-muted border align-self-center">
+                          <i class="bi bi-clock-history me-1"></i>Horario finalizado
+                        </span>
+                      }
                     </div>
                   </div>
                 }
@@ -817,19 +835,14 @@
                   </div>
 
                   <div class="d-flex align-items-center gap-2 ms-auto">
-                    @if (st.attended_today_at) {
+                    @if (st.attendance_status_today === 'absent') {
+                      <span class="badge bg-danger-subtle text-danger-emphasis rounded-pill px-3 py-2">
+                        <i class="bi bi-x-circle-fill me-1"></i>No asistió {{ fmtTimestampClock(st.attended_today_at) }}
+                      </span>
+                    } @else if (st.attended_today_at) {
                       <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-3 py-2">
                         <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(st.attended_today_at) }}
                       </span>
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-1"
-                        title="Desmarcar asistencia de hoy"
-                        [disabled]="busyAttendanceKey() === 'clinic-enr-' + st.id"
-                        (click)="toggleClinicManualAttendance(selectedClinicDetail().clinic?.id, st, false)"
-                      >
-                        <i class="bi bi-arrow-counterclockwise"></i>
-                      </button>
                     } @else {
                       <button
                         type="button"
@@ -843,6 +856,15 @@
                           <i class="bi bi-check2-circle me-1"></i>
                         }
                         Marcar Presente
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn-sm btn-outline-danger rounded-pill px-3 py-1 fw-semibold"
+                        title="Registrar inasistencia y notificar al socio para reclamar su cupón"
+                        [disabled]="busyAttendanceKey() === 'clinic-enr-' + st.id"
+                        (click)="markClinicAbsent(selectedClinicDetail().clinic?.id, st)"
+                      >
+                        <i class="bi bi-person-x me-1"></i>No asistió
                       </button>
                     }
                   </div>
@@ -1080,20 +1102,9 @@
                         <td class="text-muted">{{ r.membership_number || '—' }}</td>
                         <td class="text-end">
                           @if (r.status === 'attended') {
-                            <div class="d-inline-flex align-items-center gap-1">
-                              <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-2 py-1">
-                                <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(r.attended_at) }}
-                              </span>
-                              <button
-                                type="button"
-                                class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0"
-                                title="Desmarcar asistencia"
-                                [disabled]="busyAttendanceKey() === 'prepaid-res-' + r.reservation_id"
-                                (click)="togglePrepaidManualAttendance(selectedPrepaidDetail().session.session_id, r.reservation_id, false)"
-                              >
-                                <i class="bi bi-arrow-counterclockwise"></i>
-                              </button>
-                            </div>
+                            <span class="badge bg-success-subtle text-success-emphasis rounded-pill px-2 py-1">
+                              <i class="bi bi-check-circle-fill me-1"></i>Presente {{ fmtTimestampClock(r.attended_at) }}
+                            </span>
                           } @else {
                             <button
                               type="button"
