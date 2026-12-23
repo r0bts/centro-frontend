@@ -1706,6 +1706,43 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     });
   }
 
+  private isEndTimePassedToday(endTime?: string | null): boolean {
+    if (!endTime) return false;
+    const parts = String(endTime).trim().split(':');
+    if (parts.length < 2) return false;
+    const endMins = Number(parts[0]) * 60 + Number(parts[1]);
+    if (Number.isNaN(endMins)) return false;
+    const now = new Date(this.nowMs());
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    return nowMins > endMins;
+  }
+
+  canNotifyChangeForPrepaidSession(session: any): boolean {
+    if (!session) return false;
+    const today = this.todayIsoDate();
+    const sDate = String(session.session_date || '').substring(0, 10);
+    if (!sDate) return true;
+    if (sDate < today) return false;
+    if (sDate === today && this.isEndTimePassedToday(session.end_time)) return false;
+    return true;
+  }
+
+  canNotifyChangeForClinic(clinic: any): boolean {
+    if (!clinic) return false;
+    const today = this.todayIsoDate();
+    const endDate = String(clinic.end_date || '').substring(0, 10);
+    if (endDate && endDate < today) return false;
+    if (this.isEndTimePassedToday(clinic.end_time)) return false;
+    return true;
+  }
+
+  canNotifyChangeForActivity(act: any): boolean {
+    if (!act) return false;
+    const schedules = Array.isArray(act.schedules) ? act.schedules : [];
+    if (schedules.length === 0) return true;
+    return schedules.some((s: any) => !this.isEndTimePassedToday(s?.hora_fin || s?.end_time));
+  }
+
   openAvisoModal(
     type?: 'clinic' | 'prepaid_session' | 'schedule' | 'activity',
     id?: number | null
