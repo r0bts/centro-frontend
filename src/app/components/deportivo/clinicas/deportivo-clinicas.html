@@ -1451,20 +1451,20 @@
                 <div class="form-text small" style="font-size: 0.72rem;">Permite buscar entre todas las actividades registradas.</div>
               </div>
 
-              <!-- Profesor Titular Único con Buscador Integrado -->
+              <!-- Profesor Titular Único con Buscador Integrado (filtrado por Actividad) -->
               <div class="col-md-6">
                 <label class="form-label fw-semibold small">Profesor Titular Único <span class="text-danger">*</span></label>
                 <ng-select
                   class="custom-sm-select w-100"
                   formControlName="instructor_id"
-                  [items]="profesores()"
+                  [items]="filteredProfesoresForForm()"
                   bindLabel="nombre"
                   bindValue="id"
                   [searchable]="true"
                   [clearable]="false"
-                  placeholder="Selecciona o busca profesor...">
+                  [placeholder]="selectedFormActivityId() ? 'Selecciona o busca profesor...' : 'Primero elige una actividad'">
                 </ng-select>
-                <div class="form-text small" style="font-size: 0.72rem;">Carga todo el catálogo de entrenadores activos.</div>
+                <div class="form-text small" style="font-size: 0.72rem;">Solo muestra profesores asignados a la actividad seleccionada.</div>
               </div>
             </div>
 
@@ -1495,8 +1495,8 @@
               <div class="col-md-6">
                 <label class="form-label fw-semibold small">Área / Cancha Asignada <span class="text-danger">*</span></label>
                 <select class="form-select" formControlName="area_id">
-                  <option value="" disabled>Selecciona área física...</option>
-                  <option *ngFor="let a of areas()" [value]="a.id">
+                  <option value="" disabled>{{ selectedFormLocationId() ? 'Selecciona área física...' : 'Primero elige una sede...' }}</option>
+                  <option *ngFor="let a of filteredAreasForForm()" [value]="a.id">
                     {{ a.name }}
                   </option>
                 </select>

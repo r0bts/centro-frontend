@@ -503,83 +503,93 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.clinicForm.get('location_id')?.valueChanges.subscribe(() => checkDuplicate());
   }
 
-  // ── Cargar Catálogos para Selects ──────────────────────────────────────────
-  loadCatalogs(): void {
-    // Actividades (Disciplinas)
-    this.http.get<{ success: boolean; data: { actividades: any[] } }>(`${environment.apiUrl}/deportivo/actividades`).subscribe({
-      next: (res) => {
-        if (res.success && res.data?.actividades) {
-          this.actividades.set(res.data.actividades.map(a => ({
-            id: a.id,
-            nombre: a.nombre,
-            icono: a.icono,
-            color: a.color
-          })));
-        }
-      },
-      error: () => {}
-    });
+  selectedFormActivityId = signal<number | null>(null);
+  selectedFormLocationId = signal<number | null>(null);
+  private actividadProfesorIds = new Map<number, number[]>();
+  private areaLocationIds = new Map<number, number[]>();
 
-    // Profesores / Instructores (usando el catálogo activo de usuarios/entrenadores)
-    this.http.get<{ success: boolean; data: { users?: any[]; profesores?: any[] } }>(`${environment.apiUrl}/deportivo/profesores/form-data`).subscribe({
-      next: (res) => {
-        const users = res.data?.users || res.data?.profesores || [];
-        if (users.length > 0) {
-          this.profesores.set(users.map(u => ({
-            id: u.id,
-            nombre: u.nombre || `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username,
-            first_name: u.first_name,
-            last_name: u.last_name,
-            email: u.email,
-            specialty: u.specialty
-          })));
-        }
-      },
-      error: () => {
-        // Fallback al endpoint clásico en caso de error
-        this.http.get<{ success: boolean; data: { profesores: any[] } }>(`${environment.apiUrl}/deportivo/profesores`).subscribe({
-          next: (res) => {
-            if (res.success && res.data?.profesores) {
-              this.profesores.set(res.data.profesores.map(p => ({
-                id: p.id,
-                nombre: `${p.first_name || ''} ${p.last_name || ''}`.trim(),
-                first_name: p.first_name,
-                last_name: p.last_name,
-                email: p.email,
-                specialty: p.specialty
-              })));
-            }
-          }
-        });
+  filteredProfesoresForForm = computed(() => {
+    const actId = this.selectedFormActivityId();
+    const all = this.profesores();
+    if (!actId) return [];
+    const ids = this.actividadProfesorIds.get(Number(actId)) || [];
+    if (!ids.length) return [];
+    return all.filter(p => ids.includes(Number(p.id)));
+  });
+
+  filteredAreasForForm = computed(() => {
+    const locId = this.selectedFormLocationId();
+    const all = this.areas();
+    if (!locId) return [];
+    return all.filter(a => {
+      const locs = this.areaLocationIds.get(Number(a.id)) || [];
+      return locs.includes(Number(locId));
+    });
+  });
+
+  // ── Cargar Catálogos Relacionales (igual que Clases Prepagadas) ────────────
+  loadCatalogs(): void {
+    this.clinicForm.get('activity_id')?.valueChanges.subscribe((val) => {
+      const actId = val ? Number(val) : null;
+      this.selectedFormActivityId.set(actId);
+      const validProfs = this.filteredProfesoresForForm();
+      const curInst = Number(this.clinicForm.get('instructor_id')?.value || 0);
+      if (!validProfs.some(p => Number(p.id) === curInst)) {
+        this.clinicForm.patchValue({ instructor_id: validProfs[0]?.id ?? '' }, { emitEvent: false });
       }
     });
 
-    // Sedes (Filtradas exclusivamente a las sedes válidas para eventos/clínicas: HERMES y GLACIAR)
-    const SEDES_VALIDAS = ['HERMES', 'GLACIAR'];
-    this.http.get<{ success: boolean; data: { locations: any[] } }>(`${environment.apiUrl}/locations`).subscribe({
-      next: (res) => {
-        if (res.success && res.data?.locations) {
-          const activos = res.data.locations.filter(l => l.is_active !== false && !l.is_inactive);
-          const sedes = activos.filter(l => SEDES_VALIDAS.includes(String(l.name).toUpperCase()));
-          const lista = sedes.length > 0 ? sedes : activos;
-          this.locations.set(lista.map(l => ({
-            id: Number(l.id),
-            name: l.name
-          })));
-        }
-      },
-      error: () => {}
+    this.clinicForm.get('location_id')?.valueChanges.subscribe((val) => {
+      const locId = val ? Number(val) : null;
+      this.selectedFormLocationId.set(locId);
+      const validAreas = this.filteredAreasForForm();
+      const curArea = Number(this.clinicForm.get('area_id')?.value || 0);
+      if (!validAreas.some(a => Number(a.id) === curArea)) {
+        this.clinicForm.patchValue({ area_id: validAreas[0]?.id ?? '' }, { emitEvent: false });
+      }
     });
 
-    // Áreas
-    this.http.get<{ success: boolean; data: { areas: any[] } }>(`${environment.apiUrl}/areas`).subscribe({
+    this.http.get<{ success: boolean; data: any }>(`${environment.apiUrl}/deportivo/clases-prepagadas/form-data`).subscribe({
       next: (res) => {
-        if (res.success && res.data?.areas) {
-          this.areas.set(res.data.areas.map(a => ({
-            id: Number(a.id),
-            name: a.name
-          })));
+        const d = res?.data || {};
+        this.actividadProfesorIds.clear();
+        this.areaLocationIds.clear();
+
+        const acts = Array.isArray(d.actividades) ? d.actividades : [];
+        for (const a of acts) {
+          this.actividadProfesorIds.set(Number(a.id), Array.isArray(a.profesor_ids) ? a.profesor_ids.map(Number) : []);
         }
+        this.actividades.set(acts.map((a: any) => ({
+          id: Number(a.id),
+          nombre: a.nombre,
+          icono: a.icono,
+          color: a.color
+        })));
+
+        const insts = Array.isArray(d.instructors) ? d.instructors : [];
+        this.profesores.set(insts.map((u: any) => ({
+          id: Number(u.id),
+          nombre: `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.nombre || `Profesor #${u.id}`,
+          first_name: u.first_name,
+          last_name: u.last_name,
+          email: u.email,
+          specialty: u.specialty
+        })));
+
+        const locs = Array.isArray(d.locations) ? d.locations : [];
+        this.locations.set(locs.map((l: any) => ({
+          id: Number(l.id),
+          name: l.name
+        })));
+
+        const ars = Array.isArray(d.areas) ? d.areas : [];
+        for (const a of ars) {
+          this.areaLocationIds.set(Number(a.id), Array.isArray(a.location_ids) ? a.location_ids.map(Number) : []);
+        }
+        this.areas.set(ars.map((a: any) => ({
+          id: Number(a.id),
+          name: a.name || a.nombre
+        })));
       },
       error: () => {}
     });
