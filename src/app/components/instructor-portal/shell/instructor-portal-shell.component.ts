@@ -1008,12 +1008,22 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
     });
   }
 
+  selectedCouponSpotById = signal<Record<number, number>>({});
+
+  setCouponSpotSelection(couponId: number, posId: number | string): void {
+    this.selectedCouponSpotById.set({
+      ...this.selectedCouponSpotById(),
+      [Number(couponId)]: Number(posId),
+    });
+  }
+
   redeemPrepaidCouponManual(sessionId: number, coupon: any): void {
     const key = `prepaid-coup-${coupon.coupon_id}`;
     if (this.busyAttendanceKey() === key) return;
     this.busyAttendanceKey.set(key);
 
-    this.service.redeemPrepaidCouponManual(Number(sessionId), Number(coupon.coupon_id)).subscribe({
+    const chosenPosId = this.selectedCouponSpotById()[Number(coupon.coupon_id)] || null;
+    this.service.redeemPrepaidCouponManual(Number(sessionId), Number(coupon.coupon_id), chosenPosId).subscribe({
       next: () => {
         this.busyAttendanceKey.set(null);
         this.playTone(740, 130);
@@ -1243,6 +1253,44 @@ export class InstructorPortalShellComponent implements OnInit, OnDestroy {
           }
           this.loadAllPrepaidSessions();
           this.spotlightSearchSubject.next(this.spotlightQuery());
+        },
+      });
+    } else if (this.qrMode() === 'prepaid' && item.coupon_id) {
+      const chosenPosId =
+        this.selectedCouponSpotById()[Number(item.coupon_id)] ||
+        this.spotlightAvailableSpots()[0]?.position_id ||
+        null;
+      this.service.redeemPrepaidCouponManual(targetId, Number(item.coupon_id), chosenPosId).subscribe({
+        next: res => {
+          const d = res?.data || {};
+          this.playTone(740, 150);
+          this.qrPresentCount.update(n => n + 1);
+          this.qrResult.set({
+            state: 'green',
+            initials: this.makeInitials(item.full_name),
+            statusHeader: d.overcapacity
+              ? 'CUPÓN CANJEADO · SOBRECUPO (AVISADO A COORDINACIÓN)'
+              : `CUPÓN CANJEADO · LUGAR: ${String(d.spot_label || 'OK').toUpperCase()}`,
+            name: item.full_name,
+            meta: `${item.coupon_code || 'Cupón'} · Entrada confirmada (${nowStr})`,
+            icon: 'bi-ticket-perforated-fill',
+          });
+          if (this.selectedPrepaidId() === targetId) {
+            this.refreshPrepaidDetailSilently(targetId);
+          }
+          this.loadAllPrepaidSessions();
+          this.spotlightSearchSubject.next(this.spotlightQuery());
+        },
+        error: err => {
+          this.playTone(240, 220);
+          this.qrResult.set({
+            state: 'red',
+            initials: '!',
+            statusHeader: 'NO SE PUDO CANJEAR EL CUPÓN',
+            name: item.full_name,
+            meta: err?.error?.message || 'Error al canjear el cupón.',
+            icon: 'bi-x-circle-fill',
+          });
         },
       });
     }

@@ -558,6 +558,56 @@
         <span class="text-muted small">Mostrando {{ filteredEnrollments().length }} de {{ enrollments().length }} inscripciones</span>
       </div>
     </div>
+
+    <!-- Cupones emitidos para este paquete -->
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden mt-4">
+      <div class="card-header bg-white border-bottom py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <h6 class="mb-0 fw-bold text-dark">
+            <i class="bi bi-ticket-perforated-fill text-warning me-2"></i>Cupones Emitidos ({{ couponsList().length }})
+          </h6>
+          <small class="text-muted">Cupones de reposición o pagos externos autorizados para este paquete.</small>
+        </div>
+        <button class="btn btn-sm btn-warning text-dark fw-semibold rounded-pill px-3" (click)="openCouponsModal(pkg)">
+          <i class="bi bi-plus-circle me-1"></i>Emitir Cupón
+        </button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">Código QR</th>
+              <th>Socio / Alumno</th>
+              <th>Fechas autorizadas</th>
+              <th>Motivo</th>
+              <th>Estatus</th>
+              <th class="text-end pe-3">Acción</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let c of couponsList()">
+              <td class="ps-3 font-monospace fw-bold">{{ c.coupon_code }}</td>
+              <td>{{ c.student_name }}</td>
+              <td>{{ (c.authorized_dates?.length ? c.authorized_dates.join(', ') : (c.valid_until || 'Abierto')) }}</td>
+              <td class="text-muted">{{ c.reason }}</td>
+              <td>
+                <span class="badge" [ngClass]="c.status === 'redeemed' ? 'bg-success' : (c.status === 'cancelled' ? 'bg-secondary' : 'bg-warning text-dark')">
+                  {{ c.status === 'redeemed' ? 'Canjeado' : (c.status === 'cancelled' ? 'Cancelado' : 'Emitido') }}
+                </span>
+              </td>
+              <td class="text-end pe-3">
+                <button *ngIf="c.status === 'issued'" type="button" class="btn btn-sm btn-outline-danger py-0 px-2" (click)="cancelPrepaidCoupon(c.id)">
+                  Cancelar
+                </button>
+              </td>
+            </tr>
+            <tr *ngIf="!couponsLoading() && couponsList().length === 0">
+              <td colspan="6" class="text-center text-muted py-4">Sin cupones emitidos para este paquete.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 
   <!-- ════════════════════════════════════════════════════════════════════════════ -->

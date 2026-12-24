@@ -410,7 +410,15 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   couponStudentName = '';
   couponEmail = '';
   couponReason = '';
-  couponDateInput = new Date().toISOString().substring(0, 10);
+  private localTodayIso(): string {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  couponDateInput = this.localTodayIso();
   couponDates = signal<string[]>([]);
   private couponSearchTimer: any = null;
 
@@ -424,14 +432,13 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     this.couponStudentName = '';
     this.couponEmail = '';
     this.couponReason = '';
-    this.couponDateInput = new Date().toISOString().substring(0, 10);
+    this.couponDateInput = this.localTodayIso();
     this.couponDates.set([this.couponDateInput]);
     this.loadCouponsForPackage(pkg.id);
   }
 
   closeCouponsModal(): void {
     this.couponsModalPkg.set(null);
-    this.couponsList.set([]);
     this.couponSocioResults.set([]);
     this.couponSelectedSocio.set(null);
   }
@@ -547,7 +554,7 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   }
 
   cancelPrepaidCoupon(couponId: number): void {
-    const pkg = this.couponsModalPkg();
+    const pkg = this.couponsModalPkg() || this.selectedPackage();
     if (!pkg) return;
     this.http.post<any>(`${this.apiUrl}/cupones/${couponId}/cancel`, {}).subscribe({
       next: () => this.loadCouponsForPackage(pkg.id),
@@ -615,6 +622,7 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     this.enrolledPaymentFilter.set('');
     this.currentView.set('inscritos');
     this.loadEnrollments(pkg.id);
+    this.loadCouponsForPackage(pkg.id);
   }
 
   onSwitchSelectedPackage(pkgId: number): void {

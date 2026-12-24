@@ -1154,14 +1154,28 @@
                               <i class="bi bi-check-circle-fill me-1"></i>Canjeado · {{ cp.spot_label || 'OK' }}
                             </span>
                           } @else {
-                            <button
-                              type="button"
-                              class="btn btn-sm btn-warning rounded-pill px-3 fw-semibold"
-                              [disabled]="busyAttendanceKey() === 'prepaid-coup-' + cp.coupon_id"
-                              (click)="redeemPrepaidCouponManual(selectedPrepaidDetail().session.session_id, cp)"
-                            >
-                              <i class="bi bi-ticket-perforated me-1"></i>Canjear cupón
-                            </button>
+                            <div class="d-flex align-items-center gap-2">
+                              @if ((selectedPrepaidDetail().available_spots || []).length > 0) {
+                                <select
+                                  class="form-select form-select-sm rounded-pill"
+                                  style="width: auto; min-width: 110px;"
+                                  [ngModel]="selectedCouponSpotById()[cp.coupon_id] || selectedPrepaidDetail().available_spots[0]?.position_id"
+                                  (ngModelChange)="setCouponSpotSelection(cp.coupon_id, $event)"
+                                >
+                                  @for (sp of selectedPrepaidDetail().available_spots; track sp.position_id) {
+                                    <option [ngValue]="sp.position_id">Lugar {{ sp.etiqueta }}</option>
+                                  }
+                                </select>
+                              }
+                              <button
+                                type="button"
+                                class="btn btn-sm btn-warning rounded-pill px-3 fw-semibold"
+                                [disabled]="busyAttendanceKey() === 'prepaid-coup-' + cp.coupon_id"
+                                (click)="redeemPrepaidCouponManual(selectedPrepaidDetail().session.session_id, cp)"
+                              >
+                                <i class="bi bi-ticket-perforated me-1"></i>Canjear cupón
+                              </button>
+                            </div>
                           }
                         </div>
                       </div>
@@ -1535,6 +1549,18 @@
                         <i class="bi bi-check-circle-fill me-1"></i>En clase
                       </span>
                     } @else if (item.eligibility === 'enrolled_paid' || item.eligibility === 'coupon_today' || item.eligibility === 'reserved_in_session') {
+                      @if (qrMode() === 'prepaid' && item.eligibility === 'coupon_today' && spotlightAvailableSpots().length > 0) {
+                        <select
+                          class="form-select form-select-sm rounded-pill"
+                          style="width: auto; min-width: 120px;"
+                          [ngModel]="selectedCouponSpotById()[item.coupon_id] || spotlightAvailableSpots()[0]?.position_id"
+                          (ngModelChange)="setCouponSpotSelection(item.coupon_id, $event)"
+                        >
+                          @for (sp of spotlightAvailableSpots(); track sp.position_id) {
+                            <option [ngValue]="sp.position_id">Lugar {{ sp.etiqueta }}</option>
+                          }
+                        </select>
+                      }
                       <button
                         type="button"
                         class="btn btn-sm btn-success rounded-pill px-3 fw-semibold"

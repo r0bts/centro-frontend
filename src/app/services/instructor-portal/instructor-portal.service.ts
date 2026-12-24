@@ -175,10 +175,12 @@ export class InstructorPortalService {
     );
   }
 
-  redeemPrepaidCouponManual(sessionId: number, couponId: number): Observable<any> {
+  redeemPrepaidCouponManual(sessionId: number, couponId: number, areaLayoutPositionId?: number | null): Observable<any> {
+    const payload: any = { coupon_id: couponId };
+    if (areaLayoutPositionId) payload.area_layout_position_id = areaLayoutPositionId;
     return this.http.post<any>(
       `${this.baseUrl}/clases-pago/sesiones/${sessionId}/asistencia-manual`,
-      { coupon_id: couponId },
+      payload,
       { headers: this.authHeaders() }
     );
   }
