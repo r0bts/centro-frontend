@@ -255,8 +255,9 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
 
   // ── Paso 2: Grupos ──────────────────────────────────────────────────────────
   grupos = signal<WizardGrupo[]>([]);
-  nuevoGrupoNombre   = '';
-  activeGrupoIndex   = signal(0);
+  nuevoGrupoNombre = '';
+  nuevoGrupoInstructorId: number | null = null;
+  activeGrupoIndex = signal(0);
 
   // ── Paso 3: Horarios — se editan por grupo ──────────────────────────────────
   // horarios están dentro de cada grupo.horarios
@@ -294,7 +295,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       fecha_fin: this.fecha_fin,
       monto: this.monto,
       planes: this.planes(),
-      grupos: this.grupos(),
+      grupos: this.grupos().map(({ advancedOpen, ...rest }) => rest),
       criterios: this.criterios()
     });
   }
@@ -384,36 +385,50 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     this.bannerError.set(null);
     this.existingBannerUrl.set(act.banner_url ?? null);
 
-    const grupos: WizardGrupo[] = (act.grupos_categorias ?? []).map(g => ({
-      id:            g.id ?? null,
-      equipo_id:     g.equipos?.[0]?.id ?? null,
-      nombre:        g.nombre,
-      descripcion:   g.descripcion ?? '',
-      edad_min:      g.edad_min ?? null,
-      edad_max:      g.edad_max ?? null,
-      tiene_cupo:    g.tiene_cupo ?? false,
-      cupo_maximo:   g.cupo_maximo ?? null,
-      instructor_id: g.equipos?.[0]?.coach_id ?? null,
-      costo_interno: act.costo_interno ?? g.equipos?.[0]?.horarios?.[0]?.costo_interno ?? null,
-      is_active:     g.is_active !== false,
-      equipos: [],  // no se muestran en el wizard; se sincronizan en el backend al guardar
-      // Los horarios se toman del primer equipo
-      horarios: (g.equipos?.[0]?.horarios ?? []).map(h => ({
-        id:          h.id ?? null,
-        dia_semana:  h.dia_semana,
-        hora_inicio: (h.hora_inicio ?? '08:00:00').substring(0, 5),
-        hora_fin:    (h.hora_fin ?? '09:00:00').substring(0, 5),
-        lugar:       h.lugar ?? null,
-        area_id:     h.area_id ?? null,
-        profesor_id: h.profesor_id ?? g.equipos?.[0]?.coach_id ?? null,
-        costo_interno: h.costo_interno ?? null,
-        is_active:   h.is_active !== false,
-        motivo_cancelacion: h.motivo_cancelacion ?? null,
-        proxima_fecha: h.proxima_fecha ?? null,
-        inscritos_sesion: h.inscritos_sesion ?? 0,
-        lugares_ocupados: h.lugares_ocupados ?? [],
-      })),
-    }));
+    const grupos: WizardGrupo[] = (act.grupos_categorias ?? []).map((g, idx) => {
+      const instructorId = g.equipos?.[0]?.coach_id ?? null;
+      const rawNombre = (g.nombre ?? '').trim();
+      const instName = instructorId ? this.getInstructorName(instructorId).trim() : '';
+      const normRaw = this.normalizeComparable(rawNombre);
+      const normInst = this.normalizeComparable(instName);
+      const isAutoName =
+        !normRaw ||
+        normRaw === 'general' ||
+        /^clase\s+\d+$/i.test(normRaw) ||
+        (!!normInst && normRaw === normInst);
+
+      return {
+        id:            g.id ?? null,
+        equipo_id:     g.equipos?.[0]?.id ?? null,
+        nombre:        rawNombre || (instName || `Clase ${idx + 1}`),
+        descripcion:   g.descripcion ?? '',
+        edad_min:      g.edad_min ?? null,
+        edad_max:      g.edad_max ?? null,
+        tiene_cupo:    g.tiene_cupo ?? false,
+        cupo_maximo:   g.cupo_maximo ?? null,
+        instructor_id: instructorId,
+        costo_interno: act.costo_interno ?? g.equipos?.[0]?.horarios?.[0]?.costo_interno ?? null,
+        is_active:     g.is_active !== false,
+        advancedOpen:  false,
+        equipos: [],  // no se muestran en el wizard; se sincronizan en el backend al guardar
+        // Los horarios se toman del primer equipo
+        horarios: (g.equipos?.[0]?.horarios ?? []).map(h => ({
+          id:          h.id ?? null,
+          dia_semana:  h.dia_semana,
+          hora_inicio: (h.hora_inicio ?? '08:00:00').substring(0, 5),
+          hora_fin:    (h.hora_fin ?? '09:00:00').substring(0, 5),
+          lugar:       h.lugar ?? null,
+          area_id:     h.area_id ?? null,
+          profesor_id: h.profesor_id ?? g.equipos?.[0]?.coach_id ?? null,
+          costo_interno: h.costo_interno ?? null,
+          is_active:   h.is_active !== false,
+          motivo_cancelacion: h.motivo_cancelacion ?? null,
+          proxima_fecha: h.proxima_fecha ?? null,
+          inscritos_sesion: h.inscritos_sesion ?? 0,
+          lugares_ocupados: h.lugares_ocupados ?? [],
+        })),
+      };
+    });
     this.grupos.set(grupos);
 
     const criterios: WizardCriterio[] = (act.criterios_evaluacion ?? []).map(c => ({
@@ -633,9 +648,17 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     if (step === 3) {
-      if (this.grupos().some(g => !g.nombre || !g.nombre.trim())) {
-        this.error.set('Todas las clases deben tener un nombre.');
-        return false;
+      // Asegurar que toda clase sin nombre personalizado tome el nombre del instructor o "Clase N"
+      let needsSync = false;
+      const normalized = this.grupos().map((g, idx) => {
+        if (!g.nombre || !g.nombre.trim()) {
+          needsSync = true;
+          return { ...g, nombre: this.getDefaultGrupoNombre(g.instructor_id, idx) };
+        }
+        return g;
+      });
+      if (needsSync) {
+        this.grupos.set(normalized);
       }
       for (const g of this.grupos()) {
         if (g.edad_min !== null && g.edad_max !== null && Number(g.edad_max) < Number(g.edad_min)) {
@@ -693,14 +716,102 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   // ── Paso 2: Grupos ───────────────────────────────────────────────────────────
+  private normalizeComparable(value: string | null | undefined): string {
+    return (value ?? '')
+      .trim()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .toLowerCase();
+  }
+
+  getDefaultGrupoNombre(instructorId: number | null, index: number): string {
+    if (instructorId) {
+      return this.getInstructorName(instructorId).substring(0, 100);
+    }
+    return `Clase ${index + 1}`;
+  }
+
+  private isAutoGeneratedGrupoNombre(nombre: string, prevInstructorId: number | null): boolean {
+    const norm = this.normalizeComparable(nombre);
+    if (!norm) return true;
+    if (norm === 'general') return true;
+    if (/^clase\s+\d+$/i.test(norm)) return true;
+    if (prevInstructorId) {
+      const prevInstNorm = this.normalizeComparable(this.getInstructorName(prevInstructorId));
+      if (prevInstNorm && norm === prevInstNorm) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  isGrupoNameEqualToInstructor(g: WizardGrupo): boolean {
+    if (!g.instructor_id) return false;
+    const instNorm = this.normalizeComparable(this.getInstructorName(g.instructor_id));
+    return !!instNorm && this.normalizeComparable(g.nombre) === instNorm;
+  }
+
+  hasCustomGrupoNombre(g: WizardGrupo): boolean {
+    return !this.isAutoGeneratedGrupoNombre(g.nombre, g.instructor_id);
+  }
+
+  hasGrupoAdvancedBadge(g: WizardGrupo): boolean {
+    return (
+      this.hasCustomGrupoNombre(g) ||
+      !!(g.descripcion && g.descripcion.trim()) ||
+      (g.edad_min !== null && g.edad_min !== undefined) ||
+      (g.edad_max !== null && g.edad_max !== undefined)
+    );
+  }
+
+  toggleGrupoAdvanced(grupoIdx: number): void {
+    this.grupos.update(list =>
+      list.map((item, idx) => (idx === grupoIdx ? { ...item, advancedOpen: !item.advancedOpen } : item))
+    );
+  }
+
+  openGrupoHorarios(grupoIdx: number): void {
+    this.activeGrupoIndex.set(grupoIdx);
+    this.goTo(4);
+  }
+
+  ensureGrupoNombreFallback(grupoIdx: number): void {
+    const g = this.grupos()[grupoIdx];
+    if (!g || (g.nombre && g.nombre.trim())) return;
+    this.grupos.update(list => {
+      const copy = list.map(item => ({ ...item }));
+      copy[grupoIdx].nombre = this.getDefaultGrupoNombre(copy[grupoIdx].instructor_id, grupoIdx);
+      return copy;
+    });
+  }
+
   addGrupo(): void {
-    const nombre = this.nuevoGrupoNombre.trim();
-    if (!nombre) return;
+    const nextIdx = this.grupos().length;
+    const instructorId = this.nuevoGrupoInstructorId;
+    const nombre = this.nuevoGrupoNombre.trim() || this.getDefaultGrupoNombre(instructorId, nextIdx);
+    const existingWithSameProf = instructorId
+      ? this.grupos().find(item => Number(item.instructor_id || 0) === Number(instructorId) && item.costo_interno !== null)
+      : null;
+
     this.grupos.update(list => [
       ...list,
-      { nombre, descripcion: '', edad_min: null, edad_max: null, tiene_cupo: false, cupo_maximo: null, instructor_id: null, costo_interno: null, equipos: [], horarios: [] },
+      {
+        nombre,
+        descripcion: '',
+        edad_min: null,
+        edad_max: null,
+        tiene_cupo: false,
+        cupo_maximo: null,
+        instructor_id: instructorId,
+        costo_interno: existingWithSameProf ? existingWithSameProf.costo_interno : null,
+        advancedOpen: false,
+        equipos: [],
+        horarios: [],
+      },
     ]);
     this.nuevoGrupoNombre = '';
+    this.nuevoGrupoInstructorId = null;
     this.activeGrupoIndex.set(this.grupos().length - 1);
   }
 
@@ -753,13 +864,63 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
   setGrupoInstructor(grupoIdx: number, value: number | null): void {
     this.grupos.update(list => {
       const copy = list.map(g => ({ ...g, horarios: [...g.horarios] }));
-      copy[grupoIdx].instructor_id = value;
-      copy[grupoIdx].horarios = copy[grupoIdx].horarios.map(h => ({ ...h, profesor_id: value }));
+      const target = copy[grupoIdx];
+      if (!target) return copy;
+      const prevInstructorId = target.instructor_id;
+      const shouldUpdateNombre = this.isAutoGeneratedGrupoNombre(target.nombre, prevInstructorId);
+
+      target.instructor_id = value;
+      if (shouldUpdateNombre) {
+        target.nombre = this.getDefaultGrupoNombre(value, grupoIdx);
+      }
+      if (value && target.costo_interno === null) {
+        const existingWithSameProf = copy.find(
+          (item, idx) => idx !== grupoIdx && Number(item.instructor_id || 0) === Number(value) && item.costo_interno !== null
+        );
+        if (existingWithSameProf) {
+          target.costo_interno = existingWithSameProf.costo_interno;
+        }
+      }
+      target.horarios = target.horarios.map(h => ({
+        ...h,
+        profesor_id: value,
+        costo_interno: target.costo_interno ?? h.costo_interno,
+      }));
       return copy;
     });
   }
 
   // ── Paso 3: Horarios ─────────────────────────────────────────────────────────
+  private resolveDefaultHorarioUbicacion(list: WizardGrupo[], grupoIdx: number): { area_id: number | null; lugar: string | null } {
+    const grp = list[grupoIdx];
+    if (grp) {
+      const grpWithArea = grp.horarios.find(h => h.is_active !== false && h.area_id);
+      if (grpWithArea) {
+        return { area_id: Number(grpWithArea.area_id), lugar: grpWithArea.lugar ?? null };
+      }
+      const grpWithLugar = grp.horarios.find(h => h.is_active !== false && h.lugar && h.lugar.trim());
+      if (grpWithLugar) {
+        return { area_id: null, lugar: grpWithLugar.lugar };
+      }
+    }
+    const seenAreas = new Map<number, string | null>();
+    for (const g of list) {
+      for (const h of (g.horarios ?? [])) {
+        if (h.is_active !== false && h.area_id) {
+          const aid = Number(h.area_id);
+          if (!seenAreas.has(aid)) {
+            seenAreas.set(aid, h.lugar ?? null);
+          }
+        }
+      }
+    }
+    if (seenAreas.size === 1) {
+      const [[onlyAreaId, onlyLugar]] = Array.from(seenAreas.entries());
+      return { area_id: onlyAreaId, lugar: onlyLugar };
+    }
+    return { area_id: null, lugar: null };
+  }
+
   toggleDia(grupoIdx: number, dia: number): void {
     this.grupos.update(list => {
       const copy = list.map(g => ({ ...g, horarios: [...g.horarios] }));
@@ -768,7 +929,16 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       if (existing) {
         copy[grupoIdx].horarios = horarios.filter(h => h.dia_semana !== dia);
       } else {
-        horarios.push({ dia_semana: dia, hora_inicio: '08:00', hora_fin: '09:00', lugar: null, area_id: null, profesor_id: copy[grupoIdx].instructor_id, costo_interno: copy[grupoIdx].costo_interno });
+        const defUbic = this.resolveDefaultHorarioUbicacion(copy, grupoIdx);
+        horarios.push({
+          dia_semana: dia,
+          hora_inicio: '08:00',
+          hora_fin: '09:00',
+          lugar: defUbic.lugar,
+          area_id: defUbic.area_id,
+          profesor_id: copy[grupoIdx].instructor_id,
+          costo_interno: copy[grupoIdx].costo_interno,
+        });
         copy[grupoIdx].horarios.sort((a,b) => a.dia_semana - b.dia_semana);
       }
       return copy;
@@ -778,7 +948,16 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
   addHorarioOnly(grupoIdx: number, dia: number): void {
     this.grupos.update(list => {
       const copy = list.map(g => ({ ...g, horarios: [...g.horarios] }));
-      copy[grupoIdx].horarios.push({ dia_semana: dia, hora_inicio: '08:00', hora_fin: '09:00', lugar: null, area_id: null, profesor_id: copy[grupoIdx].instructor_id, costo_interno: copy[grupoIdx].costo_interno });
+      const defUbic = this.resolveDefaultHorarioUbicacion(copy, grupoIdx);
+      copy[grupoIdx].horarios.push({
+        dia_semana: dia,
+        hora_inicio: '08:00',
+        hora_fin: '09:00',
+        lugar: defUbic.lugar,
+        area_id: defUbic.area_id,
+        profesor_id: copy[grupoIdx].instructor_id,
+        costo_interno: copy[grupoIdx].costo_interno,
+      });
       copy[grupoIdx].horarios.sort((a,b) => a.dia_semana - b.dia_semana);
       return copy;
     });
@@ -1615,6 +1794,7 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
       const target = copy[grupoIdx];
       if (!target) return copy;
 
+      const defUbic = this.resolveDefaultHorarioUbicacion(copy, grupoIdx);
       const nuevos: any[] = [];
       for (const dia of (st.dias || [])) {
         for (const f of (st.franjas || [])) {
@@ -1622,8 +1802,8 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
             dia_semana: Number(dia),
             hora_inicio: (f.hora_inicio || '16:00').substring(0, 5),
             hora_fin: (f.hora_fin || '17:00').substring(0, 5),
-            lugar: null,
-            area_id: null,
+            lugar: defUbic.lugar,
+            area_id: defUbic.area_id,
             profesor_id: target.instructor_id,
             costo_interno: target.costo_interno,
             is_active: true,
@@ -1730,17 +1910,21 @@ export class ActividadWizardComponent implements OnInit, OnDestroy, DoCheck {
           }))
         : [];
 
-      const wizardGruposPayload = this.grupos().map(g => ({
-        ...g,
-        nombre: g.nombre.trim(),
-        descripcion: g.descripcion?.trim() || '',
-        horarios: (g.horarios || []).map(h => ({
-          ...h,
-          profesor_id: (h.profesor_id || g.instructor_id) ?? null,
-          is_active: h.is_active !== false,
-          motivo_cancelacion: h.is_active === false ? (h.motivo_cancelacion ?? null) : null,
-        })),
-      }));
+      const wizardGruposPayload = this.grupos().map((g, idx) => {
+        const { advancedOpen, ...rest } = g;
+        const resolvedNombre = (g.nombre || '').trim() || this.getDefaultGrupoNombre(g.instructor_id, idx);
+        return {
+          ...rest,
+          nombre: resolvedNombre.substring(0, 100),
+          descripcion: g.descripcion?.trim() || '',
+          horarios: (g.horarios || []).map(h => ({
+            ...h,
+            profesor_id: (h.profesor_id || g.instructor_id) ?? null,
+            is_active: h.is_active !== false,
+            motivo_cancelacion: h.is_active === false ? (h.motivo_cancelacion ?? null) : null,
+          })),
+        };
+      });
 
       const wizardCriteriosPayload = this.criterios().map(c => ({
         ...c,

@@ -434,6 +434,7 @@ export interface WizardGrupo {
   instructor_id: number | null;
   costo_interno: number | null;   // FK → users.id (is_instructor=1)
   is_active?: boolean;
+  advancedOpen?: boolean;
   equipos: WizardEquipo[];        // interno: se crea equipo 'General' al guardar
   horarios: WizardHorario[];
 }

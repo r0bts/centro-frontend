@@ -14,12 +14,12 @@
 .wizard-container {
   position: relative;
   background: #fff;
-  border-radius: 1.25rem;
+  border-radius: 1.1rem;
   width: 100%;
-  max-width: 850px;
-  height: 80vh;
-  min-height: 600px;
-  max-height: 850px;
+  max-width: 920px;
+  height: 84vh;
+  min-height: 560px;
+  max-height: 860px;
   display: flex;
   flex-direction: column;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
@@ -32,7 +32,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.5rem;
+  padding: 0.85rem 1.25rem;
   border-bottom: 1px solid var(--bs-border-color);
 }
 
@@ -69,7 +69,7 @@
 // ── Steps indicator ───────────────────────────────────────────────────────────
 .wizard-steps {
   display: flex;
-  padding: 0.75rem 1.5rem;
+  padding: 0.5rem 1.25rem;
   gap: 0.25rem;
   border-bottom: 1px solid var(--bs-border-color);
   overflow-x: auto;
@@ -126,7 +126,7 @@
 
 // ── Body ──────────────────────────────────────────────────────────────────────
 .wizard-body {
-  padding: 1.5rem;
+  padding: 1rem 1.25rem;
   overflow-y: auto;
   flex: 1;
   min-height: 0;
@@ -136,11 +136,11 @@
 
 .step-section-title {
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--bs-secondary);
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 // ── Footer ────────────────────────────────────────────────────────────────────
@@ -148,10 +148,10 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1rem 1.5rem;
+  padding: 0.75rem 1.25rem;
   border-top: 1px solid var(--bs-border-color);
   background: var(--bs-light);
-  border-radius: 0 0 1.25rem 1.25rem;
+  border-radius: 0 0 1.1rem 1.1rem;
 }
 
 // ── Paso 1: Emoji grid ────────────────────────────────────────────────────────
@@ -250,6 +250,236 @@
 
   input { flex: 1; }
   button { flex-shrink: 0; }
+}
+
+.clase-toolbar {
+  position: sticky;
+  top: -1rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  margin: -0.25rem -0.25rem 0.65rem;
+  padding: 0.45rem 0.25rem 0.6rem;
+  border-bottom: 1px solid #eef2f6;
+
+  &__select {
+    width: 280px;
+    max-width: 100%;
+    flex: 0 1 280px;
+  }
+}
+
+.clase-table-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.clase-table-head {
+  grid-template-columns: 28px minmax(180px, 1fr) 150px 124px;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+
+  &.has-costo {
+    grid-template-columns: 28px minmax(180px, 1fr) 115px 150px 124px;
+  }
+}
+
+.clase-row-item {
+  border: 1px solid #e2e8f0;
+  border-radius: 0.65rem;
+  background: #fff;
+  overflow: visible;
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  &:hover {
+    border-color: #cbd5e1;
+  }
+
+  &.is-expanded {
+    border-color: #93c5fd;
+    box-shadow: 0 2px 8px rgba(64, 110, 186, 0.08);
+  }
+}
+
+.clase-row-main {
+  display: grid;
+  grid-template-columns: 28px minmax(180px, 1fr) 150px 124px;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.42rem 0.65rem;
+
+  &.has-costo {
+    grid-template-columns: 28px minmax(180px, 1fr) 115px 150px 124px;
+  }
+
+  @media (max-width: 767.98px) {
+    grid-template-columns: 26px 1fr auto;
+
+    &.has-costo {
+      grid-template-columns: 26px 1fr auto;
+    }
+
+    .clase-col-costo,
+    .clase-col-cupo {
+      grid-column: 2 / -1;
+    }
+  }
+}
+
+.clase-idx-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.clase-col-inst {
+  min-width: 0;
+}
+
+.clase-mini-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #475569;
+
+  &.is-title {
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+}
+
+.clase-col-cupo {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+}
+
+.clase-seat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 1px solid #bfdbfe;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.clase-col-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.clase-action-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 28px;
+  padding: 0 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &.has-items {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+  }
+
+  &:hover {
+    background: var(--bs-primary);
+    border-color: var(--bs-primary);
+    color: #fff;
+  }
+}
+
+.clase-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #64748b;
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: all 0.15s;
+
+  &:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+  }
+
+  &.is-active {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+
+  &.is-danger:hover {
+    background: #fef2f2;
+    color: #dc2626;
+  }
+}
+
+.clase-row-drawer {
+  padding: 0.5rem 0.75rem 0.6rem 2.75rem;
+  border-top: 1px dashed #e2e8f0;
+  background: #f8fafc;
+  border-radius: 0 0 0.65rem 0.65rem;
+
+  .form-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #475569;
+  }
+
+  @media (min-width: 768px) {
+    .clase-edad-col {
+      flex: 0 0 auto;
+      width: 12.5%;
+    }
+  }
+
+  @media (max-width: 767.98px) {
+    padding-left: 0.75rem;
+  }
 }
 
 // ── Paso 2: Grupo cards ───────────────────────────────────────────────────────
@@ -572,6 +802,11 @@
 ::ng-deep .custom-sm-select.ng-select-opened > .ng-select-container {
   border-bottom-left-radius: 0 !important;
   border-bottom-right-radius: 0 !important;
+}
+::ng-deep .custom-sm-select .ng-dropdown-panel {
+  z-index: 1080 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14) !important;
 }
 ::ng-deep .custom-sm-select .ng-value {
   white-space: nowrap !important;

@@ -393,152 +393,200 @@
           </div>
         </div>
       }
-<!-- ════ PASO 3: Clases ════ -->
+<!-- ════ PASO 3: Clases (Vista compacta en línea) ════ -->
       @if (currentStep() === 3) {
         <div class="step-content">
-          <h6 class="step-section-title">Clases y categorías</h6>
-          <p class="text-muted small mb-3">Crea clases por categoría o rango de edad. Podrás configurar los horarios dentro de cada clase.</p>
-
-          <!-- Agregar clase -->
-          <div class="input-add-row mb-3">
-            <input type="text" class="form-control" placeholder="Nombre de la clase (Ej: Sub-12)"
-                   [(ngModel)]="nuevoGrupoNombre"
-                   (keydown.enter)="addGrupo()">
-            <button class="btn btn-primary" (click)="addGrupo()">
+          <!-- Barra superior compacta y fija al hacer scroll -->
+          <div class="clase-toolbar">
+            <div class="d-flex align-items-center gap-2 me-auto">
+              <span class="step-section-title mb-0">Clases</span>
+              <span class="badge rounded-pill bg-secondary-subtle text-secondary">{{ grupos().length }}</span>
+            </div>
+            <div class="clase-toolbar__select">
+              <ng-select class="custom-sm-select"
+                [items]="formData()?.instructores || []"
+                bindLabel="full_name"
+                bindValue="id"
+                placeholder="Elegir instructor (opcional)..."
+                [(ngModel)]="nuevoGrupoInstructorId"
+                [clearable]="true"
+                [searchable]="true">
+              </ng-select>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm rounded-pill px-3 d-inline-flex align-items-center gap-1 text-nowrap" (click)="addGrupo()">
               <i class="bi bi-plus-lg"></i>
+              <span>Agregar</span>
             </button>
           </div>
 
           @if (grupos().length === 0) {
-            <div class="empty-hint">
-              <i class="bi bi-people text-muted d-block mb-2" style="font-size:2rem"></i>
-              <span>Agrega al menos una clase para continuar</span>
+            <div class="empty-hint py-4">
+              <i class="bi bi-people text-muted d-block mb-2" style="font-size:1.75rem"></i>
+              <span>Elige un instructor arriba o haz clic en <strong>Agregar</strong> para crear una clase</span>
             </div>
-          }
-
-          <!-- Lista de clases -->
-          @for (g of grupos(); track trackByIdx($index, g); let gi = $index) {
-            <div class="grupo-card" [class.active]="activeGrupoIndex() === gi">
-              <div class="grupo-header" (click)="activeGrupoIndex.set(gi)">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-people-fill text-primary"></i>
-                  <span class="fw-semibold">{{ g.nombre }}</span>
-                  @if (g.instructor_id) {
-                    <span class="badge bg-primary-subtle text-primary">
-                      <i class="bi bi-person-badge me-1"></i>{{ getInstructorName(g.instructor_id) }}
-                    </span>
-                  }
-                </div>
-                <button class="btn btn-sm btn-link text-danger p-0" (click)="removeGrupo(gi); $event.stopPropagation()">
-                  <i class="bi bi-trash"></i>
-                </button>
+          } @else {
+            <div class="clase-table-wrap">
+              <!-- Encabezados compactos en escritorio -->
+              <div class="clase-table-head d-none d-md-grid" [class.has-costo]="canManageCostos">
+                <div>#</div>
+                <div>Instructor / Clase</div>
+                @if (canManageCostos) {
+                  <div>Costo base</div>
+                }
+                <div>Cupo / Lugares</div>
+                <div class="text-end">Horarios y opciones</div>
               </div>
 
-              @if (activeGrupoIndex() === gi) {
-                <div class="grupo-body">
-                  <div class="mb-2">
-                    <label class="form-label small fw-semibold">Nombre de la clase <span class="text-danger">*</span></label>
-                    <input type="text" class="form-control form-control-sm"
-                           placeholder="Ej: Sub-12, Principiantes, Matutino..."
-                           [(ngModel)]="grupos()[gi].nombre" maxlength="100">
-                  </div>
-                  <div class="row g-2 mb-3">
-                    <div class="col-6">
-                      <label class="form-label small">Descripción</label>
-                      <input type="text" class="form-control form-control-sm"
-                             placeholder="Opcional" [(ngModel)]="grupos()[gi].descripcion">
+              <!-- Filas compactas (todas editables directo sin abrir acordeones) -->
+              @for (g of grupos(); track trackByIdx($index, g); let gi = $index) {
+                @let areasClase = getGrupoAreasConLugares(g);
+                @let areaConMapa = areasClase.length > 0 && (areasClase[0].area.lugares_count ?? 0) > 0 ? areasClase[0] : null;
+                <div class="clase-row-item" [class.is-expanded]="g.advancedOpen">
+                  <div class="clase-row-main" [class.has-costo]="canManageCostos">
+                    <!-- Índice -->
+                    <div class="clase-col-idx">
+                      <span class="clase-idx-pill">{{ gi + 1 }}</span>
                     </div>
-                    <div class="col-3">
-                      <label class="form-label small">Edad mín.</label>
-                      <input type="number" class="form-control form-control-sm" min="0" max="99"
-                             [(ngModel)]="grupos()[gi].edad_min">
-                    </div>
-                    <div class="col-3">
-                      <label class="form-label small">Edad máx.</label>
-                      <input type="number" class="form-control form-control-sm" min="0" max="99"
-                             [(ngModel)]="grupos()[gi].edad_max">
-                    </div>
-                  </div>
 
-                  <!-- Instructor de la clase -->
-                  <div class="row g-2 mb-3">
-                    <div class="col-12" [class.col-md-8]="canManageCostos">
-                      <label class="form-label small fw-semibold">Instructor titular</label>
+                    <!-- Instructor titular + chips de título personalizado si existe -->
+                    <div class="clase-col-inst">
+                      <label class="visually-hidden" [for]="'clase-instructor-' + gi">Instructor titular de clase {{ gi + 1 }}</label>
                       <ng-select class="custom-sm-select"
+                        [labelForId]="'clase-instructor-' + gi"
                         [items]="formData()?.instructores || []"
                         bindLabel="full_name"
                         bindValue="id"
-                        placeholder="Sin instructor titular"
+                        placeholder="Sin instructor asignado"
                         [ngModel]="grupos()[gi].instructor_id"
                         (ngModelChange)="setGrupoInstructor(gi, $event)"
                         [clearable]="true"
-                        [searchable]="true"
-                        >
+                        [searchable]="true">
                       </ng-select>
+                      @if (hasCustomGrupoNombre(g) || g.edad_min !== null || g.edad_max !== null) {
+                        <div class="d-flex align-items-center flex-wrap gap-1 mt-1">
+                          @if (hasCustomGrupoNombre(g)) {
+                            <span class="clase-mini-tag is-title" title="Título personalizado de la clase">
+                              <i class="bi bi-tag-fill me-1"></i>{{ g.nombre }}
+                            </span>
+                          }
+                          @if (g.edad_min !== null || g.edad_max !== null) {
+                            <span class="clase-mini-tag">
+                              {{ g.edad_min ?? '0' }}–{{ g.edad_max ?? '+' }} años
+                            </span>
+                          }
+                        </div>
+                      }
                     </div>
+
+                    <!-- Costo base inline -->
                     @if (canManageCostos) {
-                      <div class="col-12 col-md-4">
-                        <label class="form-label small fw-semibold">Costo base</label>
+                      <div class="clase-col-costo">
+                        <label class="visually-hidden" [for]="'clase-costo-' + gi">Costo base clase {{ gi + 1 }}</label>
                         <div class="input-group input-group-sm">
-                          <span class="input-group-text">$</span>
-                          <input type="number" class="form-control form-control-sm" min="0" step="0.01"
-                                 placeholder="0.00"
+                          <span class="input-group-text px-2">$</span>
+                          <input type="number" class="form-control form-control-sm px-2"
+                                 [id]="'clase-costo-' + gi" [name]="'clase_costo_' + gi"
+                                 min="0" step="0.01" placeholder="0"
                                  [ngModel]="grupos()[gi].costo_interno"
                                  (ngModelChange)="setGrupoCosto(gi, $event)">
                         </div>
                       </div>
                     }
-                    <div class="col-12">
-                      <small class="text-muted" style="font-size: 0.75rem;">
-                        {{ canManageCostos ? 'Este profesor y costo se asignarán automáticamente a todos los horarios de esta clase.' : 'Este profesor se asignará automáticamente a todos los horarios de esta clase.' }}
-                      </small>
+
+                    <!-- Cupo / Mapa inline -->
+                    <div class="clase-col-cupo">
+                      @if (areaConMapa && !g.tiene_cupo) {
+                        <span class="clase-seat-pill"
+                              [title]="areaConMapa.area.area_name + ': mapa de ' + areaConMapa.area.lugares_count + ' lugares por sesión' + (areaConMapa.rangoEtiquetas ? ' (' + areaConMapa.rangoEtiquetas + ')' : '') + ' · Rotación diaria'">
+                          <i class="bi bi-grid-3x3-gap-fill"></i>
+                          <span>{{ areaConMapa.area.lugares_count }} lug.</span>
+                        </span>
+                      }
+                      <div class="d-inline-flex align-items-center gap-1">
+                        <div class="form-check form-switch mb-0 d-flex align-items-center" style="padding-left: 0;"
+                             [title]="g.tiene_cupo ? 'Desactivar límite manual de cupo' : 'Limitar cupo manual'">
+                          <input class="form-check-input m-0" type="checkbox" role="switch"
+                                 [id]="'clase-cupo-switch-' + gi" [name]="'clase_tiene_cupo_' + gi"
+                                 [ngModel]="grupos()[gi].tiene_cupo"
+                                 (ngModelChange)="toggleGrupoCupo(gi, $event)"
+                                 style="width:1.95rem;height:1rem;cursor:pointer">
+                        </div>
+                        @if (g.tiene_cupo) {
+                          <label class="visually-hidden" [for]="'clase-cupo-max-' + gi">Cupo máximo clase {{ gi + 1 }}</label>
+                          <input type="number" class="form-control form-control-sm px-2 text-center"
+                                 style="width: 62px;"
+                                 [id]="'clase-cupo-max-' + gi" [name]="'clase_cupo_max_' + gi"
+                                 min="1" max="9999" placeholder="Máx"
+                                 [ngModel]="grupos()[gi].cupo_maximo"
+                                 (ngModelChange)="setGrupoCupoMaximo(gi, $event)">
+                        } @else if (!areaConMapa) {
+                          <span class="text-muted" style="font-size: 0.74rem;">Abierto</span>
+                        }
+                      </div>
+                    </div>
+
+                    <!-- Acciones rápidas: Ir a Horarios + Renombrar/Edad + Eliminar -->
+                    <div class="clase-col-actions">
+                      <button type="button"
+                              class="clase-action-chip"
+                              [class.has-items]="g.horarios.length > 0"
+                              title="Editar horarios de esta clase"
+                              (click)="openGrupoHorarios(gi)">
+                        <i class="bi bi-clock"></i>
+                        <span>{{ g.horarios.length }}</span>
+                      </button>
+                      <button type="button"
+                              class="clase-icon-btn"
+                              [class.is-active]="g.advancedOpen || hasGrupoAdvancedBadge(g)"
+                              [attr.aria-expanded]="!!g.advancedOpen"
+                              title="Personalizar título de clase, descripción o rango de edad"
+                              (click)="toggleGrupoAdvanced(gi)">
+                        <i class="bi bi-sliders2"></i>
+                      </button>
+                      <button type="button"
+                              class="clase-icon-btn is-danger"
+                              aria-label="Eliminar clase"
+                              title="Eliminar clase"
+                              (click)="removeGrupo(gi)">
+                        <i class="bi bi-trash"></i>
+                      </button>
                     </div>
                   </div>
 
-                  <!-- Cupo de la clase -->
-                  @let areasClase = getGrupoAreasConLugares(g);
-                  @let areaConMapa = areasClase.length > 0 && (areasClase[0].area.lugares_count ?? 0) > 0 ? areasClase[0] : null;
-                  <div class="mb-3">
-                    <label class="mensajeria-option" [class.selected]="grupos()[gi].tiene_cupo">
-                      <div>
-                        <div class="fw-semibold small">Limitar cupo de la clase</div>
-                        <small class="text-muted">Establece un máximo de lugares disponibles</small>
-                      </div>
-                      <div class="form-check form-switch ms-auto mb-0">
-                        <input class="form-check-input" type="checkbox" role="switch"
-                               [ngModel]="grupos()[gi].tiene_cupo"
-                               (ngModelChange)="toggleGrupoCupo(gi, $event)"
-                               style="width:2.5rem;height:1.25rem;cursor:pointer">
-                      </div>
-                    </label>
-                    @if (grupos()[gi].tiene_cupo) {
-                      <div class="mt-2 d-flex align-items-center gap-2">
-                        <label class="form-label small mb-0 text-nowrap">Lugares disponibles <span class="text-danger">*</span></label>
-                        <input type="number" class="form-control form-control-sm" style="max-width:110px"
-                               min="1" max="9999" placeholder="Ej: 20"
-                               [ngModel]="grupos()[gi].cupo_maximo"
-                               (ngModelChange)="setGrupoCupoMaximo(gi, $event)">
-                      </div>
-                    }
-                    @if (areaConMapa) {
-                      <div class="mt-2 p-2.5 rounded-3 border d-flex align-items-center justify-content-between flex-wrap gap-2"
-                           style="background: #f0f9ff; border-color: #bae6fd !important; padding: 0.55rem 0.75rem; font-size: 0.78rem;">
-                        <div class="d-flex align-items-center gap-2 text-dark">
-                          <i class="bi bi-grid-3x3-gap-fill text-primary"></i>
-                          <span>
-                            <strong>{{ areaConMapa.area.area_name }}</strong> cuenta con mapa de
-                            <strong>{{ areaConMapa.area.lugares_count }} lugares por sesión</strong>
-                            @if (areaConMapa.rangoEtiquetas) {
-                              <span class="text-muted">({{ areaConMapa.rangoEtiquetas }})</span>
-                            }
-                          </span>
+                  <!-- Sub-fila compacta de 1 línea para título personalizado / edades / descripción -->
+                  @if (g.advancedOpen) {
+                    <div class="clase-row-drawer">
+                      <div class="row g-2 align-items-end">
+                        <div class="col-12 col-md-5">
+                          <label class="form-label mb-1" [for]="'clase-nombre-' + gi">Título personalizado (opcional)</label>
+                          <input type="text" class="form-control form-control-sm"
+                                 [id]="'clase-nombre-' + gi" [name]="'clase_nombre_' + gi"
+                                 placeholder="Por defecto: nombre del instructor (Ej: Sub-12)"
+                                 [(ngModel)]="grupos()[gi].nombre"
+                                 (blur)="ensureGrupoNombreFallback(gi)"
+                                 maxlength="100">
                         </div>
-                        <span class="badge rounded-pill bg-primary-subtle text-primary border border-primary-subtle">
-                          Rotación diaria
-                        </span>
+                        <div class="col-12 col-md-4">
+                          <label class="form-label mb-1" [for]="'clase-desc-' + gi">Descripción</label>
+                          <input type="text" class="form-control form-control-sm"
+                                 [id]="'clase-desc-' + gi" [name]="'clase_desc_' + gi"
+                                 placeholder="Opcional" [(ngModel)]="grupos()[gi].descripcion">
+                        </div>
+                        <div class="col-6 clase-edad-col">
+                          <label class="form-label mb-1 text-nowrap" [for]="'clase-edad-min-' + gi">Edad mín.</label>
+                          <input type="number" class="form-control form-control-sm px-2 text-center"
+                                 [id]="'clase-edad-min-' + gi" [name]="'clase_edad_min_' + gi"
+                                 min="0" max="99" placeholder="—" [(ngModel)]="grupos()[gi].edad_min">
+                        </div>
+                        <div class="col-6 clase-edad-col">
+                          <label class="form-label mb-1 text-nowrap" [for]="'clase-edad-max-' + gi">Edad máx.</label>
+                          <input type="number" class="form-control form-control-sm px-2 text-center"
+                                 [id]="'clase-edad-max-' + gi" [name]="'clase_edad_max_' + gi"
+                                 min="0" max="99" placeholder="—" [(ngModel)]="grupos()[gi].edad_max">
+                        </div>
                       </div>
-                    }
-                  </div>
+                    </div>
+                  }
                 </div>
               }
             </div>
@@ -999,13 +1047,13 @@
                 @let gAreas = getGrupoAreasConLugares(g);
                 <div class="summary-grupo flex-column align-items-stretch gap-2">
                   <div class="d-flex align-items-center flex-wrap gap-1 w-100">
-                    <i class="bi bi-people-fill text-primary me-2"></i>
+                    <i class="bi text-primary me-2" [class.bi-person-badge-fill]="isGrupoNameEqualToInstructor(g)" [class.bi-people-fill]="!isGrupoNameEqualToInstructor(g)"></i>
                     <strong>{{ g.nombre }}</strong>
                     @if (g.edad_min || g.edad_max) {
                       <small class="text-muted ms-1">({{ g.edad_min ?? '?' }}–{{ g.edad_max ?? '?' }} años)</small>
                     }
                     <span class="ms-auto text-muted small">
-                      @if (g.instructor_id) {
+                      @if (g.instructor_id && !isGrupoNameEqualToInstructor(g)) {
                         <i class="bi bi-person-badge me-1"></i>{{ getInstructorName(g.instructor_id) }} ·
                       }
                       {{ g.horarios.length }} horarios
