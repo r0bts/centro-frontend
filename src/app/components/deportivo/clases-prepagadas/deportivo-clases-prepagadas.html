@@ -745,58 +745,7 @@
             <div>{{ modalError() }}</div>
           </div>
 
-          <div class="row g-3 mb-3">
-            <!-- Actividad Base con Buscador Integrado (ng-select) -->
-            <div class="col-md-6">
-              <label class="form-label fw-semibold small">Actividad Base (Disciplina) <span class="text-danger">*</span></label>
-              <ng-select
-                class="custom-sm-select w-100"
-                [items]="actividades()"
-                bindLabel="nombre"
-                bindValue="id"
-                [searchable]="true"
-                [clearable]="false"
-                placeholder="Selecciona o busca disciplina..."
-                [ngModel]="formActivityId()"
-                (ngModelChange)="onActivityChange($event)">
-              </ng-select>
-              <div class="form-text small" style="font-size: 0.72rem;">Filtra automáticamente a los profesores asignados a la actividad.</div>
-            </div>
-
-            <!-- Profesor Titular -->
-            <div class="col-md-6">
-              <label class="form-label fw-semibold small">Profesor Titular Asignado</label>
-              <ng-select
-                class="custom-sm-select w-100"
-                [items]="filteredInstructors()"
-                bindLabel="displayName"
-                bindValue="id"
-                [searchable]="true"
-                [clearable]="true"
-                placeholder="Sin profesor asignado en esta actividad"
-                [ngModel]="formInstructorId()"
-                (ngModelChange)="formInstructorId.set($event)">
-              </ng-select>
-              <div class="form-text small" style="font-size: 0.72rem;">
-                {{ filteredInstructors().length }} profesor(es) vinculado(s) a esta disciplina.
-              </div>
-            </div>
-          </div>
-
-          <!-- Nombre del Paquete -->
-          <div class="mb-3">
-            <label class="form-label fw-semibold small">Nombre del Paquete <span class="text-danger">*</span></label>
-            <input
-              type="text"
-              class="form-control"
-              [ngModel]="formName()"
-              (ngModelChange)="formName.set($event)"
-              placeholder="Ej. Pilates Reformer Matutino"
-              maxlength="150"
-            />
-          </div>
-
-          <!-- Sede, Área y Lugares Auto-llenados -->
+          <!-- 1. Sede, Área y Lugares Auto-llenados -->
           <div class="row g-3 mb-3">
             <div class="col-md-4">
               <label class="form-label fw-semibold small">Sede <span class="text-danger">*</span></label>
@@ -825,6 +774,59 @@
                 readonly
               />
             </div>
+          </div>
+
+          <!-- 2. Actividad Base (solo activas de la sede) y Profesor Titular -->
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Actividad Base (Disciplina) <span class="text-danger">*</span></label>
+              <ng-select
+                class="custom-sm-select w-100"
+                [items]="filteredActividades()"
+                bindLabel="nombre"
+                bindValue="id"
+                [searchable]="true"
+                [clearable]="false"
+                [placeholder]="formLocationId() ? 'Selecciona o busca disciplina...' : 'Primero elige una sede'"
+                [ngModel]="formActivityId()"
+                (ngModelChange)="onActivityChange($event)">
+              </ng-select>
+              <div class="form-text small" style="font-size: 0.72rem;">Solo muestra actividades activas de la sede seleccionada.</div>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label fw-semibold small">Profesor Titular Asignado</label>
+              <ng-select
+                class="custom-sm-select w-100"
+                [items]="filteredInstructors()"
+                bindLabel="displayName"
+                bindValue="id"
+                [searchable]="true"
+                [clearable]="true"
+                placeholder="Sin profesor asignado en esta actividad"
+                [ngModel]="formInstructorId()"
+                (ngModelChange)="formInstructorId.set($event)">
+              </ng-select>
+              <div class="form-text small" style="font-size: 0.72rem;">
+                {{ filteredInstructors().length }} profesor(es) vinculado(s) a esta disciplina.
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. Nombre del Paquete -->
+          <div class="mb-3">
+            <label class="form-label fw-semibold small">Nombre del Paquete <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              class="form-control"
+              [ngModel]="formName()"
+              (ngModelChange)="formName.set($event)"
+              placeholder="Ej. Pilates Reformer Matutino"
+              maxlength="150"
+            />
+          </div>
+
+          <div class="row g-3 mb-3">
 
             <div class="col-12" *ngIf="selectedAreaInfo() as areaInfo">
               <div class="small px-3 py-2 rounded-3 bg-light border text-muted">

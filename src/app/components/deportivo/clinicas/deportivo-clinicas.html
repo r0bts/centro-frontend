@@ -1434,53 +1434,7 @@
               </div>
             </div>
 
-            <div class="row g-3 mb-3">
-              <!-- Disciplina / Actividad con Buscador Integrado -->
-              <div class="col-md-6">
-                <label class="form-label fw-semibold small">Actividad Base (Disciplina) <span class="text-danger">*</span></label>
-                <ng-select
-                  class="custom-sm-select w-100"
-                  formControlName="activity_id"
-                  [items]="actividades()"
-                  bindLabel="nombre"
-                  bindValue="id"
-                  [searchable]="true"
-                  [clearable]="false"
-                  placeholder="Selecciona o busca disciplina...">
-                </ng-select>
-                <div class="form-text small" style="font-size: 0.72rem;">Permite buscar entre todas las actividades registradas.</div>
-              </div>
-
-              <!-- Profesor Titular Único con Buscador Integrado (filtrado por Actividad) -->
-              <div class="col-md-6">
-                <label class="form-label fw-semibold small">Profesor Titular Único <span class="text-danger">*</span></label>
-                <ng-select
-                  class="custom-sm-select w-100"
-                  formControlName="instructor_id"
-                  [items]="filteredProfesoresForForm()"
-                  bindLabel="nombre"
-                  bindValue="id"
-                  [searchable]="true"
-                  [clearable]="false"
-                  [placeholder]="selectedFormActivityId() ? 'Selecciona o busca profesor...' : 'Primero elige una actividad'">
-                </ng-select>
-                <div class="form-text small" style="font-size: 0.72rem;">Solo muestra profesores asignados a la actividad seleccionada.</div>
-              </div>
-            </div>
-
-            <!-- Nombre de la Clínica -->
-            <div class="mb-3">
-              <label class="form-label fw-semibold small">Nombre de la Clínica <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                formControlName="name"
-                placeholder="Ej. Clínica Tenis Pre-Torneo Verano"
-                maxlength="150"
-              />
-            </div>
-
-            <!-- Sede y Área Física -->
+            <!-- 1. Sede y Área Física -->
             <div class="row g-3 mb-3">
               <div class="col-md-6">
                 <label class="form-label fw-semibold small">Sede <span class="text-danger">*</span></label>
@@ -1501,6 +1455,51 @@
                   </option>
                 </select>
               </div>
+            </div>
+
+            <!-- 2. Actividad Base (solo activas de la sede) y Profesor Titular Único -->
+            <div class="row g-3 mb-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Actividad Base (Disciplina) <span class="text-danger">*</span></label>
+                <ng-select
+                  class="custom-sm-select w-100"
+                  formControlName="activity_id"
+                  [items]="filteredActividadesForForm()"
+                  bindLabel="nombre"
+                  bindValue="id"
+                  [searchable]="true"
+                  [clearable]="false"
+                  [placeholder]="selectedFormLocationId() ? 'Selecciona o busca disciplina...' : 'Primero elige una sede'">
+                </ng-select>
+                <div class="form-text small" style="font-size: 0.72rem;">Solo muestra actividades activas de la sede seleccionada.</div>
+              </div>
+
+              <div class="col-md-6">
+                <label class="form-label fw-semibold small">Profesor Titular Único <span class="text-danger">*</span></label>
+                <ng-select
+                  class="custom-sm-select w-100"
+                  formControlName="instructor_id"
+                  [items]="filteredProfesoresForForm()"
+                  bindLabel="nombre"
+                  bindValue="id"
+                  [searchable]="true"
+                  [clearable]="false"
+                  [placeholder]="selectedFormActivityId() ? 'Selecciona o busca profesor...' : 'Primero elige una actividad'">
+                </ng-select>
+                <div class="form-text small" style="font-size: 0.72rem;">Solo muestra profesores asignados a la actividad seleccionada.</div>
+              </div>
+            </div>
+
+            <!-- 3. Nombre de la Clínica -->
+            <div class="mb-3">
+              <label class="form-label fw-semibold small">Nombre de la Clínica <span class="text-danger">*</span></label>
+              <input
+                type="text"
+                class="form-control"
+                formControlName="name"
+                placeholder="Ej. Clínica Tenis Pre-Torneo Verano"
+                maxlength="150"
+              />
             </div>
 
             <!-- Fechas Inicio y Fin -->
@@ -2333,17 +2332,81 @@
           <div class="row g-3 mb-3">
             <div class="col-md-6">
               <label class="form-label fw-semibold small">Socio / Alumno Beneficiario <span class="text-danger">*</span></label>
-              <input
-                type="text"
-                class="form-control"
-                placeholder="Nombre o Membresía del socio..."
-                [(ngModel)]="couponStudentName"
-              />
+
+              <!-- Socio seleccionado -->
+              <div *ngIf="couponSelectedSocio()" class="d-flex align-items-center justify-content-between p-2 rounded-3 border bg-success-subtle border-success-subtle">
+                <div class="text-truncate">
+                  <div class="fw-bold small text-dark text-truncate">
+                    <i class="bi bi-person-check-fill text-success me-1"></i>
+                    {{ couponStudentName }}
+                  </div>
+                  <div class="text-muted" style="font-size: 0.72rem;">
+                    <span *ngIf="couponSelectedSocio()?.entityid">Membresía: {{ couponSelectedSocio()?.entityid }}</span>
+                    <span *ngIf="couponSelectedSocio()?.entityid && couponEmail"> · </span>
+                    <span *ngIf="couponEmail">{{ couponEmail }}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  class="btn btn-sm btn-outline-secondary rounded-pill px-2 py-0 ms-2 flex-shrink-0"
+                  title="Cambiar socio"
+                  (click)="clearCouponSocio()"
+                >
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+
+              <!-- Buscador en vivo -->
+              <div *ngIf="!couponSelectedSocio()" class="position-relative">
+                <div class="input-group">
+                  <span class="input-group-text bg-white border-end-0 text-muted">
+                    <i class="bi bi-search"></i>
+                  </span>
+                  <input
+                    type="text"
+                    class="form-control border-start-0"
+                    placeholder="Buscar por nombre o # de membresía (mín. 2 caracteres)..."
+                    [ngModel]="couponSocioQuery"
+                    (ngModelChange)="onCouponSocioSearch($event)"
+                  />
+                  <span *ngIf="couponSocioSearching()" class="input-group-text bg-white">
+                    <span class="spinner-border spinner-border-sm text-primary"></span>
+                  </span>
+                </div>
+
+                <div
+                  *ngIf="couponSocioResults().length > 0"
+                  class="list-group position-absolute w-100 shadow-lg mt-1"
+                  style="z-index: 1080; max-height: 220px; overflow-y: auto;"
+                >
+                  <button
+                    type="button"
+                    *ngFor="let s of couponSocioResults()"
+                    class="list-group-item list-group-item-action py-2 px-3 text-start"
+                    (click)="selectCouponSocio(s)"
+                  >
+                    <div class="fw-semibold small text-dark">{{ s.fullname || s.full_name }}</div>
+                    <div class="text-muted" style="font-size: 0.72rem;">
+                      <span *ngIf="s.entityid || s.membership_id">#{{ s.entityid || s.membership_id }}</span>
+                      <span *ngIf="(s.entityid || s.membership_id) && s.email"> · </span>
+                      <span *ngIf="s.email">{{ s.email }}</span>
+                    </div>
+                  </button>
+                </div>
+
+                <div
+                  *ngIf="!couponSocioSearching() && couponSocioQuery.trim().length >= 2 && couponSocioResults().length === 0"
+                  class="small text-muted mt-1"
+                >
+                  No se encontraron socios con "{{ couponSocioQuery }}".
+                </div>
+              </div>
+
               <small class="text-muted" style="font-size: 0.72rem;">
                 <span *ngIf="couponSourceEnrollmentId" class="text-success fw-semibold">
                   <i class="bi bi-link-45deg"></i> Se vinculará automáticamente a su Pase QR Maestro.
                 </span>
-                <span *ngIf="!couponSourceEnrollmentId">Socio o prospecto (clase muestra / cortesía).</span>
+                <span *ngIf="!couponSourceEnrollmentId">Selecciona un socio del padrón para vincular su membresía y correo.</span>
               </small>
             </div>
 

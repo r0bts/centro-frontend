@@ -136,6 +136,11 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   couponTargetClinicId: number | null = null;
   couponReason = '';
   couponSelectedDates = signal<string[]>([]);
+  couponSocioQuery = '';
+  couponSocioResults = signal<any[]>([]);
+  couponSocioSearching = signal<boolean>(false);
+  couponSelectedSocio = signal<any | null>(null);
+  private couponSearchTimer: any = null;
   calendarDays = signal<{ day: number; dateStr: string; isAvailable: boolean; isCurrentMonth: boolean }[]>([]);
   calendarMonthLabel = signal<string>('');
   calendarYear = signal<number>(new Date().getFullYear());
@@ -506,7 +511,18 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
   selectedFormActivityId = signal<number | null>(null);
   selectedFormLocationId = signal<number | null>(null);
   private actividadProfesorIds = new Map<number, number[]>();
+  private actividadLocationId = new Map<number, number>();
   private areaLocationIds = new Map<number, number[]>();
+
+  filteredActividadesForForm = computed(() => {
+    const locId = this.selectedFormLocationId();
+    const all = this.actividades();
+    if (!locId) return [];
+    return all.filter(a => {
+      const aLoc = this.actividadLocationId.get(Number(a.id));
+      return !aLoc || aLoc === Number(locId);
+    });
+  });
 
   filteredProfesoresForForm = computed(() => {
     const actId = this.selectedFormActivityId();
@@ -527,8 +543,26 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     });
   });
 
-  // ── Cargar Catálogos Relacionales (igual que Clases Prepagadas) ────────────
+  // ── Cargar Catálogos Relacionales (Sede -> Área -> Actividad -> Profesor) ──
   loadCatalogs(): void {
+    this.clinicForm.get('location_id')?.valueChanges.subscribe((val) => {
+      const locId = val ? Number(val) : null;
+      this.selectedFormLocationId.set(locId);
+
+      const validAreas = this.filteredAreasForForm();
+      const curArea = Number(this.clinicForm.get('area_id')?.value || 0);
+      if (!validAreas.some(a => Number(a.id) === curArea)) {
+        this.clinicForm.patchValue({ area_id: validAreas[0]?.id ?? '' }, { emitEvent: false });
+      }
+
+      const validActs = this.filteredActividadesForForm();
+      const curAct = Number(this.clinicForm.get('activity_id')?.value || 0);
+      if (!validActs.some(a => Number(a.id) === curAct)) {
+        const nextActId = validActs[0]?.id ?? '';
+        this.clinicForm.patchValue({ activity_id: nextActId }, { emitEvent: true });
+      }
+    });
+
     this.clinicForm.get('activity_id')?.valueChanges.subscribe((val) => {
       const actId = val ? Number(val) : null;
       this.selectedFormActivityId.set(actId);
@@ -539,25 +573,19 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
       }
     });
 
-    this.clinicForm.get('location_id')?.valueChanges.subscribe((val) => {
-      const locId = val ? Number(val) : null;
-      this.selectedFormLocationId.set(locId);
-      const validAreas = this.filteredAreasForForm();
-      const curArea = Number(this.clinicForm.get('area_id')?.value || 0);
-      if (!validAreas.some(a => Number(a.id) === curArea)) {
-        this.clinicForm.patchValue({ area_id: validAreas[0]?.id ?? '' }, { emitEvent: false });
-      }
-    });
-
     this.http.get<{ success: boolean; data: any }>(`${environment.apiUrl}/deportivo/clases-prepagadas/form-data`).subscribe({
       next: (res) => {
         const d = res?.data || {};
         this.actividadProfesorIds.clear();
+        this.actividadLocationId.clear();
         this.areaLocationIds.clear();
 
         const acts = Array.isArray(d.actividades) ? d.actividades : [];
         for (const a of acts) {
           this.actividadProfesorIds.set(Number(a.id), Array.isArray(a.profesor_ids) ? a.profesor_ids.map(Number) : []);
+          if (a.location_id) {
+            this.actividadLocationId.set(Number(a.id), Number(a.location_id));
+          }
         }
         this.actividades.set(acts.map((a: any) => ({
           id: Number(a.id),
@@ -1742,9 +1770,72 @@ export class DeportivoClinicasComponent implements OnInit, OnDestroy {
     this.couponTargetClinicId = clinic.id;
     this.couponReason = '';
     this.couponSelectedDates.set([]);
+    this.couponSocioQuery = '';
+    this.couponSocioResults.set([]);
+    this.couponSocioSearching.set(false);
+    this.couponSelectedSocio.set(
+      enr
+        ? {
+            id: enr.socio_id || null,
+            fullname: enr.full_name,
+            entityid: enr.member_number || null,
+            email: enr.contact_email || '',
+          }
+        : null
+    );
 
     this.buildCalendarForClinic(clinic, true);
     this.showCouponModal.set(true);
+  }
+
+  onCouponSocioSearch(term: string): void {
+    this.couponSocioQuery = term;
+    const q = (term || '').trim();
+    if (this.couponSearchTimer) clearTimeout(this.couponSearchTimer);
+    if (q.length < 2) {
+      this.couponSocioResults.set([]);
+      this.couponSocioSearching.set(false);
+      return;
+    }
+    this.couponSocioSearching.set(true);
+    this.couponSearchTimer = setTimeout(() => {
+      this.http
+        .get<{ success: boolean; data: any[] }>(`${this.apiUrl}/socios/buscar?q=${encodeURIComponent(q)}`)
+        .subscribe({
+          next: (res) => {
+            this.couponSocioSearching.set(false);
+            this.couponSocioResults.set(Array.isArray(res?.data) ? res.data : []);
+          },
+          error: () => {
+            this.couponSocioSearching.set(false);
+            this.couponSocioResults.set([]);
+          },
+        });
+    }, 250);
+  }
+
+  selectCouponSocio(socio: any): void {
+    this.couponSelectedSocio.set(socio);
+    const fullName =
+      socio.fullname ||
+      socio.full_name ||
+      [socio.first_name, socio.last_name].filter(Boolean).join(' ').trim() ||
+      `Socio #${socio.id}`;
+    this.couponSocioId = socio.id ? Number(socio.id) : null;
+    this.couponStudentName = fullName;
+    this.couponEmail = socio.email || '';
+    this.couponSocioQuery = '';
+    this.couponSocioResults.set([]);
+  }
+
+  clearCouponSocio(): void {
+    this.couponSelectedSocio.set(null);
+    this.couponSocioId = null;
+    this.couponSourceEnrollmentId = null;
+    this.couponStudentName = '';
+    this.couponEmail = '';
+    this.couponSocioQuery = '';
+    this.couponSocioResults.set([]);
   }
 
   onCouponTargetClinicChange(targetId: number | string): void {

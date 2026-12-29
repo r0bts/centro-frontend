@@ -162,7 +162,23 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
     }))
   );
 
-  // Cascada 1: Actividad -> Profesores asignados a esa actividad
+  // Cascada 1: Location (1=HERMES, 9=GLACIAR) -> Áreas estrictamente de esa sede
+  filteredAreas = computed(() => {
+    const locId = this.formLocationId();
+    const all = this.areas();
+    if (!locId) return [];
+    return all.filter((a) => Array.isArray(a.location_ids) && a.location_ids.includes(Number(locId)));
+  });
+
+  // Cascada 2: Location -> Actividades activas de esa sede
+  filteredActividades = computed(() => {
+    const locId = this.formLocationId();
+    const all = this.actividades();
+    if (!locId) return [];
+    return all.filter((a: any) => !a.location_id || Number(a.location_id) === Number(locId));
+  });
+
+  // Cascada 3: Actividad -> Profesores asignados a esa actividad
   filteredInstructors = computed(() => {
     const actId = this.formActivityId();
     const all = this.instructorsWithLabel();
@@ -174,20 +190,15 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
   });
 
   onActivityChange(actId: number | null): void {
-    this.formActivityId.set(actId);
+    this.formActivityId.set(actId ? Number(actId) : null);
     const list = this.filteredInstructors();
-    this.formInstructorId.set(list[0]?.id ?? null);
+    const curInst = this.formInstructorId();
+    if (!list.some((u) => Number(u.id) === Number(curInst))) {
+      this.formInstructorId.set(list[0]?.id ?? null);
+    }
   }
 
-  // Cascada 2: Location (1=HERMES, 9=GLACIAR) -> Áreas estrictamente de esa sede
-  filteredAreas = computed(() => {
-    const locId = this.formLocationId();
-    const all = this.areas();
-    if (!locId) return [];
-    return all.filter((a) => Array.isArray(a.location_ids) && a.location_ids.includes(Number(locId)));
-  });
-
-  // Cascada 3: Área -> Lugares del plano
+  // Cascada 4: Área -> Lugares del plano
   selectedAreaInfo = computed(() => {
     const areaId = this.formAreaId();
     if (!areaId) return null;
@@ -196,9 +207,17 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
 
   onLocationChange(locId: number | null): void {
     this.formLocationId.set(locId ? Number(locId) : null);
-    const list = this.filteredAreas();
-    const conPlano = list.find((a) => a.has_layout);
-    this.formAreaId.set(conPlano ? conPlano.id : (list[0]?.id ?? null));
+    const areaList = this.filteredAreas();
+    const curArea = this.formAreaId();
+    if (!areaList.some((a) => Number(a.id) === Number(curArea))) {
+      const conPlano = areaList.find((a) => a.has_layout);
+      this.formAreaId.set(conPlano ? conPlano.id : (areaList[0]?.id ?? null));
+    }
+    const actList = this.filteredActividades();
+    const curAct = this.formActivityId();
+    if (!actList.some((a) => Number(a.id) === Number(curAct))) {
+      this.onActivityChange(actList[0]?.id ?? null);
+    }
   }
 
   ngOnInit(): void {
@@ -214,11 +233,10 @@ export class DeportivoClasesPrepagadasComponent implements OnInit {
         this.locations.set(d.locations || []);
         this.areas.set(d.areas || []);
         this.instructors.set(d.instructors || []);
-        if (!this.formActivityId() && d.actividades?.length) {
-          this.onActivityChange(d.actividades[0].id);
-        }
         if (!this.formLocationId() && d.locations?.length) {
           this.onLocationChange(d.locations[0].id);
+        } else if (!this.formActivityId() && this.filteredActividades().length) {
+          this.onActivityChange(this.filteredActividades()[0].id);
         }
       },
       error: (err) => this.errorMessage.set(err?.error?.message || 'Error al cargar catálogos'),
